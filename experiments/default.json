@@ -1,0 +1,15 @@
+{
+  "n": 300,
+  "width": 100.0,
+  "height": 100.0,
+  "perception": 8.0,
+  "separation_radius": 4.0,
+  "max_speed": 2.0,
+  "min_speed": 1.0,
+  "w_separation": 3.0,
+  "w_alignment": 1.0,
+  "w_cohesion": 0.5,
+  "max_force": 0.5,
+  "noise": 0.1,
+  "dt": 1.0
+}

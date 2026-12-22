@@ -1,0 +1,90 @@
+"""Matplotlib helpers: snapshots, animations and metric plots."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Sequence
+
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.animation import FuncAnimation, PillowWriter
+
+from .boids import Boids, BoidsParams
+
+
+def _draw(
+    ax: plt.Axes,
+    positions: np.ndarray,
+    velocities: np.ndarray,
+    params: BoidsParams,
+) -> None:
+    speed = np.linalg.norm(velocities, axis=1)
+    heading = velocities / np.maximum(speed[:, None], 1e-12)
+    arrow = heading * (params.perception * 0.35)
+    ax.quiver(
+        positions[:, 0],
+        positions[:, 1],
+        arrow[:, 0],
+        arrow[:, 1],
+        speed,
+        cmap="viridis",
+        clim=(params.min_speed, params.max_speed),
+        pivot="middle",
+        scale_units="xy",
+        scale=1.0,
+        width=0.004,
+    )
+    ax.set_xlim(0, params.width)
+    ax.set_ylim(0, params.height)
+    ax.set_aspect("equal")
+    ax.set_xlabel("x")
+    ax.set_ylabel("y")
+
+
+def save_snapshot(path: Path, sim: Boids) -> None:
+    """Save the current state of the flock as a PNG."""
+    fig, ax = plt.subplots(figsize=(6, 6))
+    _draw(ax, sim.positions, sim.velocities, sim.params)
+    ax.set_title(f"t = {sim.steps}")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def save_animation(
+    path: Path,
+    positions: Sequence[np.ndarray],
+    velocities: Sequence[np.ndarray],
+    params: BoidsParams,
+    fps: int = 20,
+) -> None:
+    """Save a recorded trajectory as a GIF animation."""
+    fig, ax = plt.subplots(figsize=(6, 6))
+
+    def update(frame: int) -> None:
+        ax.clear()
+        _draw(ax, positions[frame], velocities[frame], params)
+        ax.set_title(f"frame {frame}")
+
+    anim = FuncAnimation(fig, update, frames=len(positions), blit=False)
+    anim.save(path, writer=PillowWriter(fps=fps))
+    plt.close(fig)
+
+
+def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
+    """Plot the diagnostic time series recorded during an experiment."""
+    steps = [record["step"] for record in history]
+    panels = [
+        ("polarization", "Polarization (order parameter)"),
+        ("mean_nn_distance", "Mean nearest-neighbour distance"),
+        ("mean_neighbors", "Mean neighbours"),
+    ]
+    fig, axes = plt.subplots(len(panels), 1, figsize=(7, 7), sharex=True)
+    for ax, (key, label) in zip(axes, panels):
+        ax.plot(steps, [record[key] for record in history], lw=1.2)
+        ax.set_ylabel(label)
+        ax.grid(alpha=0.3)
+    axes[-1].set_xlabel("step")
+    fig.tight_layout(h_pad=2.0)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)

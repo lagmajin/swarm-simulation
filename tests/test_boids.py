@@ -1,0 +1,62 @@
+import numpy as np
+import pytest
+
+from swarm_sim.boids import Boids, BoidsParams, pairwise_deltas
+from swarm_sim.metrics import polarization
+
+
+def make_sim(**overrides) -> Boids:
+    params = BoidsParams(n=40, perception=10.0, separation_radius=3.0, **overrides)
+    return Boids(params, seed=42)
+
+
+def test_pairwise_deltas_uses_shortest_torus_offset():
+    positions = np.array([[1.0, 1.0], [99.0, 1.0]])
+    delta = pairwise_deltas(positions, width=100.0, height=100.0)
+    # From agent 0 to agent 1 the shortest way across the boundary is -2.
+    assert delta[0, 1, 0] == pytest.approx(-2.0)
+    assert delta[1, 0, 0] == pytest.approx(2.0)
+    np.testing.assert_allclose(delta[0, 0], [0.0, 0.0])
+
+
+def test_same_seed_is_reproducible():
+    a, b = make_sim(), make_sim()
+    for _ in range(20):
+        a.step()
+        b.step()
+    np.testing.assert_allclose(a.positions, b.positions)
+    np.testing.assert_allclose(a.velocities, b.velocities)
+
+
+def test_speeds_stay_within_bounds():
+    sim = make_sim()
+    for _ in range(50):
+        sim.step()
+    speed = np.linalg.norm(sim.velocities, axis=1)
+    assert (speed <= sim.params.max_speed + 1e-9).all()
+    assert (speed >= sim.params.min_speed - 1e-9).all()
+
+
+def test_positions_stay_inside_world():
+    sim = make_sim()
+    for _ in range(50):
+        sim.step()
+    size = np.array([sim.params.width, sim.params.height])
+    assert ((0 <= sim.positions) & (sim.positions < size)).all()
+
+
+def test_polarization_bounds():
+    sim = make_sim()
+    for _ in range(10):
+        sim.step()
+    phi = polarization(sim.velocities)
+    assert 0.0 <= phi <= 1.0
+
+
+def test_invalid_params_raise():
+    with pytest.raises(ValueError):
+        BoidsParams(n=0)
+    with pytest.raises(ValueError):
+        BoidsParams(min_speed=3.0, max_speed=1.0)
+    with pytest.raises(ValueError):
+        BoidsParams(max_force=0.0)
