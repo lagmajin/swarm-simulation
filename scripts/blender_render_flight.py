@@ -138,6 +138,13 @@ def _read_csv_header(reader: csv.DictReader, path: Path, source: str) -> list[st
         raise ValueError(f"{source} trajectory {path} is not valid UTF-8") from error
 
 
+def _open_trajectory(path: Path, source: str):
+    try:
+        return path.open(newline="", encoding="utf-8-sig")
+    except OSError as error:
+        raise ValueError(f"cannot read {source} trajectory {path}: {error}") from error
+
+
 def _validate_csv_header(fieldnames: list[str] | None, source: str) -> list[str]:
     if fieldnames is None:
         raise ValueError(f"{source} trajectory is missing a header")
@@ -169,7 +176,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
     grouped: dict[int, list[dict]] = defaultdict(list)
     frame_times: dict[int, float] = {}
     frame_agent_ids: dict[int, set[int]] = defaultdict(set)
-    with path.open(newline="", encoding="utf-8-sig") as handle:
+    with _open_trajectory(path, "swarm") as handle:
         reader = csv.DictReader(handle)
         reader.fieldnames = _read_csv_header(reader, path, "trajectory")
         required = {"step", "time", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
@@ -227,7 +234,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
 def load_predator_trajectory(path: Path) -> dict[int, dict]:
     """Load predator.csv written by run_flight_experiment.py."""
     frames: dict[int, dict] = {}
-    with path.open(newline="", encoding="utf-8-sig") as handle:
+    with _open_trajectory(path, "predator") as handle:
         reader = csv.DictReader(handle)
         reader.fieldnames = _read_csv_header(reader, path, "predator")
         required = {"step", "time", "x", "y", "v_x", "v_y"}

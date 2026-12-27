@@ -242,6 +242,25 @@ def test_blender_trajectory_loaders_report_invalid_utf8(
 
 
 @pytest.mark.parametrize(
+    ("loader_name", "source"),
+    [
+        ("load_trajectory", "swarm"),
+        ("load_predator_trajectory", "predator"),
+    ],
+)
+def test_blender_trajectory_loaders_report_open_errors(
+    tmp_path, monkeypatch, loader_name, source
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "missing.csv"
+
+    with pytest.raises(
+        ValueError, match=re.escape(f"cannot read {source} trajectory {path}:")
+    ):
+        getattr(module, loader_name)(path)
+
+
+@pytest.mark.parametrize(
     ("loader_name", "header", "row", "message"),
     [
         (
