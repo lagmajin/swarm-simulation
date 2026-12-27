@@ -194,6 +194,19 @@ def test_conversion_preserves_adjacent_frame_ids_above_float_integer_precision(
     assert data.steps == [0, 1]
 
 
+def test_source_parser_rejects_finite_times_with_overflowing_interval(tmp_path):
+    source = tmp_path / "overflowing_time_interval.csv"
+    source.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame\n"
+        "0,0,0,1,0,0,-1.7e308,0\n"
+        "1,0,0,1,0,0,1.7e308,1\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="time interval after .* must be finite"):
+        module.read_source(source)
+
+
 def test_source_parser_normalizes_header_whitespace(tmp_path):
     source = tmp_path / "spaced_header.csv"
     source.write_text(
