@@ -52,6 +52,14 @@ def load_params(path: Path) -> BoidsParams:
 
 def main() -> None:
     args = parse_args()
+    if args.steps < 0:
+        raise SystemExit("--steps must be non-negative")
+    if args.snapshot_every < 1:
+        raise SystemExit("--snapshot-every must be positive")
+    if args.seed < 0:
+        raise SystemExit("--seed must be non-negative")
+    if args.n is not None and args.n <= 0:
+        raise SystemExit("--n must be positive")
     params = load_params(args.config)
     if args.n is not None:
         params = replace(params, n=args.n)
