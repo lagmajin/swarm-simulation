@@ -25,6 +25,8 @@ import argparse
 import csv
 import hashlib
 import json
+import os
+import tempfile
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -162,55 +164,71 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
     step_offset = 0
     last_global_time: float | None = None
     file_info: list[dict[str, object]] = []
-    with output.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(
-            ["step", "time", "agent_id", "species", "x", "y", "z", "v_x", "v_y", "v_z"]
-        )
-        for agent_id, (path, source_rows) in enumerate(source_files):
-            if not source_rows:
-                continue
-            frames = [int(row["frame"]) for row in source_rows]
-            times = np.array([row["time"] for row in source_rows], dtype=float)
-            diffs = np.diff(times)
-            positive = diffs[diffs > 0]
-            dt = float(np.median(positive)) if len(positive) else 0.01
-            first_frame = min(frames)
-            local_steps = [frame - first_frame for frame in frames]
-            time_offset = step_offset * dt
-            base_time = float(times[np.argmin(frames)])
-            if last_global_time is not None:
-                time_offset = max(time_offset, last_global_time + dt)
-            for row, local_step in zip(source_rows, local_steps):
-                global_time = (row["time"] - base_time) + time_offset
-                writer.writerow(
-                    [
-                        int(local_step + step_offset),
-                        global_time,
-                        agent_id,
-                        species,
-                        row["x"],
-                        row["y"],
-                        row["z"],
-                        row["v_x"],
-                        row["v_y"],
-                        row["v_z"],
-                    ]
-                )
-                rows_written += 1
-                last_global_time = global_time
-            file_info.append(
-                {
-                    "file": path.name,
-                    "sha256": sha256_file(path),
-                    "agent_id": agent_id,
-                    "rows": len(source_rows),
-                    "dt": dt,
-                    "global_step_start": int(step_offset),
-                    "global_step_end": int(step_offset + max(local_steps)),
-                }
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            newline="",
+            encoding="utf-8",
+            dir=output.parent,
+            prefix=f".{output.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            writer = csv.writer(handle)
+            writer.writerow(
+                ["step", "time", "agent_id", "species", "x", "y", "z", "v_x", "v_y", "v_z"]
             )
-            step_offset += max(local_steps) + STEP_GAP
+            for agent_id, (path, source_rows) in enumerate(source_files):
+                if not source_rows:
+                    continue
+                frames = [int(row["frame"]) for row in source_rows]
+                times = np.array([row["time"] for row in source_rows], dtype=float)
+                diffs = np.diff(times)
+                positive = diffs[diffs > 0]
+                dt = float(np.median(positive)) if len(positive) else 0.01
+                first_frame = min(frames)
+                local_steps = [frame - first_frame for frame in frames]
+                time_offset = step_offset * dt
+                base_time = float(times[np.argmin(frames)])
+                if last_global_time is not None:
+                    time_offset = max(time_offset, last_global_time + dt)
+                for row, local_step in zip(source_rows, local_steps):
+                    global_time = (row["time"] - base_time) + time_offset
+                    writer.writerow(
+                        [
+                            int(local_step + step_offset),
+                            global_time,
+                            agent_id,
+                            species,
+                            row["x"],
+                            row["y"],
+                            row["z"],
+                            row["v_x"],
+                            row["v_y"],
+                            row["v_z"],
+                        ]
+                    )
+                    rows_written += 1
+                    last_global_time = global_time
+                file_info.append(
+                    {
+                        "file": path.name,
+                        "sha256": sha256_file(path),
+                        "agent_id": agent_id,
+                        "rows": len(source_rows),
+                        "dt": dt,
+                        "global_step_start": int(step_offset),
+                        "global_step_end": int(step_offset + max(local_steps)),
+                    }
+                )
+                step_offset += max(local_steps) + STEP_GAP
+        os.replace(temporary_path, output)
+        temporary_path = None
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
     provenance = {
         "source_repository": SOURCE_URL,
         "units": {"position": "m", "velocity": "m/s", "time": "s"},

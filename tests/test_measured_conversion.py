@@ -45,6 +45,29 @@ def test_conversion_produces_loadable_nonoverlapping_trajectories(tmp_path):
     assert stats["fly"]["speed_mean"] > 0.9
 
 
+def test_conversion_keeps_existing_output_when_provenance_hashing_fails(
+    tmp_path, monkeypatch
+):
+    source = tmp_path / "source.csv"
+    write_source(source, 10)
+    output = tmp_path / "converted.csv"
+    output.write_text("previous complete output\n", encoding="utf-8")
+
+    def fail_hash(_path):
+        raise OSError("source became unavailable")
+
+    monkeypatch.setattr(module, "sha256_file", fail_hash)
+
+    with pytest.raises(OSError, match="source became unavailable"):
+        module.convert_files([source], output)
+
+    assert output.read_text(encoding="utf-8") == "previous complete output\n"
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "converted.csv",
+        "source.csv",
+    ]
+
+
 def test_conversion_keeps_times_increasing_when_snippet_sampling_rates_differ(
     tmp_path,
 ):
