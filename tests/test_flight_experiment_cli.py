@@ -1,5 +1,7 @@
 import importlib.util
 from argparse import Namespace
+import csv
+import json
 from pathlib import Path
 
 import pytest
@@ -37,3 +39,40 @@ def test_flight_experiment_rejects_invalid_run_args_before_loading_config(
 
     with pytest.raises(SystemExit, match=message):
         module.main()
+
+
+def test_flight_experiment_trajectory_includes_final_step(tmp_path, monkeypatch):
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "n": 4,
+                "dimensions": 2,
+                "leader_enabled": True,
+                "leader_fraction": 0.5,
+            }
+        ),
+        encoding="utf-8",
+    )
+    output = tmp_path / "output"
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            steps=3,
+            snapshot_every=2,
+            seed=1,
+            n=None,
+            config=config,
+            output=output,
+        ),
+    )
+
+    module.main()
+
+    trajectory = (
+        output / "config" / "seed1" / "trajectory.csv"
+    )
+    with trajectory.open(encoding="utf-8", newline="") as handle:
+        steps = sorted({int(row["step"]) for row in csv.DictReader(handle)})
+    assert steps == [0, 2, 3]

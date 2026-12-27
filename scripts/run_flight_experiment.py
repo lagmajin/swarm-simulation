@@ -109,7 +109,7 @@ def main() -> None:
         metrics.writeheader()
         for step in range(args.steps + 1):
             metrics.writerow(sim.metrics())
-            if step % args.snapshot_every == 0:
+            if step % args.snapshot_every == 0 or step == args.steps:
                 time = step * params.dt
                 for agent_id, (position, velocity, species, role) in enumerate(
                     zip(sim.positions, sim.velocities, sim.agent_species, sim.agent_roles)
