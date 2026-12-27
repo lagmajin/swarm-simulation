@@ -116,6 +116,10 @@ def window_mean(series: list[dict[str, float]], key: str, start: int, end: int) 
     return float(np.mean(values)) if values else float("nan")
 
 
+def pre_removal_start(removal_step: int) -> int:
+    return max(0, removal_step - 50)
+
+
 def save_trajectory(
     path: Path,
     snapshots: list[tuple[int, np.ndarray, np.ndarray, list[str], list[str]]],
@@ -176,12 +180,15 @@ def main() -> None:
                 "condition": condition,
                 "seed": seed,
                 "pre_polarization": window_mean(
-                    series, "polarization", args.removal_step - 50, args.removal_step
+                    series,
+                    "polarization",
+                    pre_removal_start(args.removal_step),
+                    args.removal_step,
                 ),
                 "pre_alignment": window_mean(
                     series,
                     "former_leader_alignment",
-                    args.removal_step - 50,
+                    pre_removal_start(args.removal_step),
                     args.removal_step,
                 ),
             }

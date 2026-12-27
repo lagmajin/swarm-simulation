@@ -1,0 +1,47 @@
+import importlib.util
+from argparse import Namespace
+from pathlib import Path
+
+import pytest
+
+SCRIPT = (
+    Path(__file__).resolve().parents[1]
+    / "scripts"
+    / "run_leader_removal_recovery.py"
+)
+spec = importlib.util.spec_from_file_location("run_leader_removal_recovery_cli", SCRIPT)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+def test_recovery_pre_removal_windows_include_available_early_steps():
+    series = [
+        {
+            "step": 0.0,
+            "polarization": 0.2,
+            "former_leader_alignment": 0.1,
+        },
+        {
+            "step": 1.0,
+            "polarization": 0.4,
+            "former_leader_alignment": 0.3,
+        },
+        {
+            "step": 2.0,
+            "polarization": 0.6,
+            "former_leader_alignment": 0.5,
+        },
+    ]
+
+    start = module.pre_removal_start(2)
+    assert module.window_mean(series, "polarization", start, 2) == pytest.approx(0.3)
+    assert module.window_mean(
+        series, "former_leader_alignment", start, 2
+    ) == pytest.approx(0.2)
+
+
+@pytest.mark.parametrize(("removal_step", "expected"), [(1, 0), (50, 0), (51, 1), (300, 250)])
+def test_recovery_pre_removal_start_is_clamped_and_keeps_full_window(
+    removal_step, expected
+):
+    assert module.pre_removal_start(removal_step) == expected
