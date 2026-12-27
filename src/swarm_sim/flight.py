@@ -58,6 +58,7 @@ class FlightParams:
     leader_fraction: float = 0.05
     leader_seed: int = 7
     leader_follow_weight: float = 0.6
+    leader_velocity_weight: float = 0.0
     leader_waypoint_weight: float = 0.3
     leader_waypoint_radius_fraction: float = 0.25
     leader_waypoint_speed: float = 0.2
@@ -97,7 +98,11 @@ class FlightParams:
             raise ValueError("avoidance radius must be positive and weight non-negative")
         if not 0.0 <= self.leader_fraction <= 1.0:
             raise ValueError("leader_fraction must be in [0, 1]")
-        if self.leader_follow_weight < 0 or self.leader_waypoint_weight < 0:
+        if (
+            self.leader_follow_weight < 0
+            or self.leader_waypoint_weight < 0
+            or self.leader_velocity_weight < 0
+        ):
             raise ValueError("leader weights must be non-negative")
         if not 0.0 < self.leader_waypoint_radius_fraction <= 1.0:
             raise ValueError("leader_waypoint_radius_fraction must be in (0, 1]")
@@ -265,6 +270,16 @@ class FlightSimulation:
             )[:, None]
             follower_term = p.leader_follow_weight * falloff * unit
             accel += np.where(self.leader_mask[:, None], 0.0, follower_term)
+            if p.leader_velocity_weight > 0:
+                nearest_leader_velocity = self.velocities[self.leader_mask][
+                    nearest_index[:, 0]
+                ]
+                velocity_term = (
+                    p.leader_velocity_weight
+                    * falloff
+                    * (nearest_leader_velocity - self.velocities)
+                )
+                accel += np.where(self.leader_mask[:, None], 0.0, velocity_term)
             waypoint_term = p.leader_waypoint_weight * (
                 self._leader_waypoint() - self.positions
             )

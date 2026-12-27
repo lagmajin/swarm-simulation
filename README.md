@@ -91,6 +91,7 @@ scripts/calibrate_species.py    # 実測形式CSVから種別統計を推定し�
 scripts/run_predator_ablation.py # 捕食者あり/なしのアブレーション
 scripts/run_leader_ablation.py   # リーダーあり/なしのアブレーション
 scripts/run_parameter_sweeps.py  # リーダー割合/知覚・捕食者回避の掃引
+scripts/run_leader_velocity_ablation.py # リーダー速度整列項の有無比較
 experiments/default.json    # 実験パラメータ
 experiments/flying_*.json   # 2D/3D点群の初期設定
 tests/                      # pytest

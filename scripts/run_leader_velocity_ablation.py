@@ -1,0 +1,122 @@
+#!/usr/bin/env python
+"""Ablation: positional-only leader following vs adding velocity alignment.
+
+Conditions share the strongest coarse leader setting (fraction 0.30,
+perception scale 3.0); only ``leader_velocity_weight`` differs.  The key
+outcome is follower-to-nearest-leader velocity alignment, which stayed
+near zero under the positional-only rule in the fine sweep.
+
+Example:
+    python scripts/run_leader_velocity_ablation.py --steps 300 --seeds 0,1,2
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from dataclasses import asdict, replace
+from pathlib import Path
+
+import numpy as np
+
+from swarm_sim.flight import FlightParams, FlightSimulation
+
+ROOT = Path(__file__).resolve().parents[1]
+CONDITIONS = (
+    ("positional_only", 0.0),
+    ("velocity_0.5", 0.5),
+    ("velocity_1.5", 1.5),
+)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=ROOT / "experiments" / "flying_3d_leader_velocity.json",
+    )
+    parser.add_argument("--steps", type=int, default=300)
+    parser.add_argument("--seeds", type=str, default="0,1,2")
+    parser.add_argument("--n", type=int)
+    parser.add_argument(
+        "--output", type=Path, default=ROOT / "results" / "leader-velocity-ablation"
+    )
+    return parser.parse_args()
+
+
+def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
+    sim = FlightSimulation(params, seed=seed)
+    history = [sim.metrics()]
+    spreads: list[float] = []
+    for _ in range(steps):
+        sim.step()
+        history.append(sim.metrics())
+        spreads.append(float(sim.positions.std(axis=0).mean()))
+    tail = history[max(0, len(history) // 2):]
+    tail_spreads = spreads[max(0, len(spreads) // 2):]
+
+    def tail_mean(key: str) -> float:
+        values = [row[key] for row in tail if np.isfinite(row[key])]
+        return float(np.mean(values)) if values else float("nan")
+
+    return {
+        "follower_leader_alignment_tail": tail_mean(
+            "follower_leader_velocity_alignment"
+        ),
+        "follower_waypoint_alignment_tail": tail_mean(
+            "follower_waypoint_velocity_alignment"
+        ),
+        "leader_reach_tail": tail_mean("leader_reach_fraction"),
+        "polarization_tail": tail_mean("polarization"),
+        "mean_speed_tail": tail_mean("mean_speed"),
+        "mean_nearest_tail": tail_mean("mean_nearest_distance"),
+        "spread_tail": float(np.mean(tail_spreads)) if tail_spreads else float("nan"),
+    }
+
+
+def main() -> None:
+    args = parse_args()
+    seeds = [int(value) for value in args.seeds.split(",") if value.strip()]
+    if args.steps < 0 or not seeds:
+        raise SystemExit("--steps must be non-negative and at least one seed is required")
+    base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
+    if args.n is not None:
+        base = replace(base, n=args.n)
+
+    records: list[dict[str, object]] = []
+    metadata: dict[str, object] = {
+        "base_params": asdict(base),
+        "steps": args.steps,
+        "seeds": seeds,
+        "conditions": {name: weight for name, weight in CONDITIONS},
+    }
+    for condition, weight in CONDITIONS:
+        params = replace(base, leader_velocity_weight=weight)
+        for seed in seeds:
+            summary = run_condition(params, seed=seed, steps=args.steps)
+            records.append(
+                {
+                    "condition": condition,
+                    "leader_velocity_weight": weight,
+                    "seed": seed,
+                    **summary,
+                }
+            )
+            print(condition, f"seed={seed}", summary)
+
+    args.output.mkdir(parents=True, exist_ok=True)
+    (args.output / "metadata.json").write_text(
+        json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+    )
+    fieldnames = list(records[0])
+    with (args.output / "summary.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(records)
+    print(f"saved leader velocity ablation to {args.output}")
+
+
+if __name__ == "__main__":
+    main()

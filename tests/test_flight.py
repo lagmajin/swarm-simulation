@@ -273,6 +273,42 @@ def test_follower_velocity_alignment_metrics_are_bounded():
     assert math.isnan(absent.metrics()["follower_leader_velocity_alignment"])
 
 
+def test_leader_velocity_term_pulls_follower_velocity_toward_leader():
+    sims = []
+    for weight in (0.0, 2.0):
+        sim = FlightSimulation(
+            FlightParams(
+                n=2,
+                dimensions=2,
+                world_size=(20.0, 20.0),
+                boundary="open",
+                min_speed=0.5,
+                max_speed=2.0,
+                noise=0.0,
+                separation_weight=0.0,
+                dt=0.5,
+                leader_enabled=True,
+                leader_fraction=0.5,
+                leader_follow_weight=0.0,
+                leader_velocity_weight=weight,
+            ),
+            seed=11,
+        )
+        sim.leader_mask = np.array([True, False])
+        sim.agent_roles = ["leader", "follower"]
+        sim.positions[:] = [[15.0, 10.0], [10.0, 10.0]]
+        sim.velocities[:] = [[0.0, 1.0], [-1.0, 0.0]]
+        sims.append(sim)
+    plain, aligned = sims
+    plain.step()
+    aligned.step()
+    # Follower starts moving in -x; the leader moves in +y.  Velocity
+    # alignment should add +y velocity relative to the plain rule.
+    assert aligned.velocities[1, 1] > plain.velocities[1, 1]
+    with pytest.raises(ValueError):
+        FlightParams(leader_enabled=True, leader_velocity_weight=-1.0)
+
+
 def test_invalid_leader_params_raise():
     with pytest.raises(ValueError):
         FlightParams(leader_enabled=True, leader_fraction=1.5)
