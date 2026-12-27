@@ -78,6 +78,57 @@ def test_plot_metrics_rejects_empty_or_incomplete_history(tmp_path, history, mes
         plot_metrics(history, tmp_path / "metrics.png")
 
 
+@pytest.mark.parametrize(
+    ("history", "message"),
+    [
+        (
+            [
+                {
+                    "step": 0.0,
+                    "polarization": 0.1,
+                    "mean_nn_distance": 1.0,
+                    "mean_neighbors": 2.0,
+                },
+                {
+                    "step": 0.0,
+                    "polarization": 0.2,
+                    "mean_nn_distance": 1.1,
+                    "mean_neighbors": 2.1,
+                },
+            ],
+            "strictly increasing",
+        ),
+        (
+            [
+                {
+                    "step": float("inf"),
+                    "polarization": 0.1,
+                    "mean_nn_distance": 1.0,
+                    "mean_neighbors": 2.0,
+                }
+            ],
+            "invalid step",
+        ),
+        (
+            [
+                {
+                    "step": 0.0,
+                    "polarization": "aligned",
+                    "mean_nn_distance": 1.0,
+                    "mean_neighbors": 2.0,
+                }
+            ],
+            "non-numeric polarization",
+        ),
+    ],
+)
+def test_plot_metrics_rejects_invalid_step_order_and_value_types(
+    tmp_path, history, message
+):
+    with pytest.raises(ValueError, match=message):
+        plot_metrics(history, tmp_path / "metrics.png")
+
+
 def test_save_snapshot_closes_figure_when_png_write_fails(tmp_path, monkeypatch):
     sim = Boids(BoidsParams(n=2), seed=1)
     initial_figures = set(viz.plt.get_fignums())

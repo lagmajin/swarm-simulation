@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from numbers import Real
 from pathlib import Path
 from typing import Sequence
 
@@ -90,13 +91,13 @@ def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
     """Plot the diagnostic time series recorded during an experiment."""
     if len(history) == 0:
         raise ValueError("metric plot requires at least one history record")
-    steps = [record["step"] for record in history]
     panels = [
         ("polarization", "Polarization (order parameter)"),
         ("mean_nn_distance", "Mean nearest-neighbour distance"),
         ("mean_neighbors", "Mean neighbours"),
     ]
     required = {"step", *(key for key, _label in panels)}
+    steps: list[float] = []
     for index, record in enumerate(history):
         missing = required.difference(record)
         if missing:
@@ -104,6 +105,18 @@ def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
                 f"metric history record {index} is missing required fields: "
                 f"{sorted(missing)}"
             )
+        step = record["step"]
+        if isinstance(step, bool) or not isinstance(step, Real) or not np.isfinite(step):
+            raise ValueError(f"metric history record {index} has an invalid step")
+        if index and step <= steps[-1]:
+            raise ValueError("metric history steps must be strictly increasing")
+        steps.append(float(step))
+        for key, _label in panels:
+            value = record[key]
+            if isinstance(value, bool) or not isinstance(value, Real):
+                raise ValueError(
+                    f"metric history record {index} has a non-numeric {key}"
+                )
     fig, axes = plt.subplots(len(panels), 1, figsize=(7, 7), sharex=True)
     for ax, (key, label) in zip(axes, panels):
         ax.plot(steps, [record[key] for record in history], lw=1.2)
