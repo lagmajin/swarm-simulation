@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -78,9 +79,18 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
 
 def main() -> None:
     args = parse_args()
-    seeds = [int(value) for value in args.seeds.split(",") if value.strip()]
-    if args.steps < 0 or not seeds:
-        raise SystemExit("--steps must be non-negative and at least one seed is required")
+    seed_texts = [value.strip() for value in args.seeds.split(",")]
+    if not seed_texts or any(
+        not value or re.fullmatch(r"[0-9]+", value) is None for value in seed_texts
+    ):
+        raise SystemExit(
+            "--seeds must be a comma-separated list of non-negative integers"
+        )
+    seeds = [int(value) for value in seed_texts]
+    if args.steps <= 0:
+        raise SystemExit("--steps must be positive")
+    if args.n is not None and args.n <= 0:
+        raise SystemExit("--n must be positive")
     base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
     if args.n is not None:
         base = replace(base, n=args.n)
