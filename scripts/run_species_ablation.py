@@ -103,6 +103,8 @@ def main() -> None:
         ) from error
     if any(seed < 0 for seed in seeds):
         raise SystemExit("--seeds must contain only non-negative integers")
+    if len(set(seeds)) != len(seeds):
+        raise SystemExit("--seeds must not contain duplicates")
     if args.steps <= 0:
         raise SystemExit("--steps must be positive")
     if args.n is not None and args.n <= 0:
