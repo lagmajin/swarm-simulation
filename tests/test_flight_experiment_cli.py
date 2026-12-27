@@ -340,3 +340,33 @@ def test_existing_incomplete_marker_blocks_before_simulation(
 
     with pytest.raises(RuntimeError, match="incomplete flight output publication detected"):
         module.main()
+
+
+def test_second_run_is_rejected_while_first_run_publishes(tmp_path, monkeypatch):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"n": 2, "dimensions": 2}), encoding="utf-8")
+    output = tmp_path / "output"
+    monkeypatch.setattr(module, "parse_args", lambda: _valid_run_args(config, output))
+    original_replace = module.os.replace
+    competing_run_rejected = False
+
+    def attempt_competing_run_during_publication(source, destination):
+        nonlocal competing_run_rejected
+        if not competing_run_rejected:
+            competing_run_rejected = True
+            with pytest.raises(
+                RuntimeError,
+                match="incomplete flight output publication detected",
+            ):
+                module.main()
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(module.os, "replace", attempt_competing_run_during_publication)
+
+    module.main()
+
+    run_dir = output / "config" / "seed0"
+    assert competing_run_rejected
+    assert (run_dir / "trajectory.csv").is_file()
+    assert (run_dir / "metrics.csv").is_file()
+    assert not (run_dir / ".flight-output-incomplete").exists()
