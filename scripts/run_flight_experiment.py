@@ -31,8 +31,14 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    if args.steps < 0 or args.snapshot_every < 1:
-        raise SystemExit("--steps must be non-negative and --snapshot-every must be positive")
+    if args.steps <= 0:
+        raise SystemExit("--steps must be positive")
+    if args.snapshot_every < 1:
+        raise SystemExit("--snapshot-every must be positive")
+    if args.seed < 0:
+        raise SystemExit("--seed must be non-negative")
+    if args.n is not None and args.n <= 0:
+        raise SystemExit("--n must be positive")
     config = json.loads(args.config.read_text(encoding="utf-8"))
     params = FlightParams(**config)
     if args.n is not None:
