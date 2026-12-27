@@ -171,6 +171,21 @@ def test_converter_trims_source_header_whitespace(tmp_path):
     assert load_trajectory(output).species_by_agent == {0: "mosquito"}
 
 
+def test_converter_accepts_utf8_bom_in_source_csv(tmp_path):
+    source = tmp_path / "bom_source.csv"
+    source.write_text(
+        "id,datetime,x_cm,y_cm,z_cm\n"
+        "a,2025-01-31 17:00:00.000000,0,0,100\n",
+        encoding="utf-8-sig",
+    )
+    output = tmp_path / "converted.csv"
+
+    provenance = module.convert_source(source, output)
+
+    assert provenance["rows_written"] == 1
+    assert load_trajectory(output).species_by_agent == {0: "mosquito"}
+
+
 def test_converter_skips_blank_and_whitespace_only_source_rows(tmp_path):
     source = tmp_path / "blank_rows.csv"
     source.write_text(

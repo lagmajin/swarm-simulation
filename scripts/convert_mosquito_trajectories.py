@@ -86,7 +86,7 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
     agent_ids: dict[str, int] = {}
     seen_samples: set[tuple[str, datetime]] = set()
     timezone_aware: bool | None = None
-    with path.open(newline="", encoding="utf-8") as handle:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         raw_fieldnames = reader.fieldnames or []
         if not raw_fieldnames or any(
