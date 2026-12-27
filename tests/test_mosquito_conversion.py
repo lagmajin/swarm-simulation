@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 from pathlib import Path
 
@@ -50,6 +51,7 @@ def test_conversion_produces_loadable_trajectory(tmp_path):
     assert provenance["rows_written"] == 6
     assert provenance["agents_written"] == 2
     assert provenance["regular_dt_seconds"] is None
+    assert provenance["source_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
 
     data = load_trajectory(str(output))
     assert data.dimensions == 3

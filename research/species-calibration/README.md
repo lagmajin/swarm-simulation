@@ -103,7 +103,7 @@ blender --background --python scripts/blender_render_flight.py -- `
 `scripts/convert_mosquito_trajectories.py` で、各個体を `agent_id` に振り分け、座標をメートルへ変換した。速度は同個体の連続サンプル間の位置差分から導出した（ソースはサンプルごとの速さは提供するが個軸速度は提供しない）。時刻はユニークな datetime から step を割り当て、異なる個体が同時刻に記録される（nearest_neighbor は推定可能）。
 
 - 出力: `results/external-mosquito/converted_mosquito.csv`（182615行、53948 step、3561エージェント）
-- provenance: `results/external-mosquito/converted_mosquito.metadata.json`
+- provenance: `results/external-mosquito/converted_mosquito.metadata.json`。source filenameとSHA-256を含み、同名入力の差し替えも識別できる。
 
 ### 較正
 

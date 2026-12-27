@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
@@ -68,6 +69,15 @@ def _atomic_write(path: Path, write_content: Callable[[TextIO], None]) -> None:
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
+
+
+def _sha256_file(path: Path) -> str:
+    """Return a streaming SHA-256 digest for source provenance."""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
@@ -171,6 +181,7 @@ def convert_source(
         or regular_dt <= 0
     ):
         raise ValueError("regular_dt must be a finite positive number")
+    source_sha256 = _sha256_file(path)
     records = parse_source(path)
     if not records:
         raise ValueError(f"{path.name}: no rows")
@@ -254,6 +265,7 @@ def convert_source(
         "agents_written": len(per_agent),
         "regular_dt_seconds": regular_dt,
         "source_file": path.name,
+        "source_sha256": source_sha256,
     }
     metadata_path = output.with_suffix(".metadata.json")
 
