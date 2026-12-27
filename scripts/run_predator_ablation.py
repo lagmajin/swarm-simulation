@@ -92,6 +92,21 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
     }
     for key in ("predator_distance_mean", "predator_distance_min", "within_avoidance_fraction"):
         summary[f"{key}_tail_mean"] = tail_mean(key)
+    for key in (
+        "polarization",
+        "mean_speed",
+        "mean_nearest_distance",
+        "mean_neighbors",
+        "predator_distance_mean",
+        "predator_distance_min",
+        "within_avoidance_fraction",
+    ):
+        summary[f"{key}_tail_valid_samples"] = float(
+            sum(np.isfinite(row[key]) for row in tail)
+        )
+    summary["spread_tail_valid_samples"] = float(
+        sum(np.isfinite(value) for value in tail_spreads)
+    )
     return summary
 
 

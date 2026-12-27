@@ -115,6 +115,10 @@ def test_species_ablation_tail_means_ignore_nonfinite_samples(monkeypatch):
     assert summary["mean_speed_tail_mean"] == pytest.approx(3.0)
     assert summary["mean_nearest_tail_mean"] == pytest.approx(7.0)
     assert summary["mean_neighbors_tail_mean"] == pytest.approx(1.0)
+    assert summary["polarization_tail_valid_samples"] == 1.0
+    assert summary["mean_speed_tail_valid_samples"] == 2.0
+    assert summary["mean_nearest_distance_tail_valid_samples"] == 1.0
+    assert summary["mean_neighbors_tail_valid_samples"] == 1.0
 
 
 def test_species_ablation_atomic_write_preserves_existing_file_on_replace_failure(

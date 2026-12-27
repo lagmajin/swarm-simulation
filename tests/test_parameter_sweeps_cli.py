@@ -150,3 +150,6 @@ def test_parameter_sweep_tail_summaries_match_metric_step_window(monkeypatch):
     assert summary["mean_speed_tail"] == pytest.approx(3.0)
     assert summary["spread_tail"] == pytest.approx(3.0)
     assert summary["follower_centroid_to_waypoint_tail"] == pytest.approx(3.0)
+    assert summary["mean_speed_tail_valid_samples"] == 3.0
+    assert summary["spread_tail_valid_samples"] == 3.0
+    assert summary["follower_centroid_to_waypoint_tail_valid_samples"] == 3.0

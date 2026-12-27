@@ -82,7 +82,7 @@ def run_sim(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
         values = [row[key] for row in tail if np.isfinite(row[key])]
         return float(np.mean(values)) if values else float("nan")
 
-    return {
+    summary = {
         "polarization_tail": tail_mean("polarization"),
         "mean_speed_tail": tail_mean("mean_speed"),
         "mean_nearest_tail": tail_mean("mean_nearest_distance"),
@@ -102,6 +102,28 @@ def run_sim(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
         "predator_distance_min_tail": tail_mean("predator_distance_min"),
         "within_avoidance_tail": tail_mean("within_avoidance_fraction"),
     }
+    for key in (
+        "polarization",
+        "mean_speed",
+        "mean_nearest_distance",
+        "leader_distance_mean",
+        "leader_reach_fraction",
+        "follower_leader_velocity_alignment",
+        "follower_waypoint_velocity_alignment",
+        "predator_distance_mean",
+        "predator_distance_min",
+        "within_avoidance_fraction",
+    ):
+        summary[f"{key}_tail_valid_samples"] = float(
+            sum(np.isfinite(row[key]) for row in tail)
+        )
+    summary["spread_tail_valid_samples"] = float(
+        sum(np.isfinite(value) for value in tail_spreads)
+    )
+    summary["follower_centroid_to_waypoint_tail_valid_samples"] = float(
+        sum(np.isfinite(value) for value in tail_centroid)
+    )
+    return summary
 
 
 def mean_follower_waypoint_distance(

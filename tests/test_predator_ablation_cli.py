@@ -117,3 +117,5 @@ def test_predator_ablation_spread_tail_matches_metric_tail(monkeypatch):
 
     assert summary["mean_speed_tail_mean"] == pytest.approx(3.5)
     assert summary["spread_tail_mean"] == pytest.approx(3.0)
+    assert summary["mean_speed_tail_valid_samples"] == 2.0
+    assert summary["spread_tail_valid_samples"] == 3.0

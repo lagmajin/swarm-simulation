@@ -98,6 +98,10 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
         "fly_count": float(sim.agent_species.count("fly")),
         "mosquito_count": float(sim.agent_species.count("mosquito")),
     }
+    for key in ("polarization", "mean_speed", "mean_nearest_distance", "mean_neighbors"):
+        summary[f"{key}_tail_valid_samples"] = float(
+            sum(np.isfinite(row[key]) for row in tail)
+        )
     for species_name in ("fly", "mosquito"):
         mask = np.array([name == species_name for name in sim.agent_species])
         summary[f"{species_name}_mean_speed_final"] = (

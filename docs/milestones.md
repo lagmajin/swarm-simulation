@@ -48,14 +48,21 @@ Blender実行ファイルはこの環境にないため、Blender固有のscene�
 
 ## M3: 実験集計の意味と品質
 
-- [ ] tail範囲・欠損値ポリシー・有効サンプル数を各runnerで調査する。
-- [ ] 意味が一致する処理のみ共通化し、異常な非有限値が隠れないことを検証する。
+- [x] tail範囲・欠損値ポリシー・有効サンプル数を各runnerで調査する。
+- [x] 意味が一致する処理のみ共通化し、異常な非有限値が隠れないことを検証する。
 
-進捗: `run_waypoint_speed_sweep.py`は後半tailのmetricsについて有限サンプル数を
-`*_tail_valid_samples`列に出す。leader waypoint errorとspreadにも有限値数を出す。
-これは既存平均のポリシーを変えず、NaNが仕様上の未定義値（例: leaderなし）か、
-測定異常かを結果利用者が区別するための観測性改善。その他のrunnerへの展開と、
-非有限値の発生理由の棚卸しは未完了。
+実装フェーズ:
+
+1. species／predator／leader ablationに、既存tail平均ごとの有限サンプル数を追加。
+   spreadとleader centroid距離も対象。NaN混在の平均と件数を回帰テスト。
+2. parameter／leader-velocity sweepにも同形式の件数列を追加。従来のstep tailと
+   sparse derived-metric tail境界、平均値は維持。
+3. waypoint-speed sweepに加え、rebound ablationのイベント相対windowへ件数列を追加。
+   rebound windowは従来どおり半開区間`[start, end)`で、非有限値を平均から除外。
+
+各runnerは平均値のポリシーを変更せず、CSVに有効件数を出す。0件の指標は平均がNaN、
+件数が0となり、構造上未定義な値（例: leader不在）と、件数のある測定値を区別できる。
+件数だけでは非有限値の原因までは分類しないため、原因診断は今後の分析課題。
 
 ## M4: ワークフローと仕様の文書化
 

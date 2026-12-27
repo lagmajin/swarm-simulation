@@ -128,6 +128,16 @@ def window_mean(series: list[dict[str, float]], key: str, start: int, end: int) 
     return float(np.mean(values)) if values else float("nan")
 
 
+def window_valid_samples(
+    series: list[dict[str, float]], key: str, start: int, end: int
+) -> int:
+    return sum(
+        np.isfinite(row[key])
+        for row in series
+        if start <= row["step"] < end
+    )
+
+
 def save_trajectory(path: Path, snapshots, params: FlightParams, seed: int) -> None:
     dim_names = ("x", "y", "z")[: params.dimensions]
     with path.open("w", newline="", encoding="utf-8") as handle:
@@ -188,6 +198,12 @@ def main() -> None:
                     args.removal_step,
                 ),
             }
+            pre_start = max(0, args.removal_step - 50)
+            record["pre_polarization_valid_samples"] = float(
+                window_valid_samples(
+                    series, "polarization", pre_start, args.removal_step
+                )
+            )
             for horizon in horizons:
                 start = args.removal_step + horizon
                 end = min(args.steps + 1, start + 20)
@@ -201,10 +217,24 @@ def main() -> None:
                     record[f"inside_at_{horizon}"] = window_mean(
                         series, "inside_fraction", start, end
                     )
+                    record[f"polarization_at_{horizon}_valid_samples"] = float(
+                        window_valid_samples(series, "polarization", start, end)
+                    )
+                    record[f"alignment_at_{horizon}_valid_samples"] = float(
+                        window_valid_samples(
+                            series, "former_leader_alignment", start, end
+                        )
+                    )
+                    record[f"inside_at_{horizon}_valid_samples"] = float(
+                        window_valid_samples(series, "inside_fraction", start, end)
+                    )
                 else:
                     record[f"polarization_at_{horizon}"] = float("nan")
                     record[f"alignment_at_{horizon}"] = float("nan")
                     record[f"inside_at_{horizon}"] = float("nan")
+                    record[f"polarization_at_{horizon}_valid_samples"] = 0.0
+                    record[f"alignment_at_{horizon}_valid_samples"] = 0.0
+                    record[f"inside_at_{horizon}_valid_samples"] = 0.0
             summary_records.append(record)
             print(condition, f"seed={seed}", record)
             if seed == seeds[0]:

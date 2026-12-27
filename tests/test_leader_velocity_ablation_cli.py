@@ -101,3 +101,5 @@ def test_leader_velocity_ablation_spread_tail_matches_metric_tail(monkeypatch):
 
     assert summary["mean_speed_tail"] == pytest.approx(3.0)
     assert summary["spread_tail"] == pytest.approx(3.0)
+    assert summary["mean_speed_tail_valid_samples"] == 3.0
+    assert summary["spread_tail_valid_samples"] == 3.0

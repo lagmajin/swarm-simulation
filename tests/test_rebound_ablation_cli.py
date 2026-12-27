@@ -154,3 +154,19 @@ def test_rebound_pre_removal_window_clamps_to_available_series():
     )
 
     assert result == pytest.approx(0.3)
+    assert module.window_valid_samples(
+        series,
+        "polarization",
+        max(0, 2 - 50),
+        2,
+    ) == 2
+
+
+def test_rebound_window_valid_samples_excludes_nonfinite_and_end_boundary():
+    series = [
+        {"step": 0.0, "value": 1.0},
+        {"step": 1.0, "value": float("nan")},
+        {"step": 2.0, "value": 3.0},
+    ]
+
+    assert module.window_valid_samples(series, "value", 0, 2) == 1

@@ -128,6 +128,9 @@ def test_leader_ablation_tail_summaries_match_metric_step_window(monkeypatch):
     assert summary["mean_speed_tail_mean"] == pytest.approx(3.5)
     assert summary["spread_tail_mean"] == pytest.approx(3.0)
     assert summary["follower_centroid_to_waypoint_tail_mean"] == pytest.approx(3.0)
+    assert summary["mean_speed_tail_valid_samples"] == 2.0
+    assert summary["spread_tail_valid_samples"] == 3.0
+    assert summary["follower_centroid_to_waypoint_tail_valid_samples"] == 3.0
 
 
 def test_leader_ablation_runs_end_to_end_and_writes_summary(tmp_path, monkeypatch):
