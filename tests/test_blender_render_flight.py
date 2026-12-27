@@ -1,5 +1,7 @@
 import importlib.util
+import re
 import sys
+from argparse import Namespace
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -7,6 +9,20 @@ import pytest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "blender_render_flight.py"
+
+
+def valid_args():
+    return Namespace(
+        agents=40,
+        start_step=0,
+        end_step=59,
+        width=960,
+        height=540,
+        seed=0,
+        camera_scale=1.0,
+        flap_hz=None,
+        mosquito_fraction=0.35,
+    )
 
 
 def load_blender_script(monkeypatch):
@@ -21,6 +37,39 @@ def load_blender_script(monkeypatch):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("agents", 0, "--agents must be positive"),
+        ("start_step", -1, "--start-step must be non-negative"),
+        ("end_step", -1, "--end-step must be greater than or equal"),
+        ("width", 0, "--width and --height must be positive"),
+        ("camera_scale", 0.0, "--camera-scale must be finite and positive"),
+        ("flap_hz", float("nan"), "--flap-hz must be finite and non-negative"),
+        (
+            "mosquito_fraction",
+            1.1,
+            "--mosquito-fraction must be finite and in [0, 1]",
+        ),
+    ],
+)
+def test_blender_cli_rejects_invalid_render_options(
+    monkeypatch, field, value, message
+):
+    module = load_blender_script(monkeypatch)
+    args = valid_args()
+    setattr(args, field, value)
+
+    with pytest.raises(SystemExit, match=re.escape(message)):
+        module.validate_args(args)
+
+
+def test_blender_cli_accepts_valid_render_options(monkeypatch):
+    module = load_blender_script(monkeypatch)
+
+    module.validate_args(valid_args())
 
 
 def test_predator_trajectory_rejects_duplicate_steps(tmp_path, monkeypatch):

@@ -55,6 +55,29 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def validate_args(args: argparse.Namespace) -> None:
+    if args.agents <= 0:
+        raise SystemExit("--agents must be positive")
+    if args.start_step < 0:
+        raise SystemExit("--start-step must be non-negative")
+    if args.end_step < args.start_step:
+        raise SystemExit("--end-step must be greater than or equal to --start-step")
+    if args.width <= 0 or args.height <= 0:
+        raise SystemExit("--width and --height must be positive")
+    if args.seed < 0:
+        raise SystemExit("--seed must be non-negative")
+    if not math.isfinite(args.camera_scale) or args.camera_scale <= 0:
+        raise SystemExit("--camera-scale must be finite and positive")
+    if args.flap_hz is not None and (
+        not math.isfinite(args.flap_hz) or args.flap_hz < 0
+    ):
+        raise SystemExit("--flap-hz must be finite and non-negative")
+    if not math.isfinite(args.mosquito_fraction) or not (
+        0.0 <= args.mosquito_fraction <= 1.0
+    ):
+        raise SystemExit("--mosquito-fraction must be finite and in [0, 1]")
+
+
 def load_trajectory(path: Path) -> dict[int, list[dict]]:
     grouped: dict[int, list[dict]] = defaultdict(list)
     with path.open(newline="", encoding="utf-8") as handle:
@@ -456,6 +479,7 @@ def setup_scene(width: int, height: int, camera_scale: float = 1.0) -> None:
 
 def main() -> None:
     args = parse_args()
+    validate_args(args)
     data = load_trajectory(args.trajectory)
     steps = [s for s in sorted(data) if args.start_step <= s <= args.end_step]
     if not steps:
