@@ -580,6 +580,24 @@ def test_swarm_trajectory_accepts_leader_removal_transition(tmp_path, monkeypatc
     assert frames[1][0]["role"] == "removed_leader"
 
 
+def test_swarm_trajectory_checks_role_transitions_by_step_not_csv_order(
+    tmp_path, monkeypatch
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    path.write_text(
+        "step,time,agent_id,role,x,y,z,v_x,v_y,v_z\n"
+        "1,0.1,1,removed_leader,1,2,3,4,5,6\n"
+        "0,0.0,1,leader,1,2,3,4,5,6\n",
+        encoding="utf-8",
+    )
+
+    frames = module.load_trajectory(path)
+
+    assert frames[0][0]["role"] == "leader"
+    assert frames[1][0]["role"] == "removed_leader"
+
+
 def test_swarm_trajectory_rejects_duplicate_agent_in_a_frame(tmp_path, monkeypatch):
     module = load_blender_script(monkeypatch)
     path = tmp_path / "trajectory.csv"

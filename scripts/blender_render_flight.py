@@ -234,7 +234,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
     frame_times: dict[int, float] = {}
     frame_agent_ids: dict[int, set[int]] = defaultdict(set)
     species_by_agent: dict[int, str] = {}
-    roles_by_agent: dict[int, str] = {}
+    roles_by_agent: dict[int, dict[int, tuple[str, int]]] = defaultdict(dict)
     with _open_trajectory(path, "swarm") as handle:
         reader = csv.DictReader(handle)
         reader.fieldnames = _read_csv_header(reader, path, "trajectory")
@@ -290,19 +290,8 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
                     f"trajectory row {row_number} has unknown role {role!r}; "
                     f"expected one of {sorted(VALID_ROLES)}"
                 )
-            previous_role = roles_by_agent.get(agent_id)
-            if (
-                role is not None
-                and previous_role is not None
-                and role != previous_role
-                and not (previous_role == "leader" and role == "removed_leader")
-            ):
-                raise ValueError(
-                    f"trajectory row {row_number} has invalid role transition for "
-                    f"agent {agent_id}: {previous_role!r} to {role!r}"
-                )
             if role is not None:
-                roles_by_agent.setdefault(agent_id, role)
+                roles_by_agent[agent_id][step] = (role, row_number)
             grouped[step].append(
                 {
                     "time": time,
@@ -323,6 +312,20 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
                     ),
                 }
             )
+    for agent_id, role_samples in roles_by_agent.items():
+        ordered_roles = sorted(role_samples.items())
+        previous_role: str | None = None
+        for _step, (role, row_number) in ordered_roles:
+            if (
+                previous_role is not None
+                and role != previous_role
+                and not (previous_role == "leader" and role == "removed_leader")
+            ):
+                raise ValueError(
+                    f"trajectory row {row_number} has invalid role transition for "
+                    f"agent {agent_id}: {previous_role!r} to {role!r}"
+                )
+            previous_role = role
     _validate_increasing_times(frame_times, "swarm")
     return dict(grouped)
 
