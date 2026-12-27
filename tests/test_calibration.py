@@ -118,12 +118,12 @@ def test_nearest_neighbour_on_grid(tmp_path):
         (
             "step,time,agent_id,species,x,y,v_x,v_y",
             "0,nan,0,fly,1,2,0,0",
-            "non-finite time",
+            "non-finite numeric time",
         ),
         (
             "step,time,agent_id,species,x,y,v_x,v_y",
             "0,0.0,0,fly,nan,2,0,0",
-            "non-finite position or velocity",
+            "non-finite numeric x",
         ),
     ],
 )
@@ -167,6 +167,24 @@ def test_loader_rejects_nonincreasing_time_across_steps(tmp_path, rows, message)
 )
 def test_loader_reports_row_for_invalid_integer_fields(tmp_path, row, message):
     path = tmp_path / "invalid_integer.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n" + row + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=message):
+        load_trajectory(path)
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        ("0,not-a-number,0,fly,1,2,0,0", "row 2 has invalid numeric time"),
+        ("0,0.0,0,fly,not-a-number,2,0,0", "row 2 has invalid numeric x"),
+        ("0,0.0,0,fly,1,2,0,not-a-number", "row 2 has invalid numeric v_y"),
+    ],
+)
+def test_loader_reports_row_and_column_for_invalid_numeric_fields(tmp_path, row, message):
+    path = tmp_path / "invalid_numeric.csv"
     path.write_text(
         "step,time,agent_id,species,x,y,v_x,v_y\n" + row + "\n",
         encoding="utf-8",

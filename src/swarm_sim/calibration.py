@@ -30,6 +30,21 @@ from swarm_sim.species import PROFILES
 Frame = dict[int, tuple[np.ndarray, np.ndarray]]  # agent_id -> (position, velocity)
 
 
+def _parse_finite_float(row: dict[str, str], field_name: str, row_number: int) -> float:
+    """Parse a required numeric CSV field with a row-aware error."""
+    try:
+        value = float(row[field_name])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError(
+            f"row {row_number} has invalid numeric {field_name} {row.get(field_name)!r}"
+        ) from error
+    if not np.isfinite(value):
+        raise ValueError(
+            f"row {row_number} has non-finite numeric {field_name} {row.get(field_name)!r}"
+        )
+    return value
+
+
 @dataclass
 class TrajectoryData:
     dimensions: int
@@ -109,25 +124,24 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
                     f"{species_by_agent[agent_id]!r} and {species!r}"
                 )
             species_by_agent.setdefault(agent_id, species)
-            time = float(row["time"])
-            if not np.isfinite(time):
-                raise ValueError(f"step {step} has a non-finite time")
+            time = _parse_finite_float(row, "time", row_number)
             if step in times and not np.isclose(times[step], time, rtol=0.0, atol=1e-9):
                 raise ValueError(
                     f"step {step} has inconsistent times: {times[step]} and {time}"
                 )
             position = np.array(
-                [float(row["x"]), float(row["y"])] + ([float(row["z"])] if has_z else [])
+                [_parse_finite_float(row, "x", row_number),
+                 _parse_finite_float(row, "y", row_number)]
+                + ([_parse_finite_float(row, "z", row_number)] if has_z else [])
             )
             if has_velocity:
                 velocity = np.array(
-                    [float(row["v_x"]), float(row["v_y"])]
-                    + ([float(row["v_z"])] if has_z else [])
+                    [_parse_finite_float(row, "v_x", row_number),
+                     _parse_finite_float(row, "v_y", row_number)]
+                    + ([_parse_finite_float(row, "v_z", row_number)] if has_z else [])
                 )
             else:
                 velocity = np.zeros(dimensions)
-            if not np.all(np.isfinite(position)) or not np.all(np.isfinite(velocity)):
-                raise ValueError(f"step {step}, agent {agent_id} has non-finite position or velocity")
             if agent_id in frames[step]:
                 raise ValueError(f"duplicate sample for step {step}, agent {agent_id}")
             frames[step][agent_id] = (position, velocity)
