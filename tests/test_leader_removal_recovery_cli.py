@@ -14,6 +14,26 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+def test_recovery_run_condition_always_snapshots_final_step():
+    params = module.FlightParams(
+        n=4,
+        dimensions=2,
+        leader_enabled=True,
+        leader_fraction=0.5,
+    )
+
+    _series, snapshots = module.run_condition(
+        params,
+        seed=3,
+        steps=3,
+        removal_step=1,
+        remove=True,
+        snapshot_every=2,
+    )
+
+    assert [snapshot[0] for snapshot in snapshots] == [0, 2, 3]
+
+
 def test_recovery_pre_removal_windows_include_available_early_steps():
     series = [
         {

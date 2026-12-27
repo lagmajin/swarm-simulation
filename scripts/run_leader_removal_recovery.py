@@ -94,7 +94,7 @@ def run_condition(
                 "leader_count": float(metrics["leader_count"]),
             }
         )
-        if step % snapshot_every == 0:
+        if step % snapshot_every == 0 or step == steps:
             snapshots.append(
                 (
                     step,
