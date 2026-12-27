@@ -80,6 +80,43 @@ def test_species_ablation_rejects_invalid_run_sizes_before_loading_config(
         module.main()
 
 
+def test_species_ablation_tail_means_ignore_nonfinite_samples(monkeypatch):
+    class StepSimulation:
+        def __init__(self, params, seed):
+            self.params = params
+            self.seed = seed
+            self.step_index = 0
+            self.agent_species = ["fly", "mosquito"]
+            self.velocities = np.asarray([[1.0, 0.0], [0.0, 1.0]])
+
+        def metrics(self):
+            values_by_step = {
+                0: (0.0, 0.0, 0.0, 0.0),
+                1: (float("nan"), 2.0, float("nan"), 1.0),
+                2: (4.0, 4.0, 7.0, float("nan")),
+            }
+            polarization, speed, nearest, neighbors = values_by_step[self.step_index]
+            return {
+                "polarization": polarization,
+                "mean_speed": speed,
+                "mean_nearest_distance": nearest,
+                "mean_neighbors": neighbors,
+                "inside_fraction": 1.0,
+            }
+
+        def step(self):
+            self.step_index += 1
+
+    monkeypatch.setattr(module, "FlightSimulation", StepSimulation)
+
+    summary = module.run_condition(params=object(), seed=0, steps=2)
+
+    assert summary["polarization_tail_mean"] == pytest.approx(4.0)
+    assert summary["mean_speed_tail_mean"] == pytest.approx(3.0)
+    assert summary["mean_nearest_tail_mean"] == pytest.approx(7.0)
+    assert summary["mean_neighbors_tail_mean"] == pytest.approx(1.0)
+
+
 def test_species_ablation_atomic_write_preserves_existing_file_on_replace_failure(
     tmp_path, monkeypatch
 ):
