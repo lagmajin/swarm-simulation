@@ -91,6 +91,42 @@ def test_boids_experiment_unknown_config_key_exits_cleanly(tmp_path, monkeypatch
         module.main()
 
 
+def test_boids_metrics_csv_write_failure_preserves_previous_file(
+    tmp_path, monkeypatch
+):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"n": 2}), encoding="utf-8")
+    output = tmp_path / "output"
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            steps=1,
+            snapshot_every=1,
+            seed=0,
+            n=None,
+            config=config,
+            output=output,
+            no_animation=True,
+        ),
+    )
+    destination = output / "seed0" / "metrics.csv"
+    destination.parent.mkdir(parents=True)
+    destination.write_text("previous complete metrics\n", encoding="utf-8")
+
+    def fail_after_partial_write(path, *_args, **_kwargs):
+        Path(path).write_text("partial metrics\n", encoding="utf-8")
+        raise OSError("simulated metrics write failure")
+
+    monkeypatch.setattr(module.np, "savetxt", fail_after_partial_write)
+
+    with pytest.raises(OSError, match="simulated metrics write failure"):
+        module.main()
+
+    assert destination.read_text(encoding="utf-8") == "previous complete metrics\n"
+    assert sorted(path.name for path in destination.parent.iterdir()) == ["metrics.csv"]
+
+
 def test_boids_load_params_accepts_utf8_bom(tmp_path):
     config = tmp_path / "bom.json"
     config.write_text(json.dumps({"n": 12}), encoding="utf-8-sig")

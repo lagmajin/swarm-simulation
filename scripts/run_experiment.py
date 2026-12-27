@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import replace
+import os
 from pathlib import Path
+import tempfile
 
 import matplotlib
 
@@ -24,6 +26,33 @@ from swarm_sim.metrics import summary
 from swarm_sim.viz import plot_metrics, save_animation, save_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _save_metrics_atomic(
+    path: Path, table: np.ndarray, columns: list[str]
+) -> None:
+    """Write a metrics CSV without damaging a previous complete result."""
+    path = Path(path)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent,
+            prefix=f".{path.stem}.",
+            suffix=path.suffix or ".csv",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+        np.savetxt(
+            temporary_path,
+            table,
+            delimiter=",",
+            header=",".join(columns),
+            comments="",
+        )
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def parse_args() -> argparse.Namespace:
@@ -80,13 +109,7 @@ def main() -> None:
 
     keys = list(history[0])
     table = np.array([[record[k] for k in keys] for record in history])
-    np.savetxt(
-        out / "metrics.csv",
-        table,
-        delimiter=",",
-        header=",".join(keys),
-        comments="",
-    )
+    _save_metrics_atomic(out / "metrics.csv", table, keys)
 
     plot_metrics(history, out / "metrics.png")
     save_snapshot(out / "final_state.png", sim)
