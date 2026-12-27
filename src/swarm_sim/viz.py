@@ -20,21 +20,23 @@ def _draw(
     params: BoidsParams,
 ) -> None:
     speed = np.linalg.norm(velocities, axis=1)
-    heading = velocities / np.maximum(speed[:, None], 1e-12)
-    arrow = heading * (params.perception * 0.35)
-    ax.quiver(
-        positions[:, 0],
-        positions[:, 1],
-        arrow[:, 0],
-        arrow[:, 1],
-        speed,
-        cmap="viridis",
-        clim=(params.min_speed, params.max_speed),
-        pivot="middle",
-        scale_units="xy",
-        scale=1.0,
-        width=0.004,
-    )
+    moving = speed > 0
+    if np.any(moving):
+        heading = velocities[moving] / speed[moving, None]
+        arrow = heading * (params.perception * 0.35)
+        ax.quiver(
+            positions[moving, 0],
+            positions[moving, 1],
+            arrow[:, 0],
+            arrow[:, 1],
+            speed[moving],
+            cmap="viridis",
+            clim=(params.min_speed, params.max_speed),
+            pivot="middle",
+            scale_units="xy",
+            scale=1.0,
+            width=0.004,
+        )
     ax.set_xlim(0, params.width)
     ax.set_ylim(0, params.height)
     ax.set_aspect("equal")

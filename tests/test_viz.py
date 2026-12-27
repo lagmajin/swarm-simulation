@@ -1,7 +1,11 @@
 from pathlib import Path
+import warnings
 
+import matplotlib
 import numpy as np
 import pytest
+
+matplotlib.use("Agg")
 
 from swarm_sim.boids import Boids, BoidsParams
 from swarm_sim import viz
@@ -202,3 +206,17 @@ def test_save_snapshot_rejects_invalid_simulation_state(field, value, message):
 
     with pytest.raises(ValueError, match=message):
         viz.save_snapshot(Path("unused.png"), sim)
+
+
+def test_save_snapshot_with_zero_velocities_emits_no_quiver_runtime_warning(tmp_path):
+    sim = Boids(BoidsParams(n=2, min_speed=0.0, max_speed=0.0), seed=1)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        viz.save_snapshot(tmp_path / "stationary.png", sim)
+
+    assert not [
+        warning
+        for warning in caught
+        if issubclass(warning.category, RuntimeWarning)
+    ]
