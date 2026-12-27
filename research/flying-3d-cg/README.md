@@ -40,7 +40,7 @@ python scripts/export_cg_points.py --trajectory results/flight/flying_3d/seed0/t
 
 ## Blenderによる昆虫群集レンダー（実装済み）
 
-`scripts/blender_render_flight.py` は3D軌跡から、手続き生成の低ポリゴン昆虫（頭・胸・腹・目・左右翅）を個体ごとに配置する。姿勢は速度から、羽ばたきと個体サイズ差は `src/swarm_sim/cg_animation.py` の決定的な視覚パラメータから決める。脚、翅脈、質感の精緻化は未実装。
+`scripts/blender_render_flight.py` は3D軌跡から、手続き生成の低ポリゴン昆虫（頭・胸・腹・目・左右翅・6本の脚・触角・翅脈）を個体ごとに配置する。姿勢は速度から、羽ばたきと個体サイズ差は `src/swarm_sim/cg_animation.py` の決定的な視覚パラメータから決める。質感の精緻化は未実装。`--camera-scale` でカメラ距離を変えられる（小さいほど寄る）。
 
 ```powershell
 # 静止画

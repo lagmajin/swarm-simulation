@@ -44,6 +44,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--width", type=int, default=960)
     parser.add_argument("--height", type=int, default=540)
     parser.add_argument("--flap-hz", type=float, default=8.0)
+    parser.add_argument("--camera-scale", type=float, default=1.0, help="multiply the default camera distance (smaller = closer)")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--stills", type=str, default=None, help="comma-separated steps to render as stills instead of an animation")
     parser.add_argument("--format", choices=("pngs", "mp4"), default="pngs")
@@ -141,6 +142,33 @@ def wing_mesh(name: str, side: int) -> bpy.types.Mesh:
     return mesh
 
 
+def wing_vein_mesh(name: str, side: int) -> bpy.types.Mesh:
+    """Thin raised strips on the wing membrane: one main vein and two branches."""
+    sign = 1.0 if side > 0 else -1.0
+    root = Vector((0.10, 0.0))
+    targets = [
+        Vector((-0.08, sign * 0.84)),
+        Vector((-0.28, sign * 0.68)),
+        Vector((0.06, sign * 0.58)),
+    ]
+    vertices: list[tuple[float, float, float]] = []
+    faces: list[tuple[int, ...]] = []
+    for vein_index, target in enumerate(targets):
+        direction = target - root
+        direction.normalize()
+        perpendicular = Vector((-direction.y, direction.x))
+        half_width = 0.022 if vein_index == 0 else 0.014
+        base = len(vertices)
+        for point, width_scale in ((root, 1.0), (target, 0.55)):
+            vertices.append((point.x - perpendicular.x * half_width * width_scale, point.y - perpendicular.y * half_width * width_scale, 0.03))
+            vertices.append((point.x + perpendicular.x * half_width * width_scale, point.y + perpendicular.y * half_width * width_scale, 0.03))
+        faces.append((base, base + 1, base + 3, base + 2))
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    return mesh
+
+
 def make_material(name: str, color: tuple[float, ...], roughness: float = 0.55, alpha: float = 1.0) -> bpy.types.Material:
     material = bpy.data.materials.new(name)
     material.use_nodes = True
@@ -194,6 +222,33 @@ def build_insect(
         if material not in list(mesh.materials):
             mesh.materials.append(material)
 
+    # Six legs (three per side), angled down and outward with fore/aft spread.
+    leg_specs = ((0.06, 0.55), (-0.06, 0.0), (-0.16, -0.55))
+    for leg_index, (hip_x, spread) in enumerate(leg_specs):
+        for side_name, side in (("L", 1), ("R", -1)):
+            direction = Vector((spread, side * 0.85, -0.8)).normalized()
+            leg = bpy.data.objects.new(
+                f"agent_{agent_id}_leg_{side_name}{leg_index}", meshes["leg"]
+            )
+            collection.objects.link(leg)
+            leg.parent = parent
+            leg.location = Vector((hip_x, side * 0.09, -0.04)) + direction * 0.09
+            leg.rotation_mode = "QUATERNION"
+            leg.rotation_quaternion = direction.to_track_quat("X", "Z")
+
+    # Short antennae angled forward and outward from the head.
+    for side_name, side in (("L", 1), ("R", -1)):
+        direction = Vector((0.85, side * 0.45, 0.35)).normalized()
+        antenna = bpy.data.objects.new(
+            f"agent_{agent_id}_antenna_{side_name}", meshes["leg"]
+        )
+        collection.objects.link(antenna)
+        antenna.parent = parent
+        antenna.location = Vector((0.28, side * 0.04, 0.06)) + direction * 0.05
+        antenna.rotation_mode = "QUATERNION"
+        antenna.rotation_quaternion = direction.to_track_quat("X", "Z")
+        antenna.scale = (0.55, 0.8, 0.8)
+
     wings: dict[str, bpy.types.Object] = {}
     for side_name, side in (("L", 1), ("R", -1)):
         wing = bpy.data.objects.new(f"agent_{agent_id}_wing_{side_name}", meshes[f"wing_{side_name}"])
@@ -201,10 +256,17 @@ def build_insect(
         wing.parent = parent
         wing.location = (0.05, side * 0.06, 0.10)
         wings[side_name] = wing
+        # Veins ride on the wing object, so they follow the flap animation.
+        vein = bpy.data.objects.new(
+            f"agent_{agent_id}_vein_{side_name}", meshes[f"vein_{side_name}"]
+        )
+        collection.objects.link(vein)
+        vein.parent = wing
+        vein.location = (0.0, 0.0, 0.004)
     return parent, wings["L"], wings["R"]
 
 
-def setup_scene(width: int, height: int) -> None:
+def setup_scene(width: int, height: int, camera_scale: float = 1.0) -> None:
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = width
@@ -243,7 +305,7 @@ def setup_scene(width: int, height: int) -> None:
     camera_data.lens = 42
     camera = bpy.data.objects.new("Camera", camera_data)
     bpy.context.collection.objects.link(camera)
-    camera.location = (8.5, -12.5, 6.5)
+    camera.location = Vector((8.5, -12.5, 6.5)) * camera_scale
     camera.rotation_mode = "QUATERNION"
     direction = Vector((0, 0, 0)) - camera.location
     camera.rotation_quaternion = direction.to_track_quat("-Z", "Y")
@@ -261,7 +323,7 @@ def main() -> None:
         raise SystemExit("no trajectory steps in requested range")
 
     clear_scene()
-    setup_scene(args.width, args.height)
+    setup_scene(args.width, args.height, args.camera_scale)
     scene = bpy.context.scene
     scene.frame_start = args.start_step
     scene.frame_end = args.end_step
@@ -274,15 +336,23 @@ def main() -> None:
         "eye": ellipsoid_mesh("Eye", (0.038, 0.032, 0.04), segments=10, rings=7),
         "wing_L": wing_mesh("WingL", 1),
         "wing_R": wing_mesh("WingR", -1),
+        "vein_L": wing_vein_mesh("WingVeinsL", 1),
+        "vein_R": wing_vein_mesh("WingVeinsR", -1),
+        "leg": ellipsoid_mesh("Leg", (0.17, 0.015, 0.015), segments=8, rings=5),
     }
     materials = {
         "body": make_material("Body", (0.07, 0.055, 0.035), roughness=0.5),
         "abdomen": make_material("Abdomen", (0.11, 0.085, 0.05), roughness=0.55),
         "eye": make_material("Eyes", (0.015, 0.01, 0.008), roughness=0.18),
+        "leg": make_material("Legs", (0.05, 0.04, 0.028), roughness=0.6),
+        "vein": make_material("WingVeins", (0.13, 0.14, 0.15), roughness=0.6),
     }
     wing_material = make_material("Wings", (0.38, 0.46, 0.52), roughness=0.35, alpha=0.30)
     meshes["wing_L"].materials.append(wing_material)
     meshes["wing_R"].materials.append(wing_material)
+    meshes["vein_L"].materials.append(materials["vein"])
+    meshes["vein_R"].materials.append(materials["vein"])
+    meshes["leg"].materials.append(materials["leg"])
 
     agent_ids = sorted({row["id"] for step in steps for row in data[step]})[: args.agents]
     insects = {agent_id: build_insect(agent_id, meshes, materials, bpy.context.collection) for agent_id in agent_ids}
