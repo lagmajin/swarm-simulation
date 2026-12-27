@@ -377,6 +377,24 @@ def test_blender_trajectory_loaders_report_open_errors(
         getattr(module, loader_name)(path)
 
 
+def test_csv_row_iterator_normalizes_midstream_io_errors(tmp_path, monkeypatch):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+
+    class BrokenReader:
+        def __iter__(self):
+            yield {"step": "0"}
+            raise OSError("device read failed")
+
+    reader = BrokenReader()
+
+    with pytest.raises(
+        ValueError,
+        match=re.escape(f"cannot read trajectory trajectory {path}: device read failed"),
+    ):
+        list(module._iter_csv_rows(reader, path, "trajectory"))
+
+
 @pytest.mark.parametrize(
     ("loader_name", "header", "rows", "source"),
     [

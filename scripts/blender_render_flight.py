@@ -133,6 +133,8 @@ def _iter_csv_rows(reader: csv.DictReader, path: Path, source: str):
             yield row
     except UnicodeDecodeError as error:
         raise ValueError(f"{source} trajectory {path} is not valid UTF-8") from error
+    except OSError as error:
+        raise ValueError(f"cannot read {source} trajectory {path}: {error}") from error
 
 
 def _read_csv_header(reader: csv.DictReader, path: Path, source: str) -> list[str]:
@@ -140,6 +142,8 @@ def _read_csv_header(reader: csv.DictReader, path: Path, source: str) -> list[st
         return _validate_csv_header(reader.fieldnames, source)
     except UnicodeDecodeError as error:
         raise ValueError(f"{source} trajectory {path} is not valid UTF-8") from error
+    except OSError as error:
+        raise ValueError(f"cannot read {source} trajectory {path}: {error}") from error
 
 
 def _open_trajectory(path: Path, source: str):
