@@ -8,6 +8,7 @@ flocks of a few thousand agents).
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from numbers import Real
 
@@ -160,6 +161,7 @@ class Boids:
             self.velocities
         ):
             raise ValueError("positions and velocities must be finite")
+        previous_velocities = self.velocities.copy()
         delta = self.pairwise_deltas()
         dist = np.hypot.reduce(np.abs(delta), axis=-1)
         np.fill_diagonal(dist, np.inf)  # an agent is not its own neighbour
@@ -193,11 +195,27 @@ class Boids:
         norm = np.hypot.reduce(np.abs(accel), axis=1, keepdims=True)
         accel *= np.minimum(1.0, p.max_force / np.maximum(norm, 1e-12))
 
-        noise = p.noise * self.rng.normal(size=self.velocities.shape)
-        self.velocities += (accel + noise) * p.dt
+        rng_state = copy.deepcopy(self.rng.bit_generator.state)
+        with np.errstate(over="ignore", invalid="ignore"):
+            noise = p.noise * self.rng.normal(size=self.velocities.shape)
+            self.velocities += (accel + noise) * p.dt
+        if not _contains_only_finite(self.velocities):
+            self.velocities[:] = previous_velocities
+            self.rng.bit_generator.state = rng_state
+            raise ValueError("step would produce non-finite velocities")
         self._limit_speed()
+        if not _contains_only_finite(self.velocities):
+            self.velocities[:] = previous_velocities
+            self.rng.bit_generator.state = rng_state
+            raise ValueError("step would produce non-finite velocities")
         size = np.array([p.width, p.height])
-        self.positions = (self.positions + self.velocities * p.dt) % size
+        with np.errstate(over="ignore", invalid="ignore"):
+            next_positions = (self.positions + self.velocities * p.dt) % size
+        if not _contains_only_finite(next_positions):
+            self.velocities[:] = previous_velocities
+            self.rng.bit_generator.state = rng_state
+            raise ValueError("step would produce non-finite positions")
+        self.positions = next_positions
         self.steps += 1
 
     def _limit_speed(self) -> None:

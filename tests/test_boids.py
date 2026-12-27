@@ -1,3 +1,5 @@
+import copy
+
 import numpy as np
 import pytest
 
@@ -238,6 +240,26 @@ def test_step_restores_minimum_speed_for_stationary_and_tiny_agents():
     np.testing.assert_allclose(speeds, [1.0, 1.0])
     np.testing.assert_array_equal(first.velocities, second.velocities)
     np.testing.assert_array_equal(first.positions, second.positions)
+
+
+def test_step_overflow_leaves_state_and_rng_unchanged():
+    sim = Boids(
+        BoidsParams(n=1, dt=1e308, noise=0.0, min_speed=1.0, max_speed=2.0),
+        seed=17,
+    )
+    sim.positions[:] = [[10.0, 20.0]]
+    sim.velocities[:] = [[2.0, 0.0]]
+    original_positions = sim.positions.copy()
+    original_velocities = sim.velocities.copy()
+    original_rng_state = copy.deepcopy(sim.rng.bit_generator.state)
+
+    with pytest.raises(ValueError, match="step would produce non-finite positions"):
+        sim.step()
+
+    np.testing.assert_array_equal(sim.positions, original_positions)
+    np.testing.assert_array_equal(sim.velocities, original_velocities)
+    assert sim.rng.bit_generator.state == original_rng_state
+    assert sim.steps == 0
 
 
 @pytest.mark.parametrize(
