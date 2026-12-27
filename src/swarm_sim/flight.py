@@ -197,6 +197,17 @@ class FlightSimulation:
             self.leader_mask = np.zeros(p.n, dtype=bool)
             self.agent_roles = ["none"] * p.n
 
+    def remove_leaders(self) -> None:
+        """Disable leader influence mid-run (for recovery experiments).
+
+        Former leaders keep a distinct ``removed_leader`` role so callers can
+        still track alignment toward them after removal.
+        """
+        self.agent_roles = [
+            "removed_leader" if role == "leader" else role for role in self.agent_roles
+        ]
+        self.leader_mask[:] = False
+
     def _leader_waypoint(self, step: int | None = None) -> np.ndarray:
         """Moving waypoint followed by leaders: an orbit around the centre."""
         p = self.params

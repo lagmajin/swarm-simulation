@@ -309,6 +309,23 @@ def test_leader_velocity_term_pulls_follower_velocity_toward_leader():
         FlightParams(leader_enabled=True, leader_velocity_weight=-1.0)
 
 
+def test_remove_leaders_disables_influence_but_keeps_provenance():
+    sim = FlightSimulation(
+        FlightParams(n=20, dimensions=2, leader_enabled=True, leader_fraction=0.25),
+        seed=3,
+    )
+    former = sim.leader_mask.copy()
+    assert former.any()
+    sim.remove_leaders()
+    assert not sim.leader_mask.any()
+    assert sim.metrics()["leader_count"] == 0.0
+    assert math.isnan(sim.metrics()["follower_leader_velocity_alignment"])
+    assert {sim.agent_roles[i] for i in np.where(former)[0]} == {"removed_leader"}
+    for _ in range(5):
+        sim.step()
+    assert np.all(np.isfinite(sim.positions))
+
+
 def test_invalid_leader_params_raise():
     with pytest.raises(ValueError):
         FlightParams(leader_enabled=True, leader_fraction=1.5)
