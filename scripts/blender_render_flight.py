@@ -250,11 +250,17 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
                     f"{frame_times[step]} and {time}"
                 )
             frame_times[step] = time
+            species = (row.get("species") or "").strip() or None
+            if species is not None and species not in PROFILES:
+                raise ValueError(
+                    f"trajectory row {row_number} has unknown species {species!r}; "
+                    f"expected one of {sorted(PROFILES)}"
+                )
             grouped[step].append(
                 {
                     "time": time,
                     "id": agent_id,
-                    "species": (row.get("species") or "").strip() or None,
+                    "species": species,
                     "role": (row.get("role") or "").strip() or None,
                     "pos": Vector(
                         tuple(

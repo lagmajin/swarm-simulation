@@ -424,6 +424,22 @@ def test_swarm_trajectory_rejects_inconsistent_times_within_a_frame(
         module.load_trajectory(path)
 
 
+def test_swarm_trajectory_rejects_unknown_recorded_species(tmp_path, monkeypatch):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y,z,v_x,v_y,v_z\n"
+        "0,0.0,1,butterfly,1,2,3,4,5,6\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="trajectory row 2 has unknown species 'butterfly'",
+    ):
+        module.load_trajectory(path)
+
+
 def test_swarm_trajectory_rejects_duplicate_agent_in_a_frame(tmp_path, monkeypatch):
     module = load_blender_script(monkeypatch)
     path = tmp_path / "trajectory.csv"
@@ -470,6 +486,12 @@ def test_predator_track_accepts_exact_selected_step_coverage(monkeypatch):
     module = load_blender_script(monkeypatch)
 
     module.validate_predator_frames([2, 3], {2: {}, 3: {}})
+
+
+def test_predator_track_accepts_exact_coverage_for_selected_subset(monkeypatch):
+    module = load_blender_script(monkeypatch)
+
+    module.validate_predator_frames([2, 3], {1: {}, 2: {}, 3: {}, 4: {}})
 
 
 def test_predator_track_rejects_timestamp_mismatch(monkeypatch):
