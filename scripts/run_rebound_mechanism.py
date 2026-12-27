@@ -62,12 +62,25 @@ def former_leader_alignment(sim: FlightSimulation, former_mask: np.ndarray) -> f
     )
     nearest = np.argmin(distances, axis=1)
     leader_velocities = sim.velocities[former_mask][nearest]
-    follower_unit = follower_velocities / np.maximum(
-        np.linalg.norm(follower_velocities, axis=1, keepdims=True), 1e-12
-    )
-    leader_unit = leader_velocities / np.maximum(
-        np.linalg.norm(leader_velocities, axis=1, keepdims=True), 1e-12
-    )
+
+    def unit_rows(velocities: np.ndarray) -> np.ndarray:
+        scale = np.max(np.abs(velocities), axis=1, keepdims=True)
+        scaled = np.divide(
+            velocities,
+            scale,
+            out=np.zeros_like(velocities),
+            where=scale > 0.0,
+        )
+        norm = np.hypot.reduce(np.abs(scaled), axis=1, keepdims=True)
+        return np.divide(
+            scaled,
+            norm,
+            out=np.zeros_like(scaled),
+            where=norm > 0.0,
+        )
+
+    follower_unit = unit_rows(follower_velocities)
+    leader_unit = unit_rows(leader_velocities)
     return float(np.sum(follower_unit * leader_unit, axis=1).mean())
 
 
