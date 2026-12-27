@@ -33,8 +33,10 @@ def pairwise_deltas(positions: np.ndarray, width: float, height: float) -> np.nd
         raise ValueError("width and height must be finite positive numbers") from error
     if not np.all(np.isfinite(size)) or np.any(size <= 0):
         raise ValueError("width and height must be finite positive numbers")
-    delta = positions[None, :, :] - positions[:, None, :]
-    return (delta + size / 2.0) % size - size / 2.0
+    wrapped = np.remainder(positions, size)
+    delta = wrapped[None, :, :] - wrapped[:, None, :]
+    delta = np.remainder(delta, size)
+    return np.where(delta >= size / 2.0, delta - size, delta)
 
 
 @dataclass(frozen=True)

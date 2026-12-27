@@ -24,6 +24,17 @@ def test_pairwise_deltas_uses_shortest_torus_offset():
     np.testing.assert_allclose(delta[0, 0], [0.0, 0.0])
 
 
+def test_pairwise_deltas_handles_large_finite_positions_without_overflow():
+    positions = np.asarray([[1e308, -1e308], [-1e308, 1e308]])
+
+    delta = pairwise_deltas(positions, width=10.0, height=10.0)
+
+    assert np.all(np.isfinite(delta))
+    assert np.all(np.abs(delta) <= 5.0)
+    np.testing.assert_allclose(delta[0, 1], -delta[1, 0])
+    np.testing.assert_array_equal(np.diagonal(delta, axis1=0, axis2=1), 0.0)
+
+
 def test_same_seed_is_reproducible():
     a, b = make_sim(), make_sim()
     for _ in range(20):
