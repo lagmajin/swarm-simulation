@@ -70,8 +70,11 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    data = load_trajectory(args.trajectory)
-    for stride_text in args.strides.split(","):
+    stride_texts = [value.strip() for value in args.strides.split(",")]
+    if not stride_texts or any(not value for value in stride_texts):
+        raise SystemExit("--strides must be a comma-separated list of positive integers")
+    strides: list[int] = []
+    for stride_text in stride_texts:
         try:
             stride = int(stride_text)
         except ValueError as error:
@@ -80,6 +83,10 @@ def main() -> None:
             ) from error
         if stride <= 0:
             raise SystemExit(f"invalid stride {stride}: expected a positive integer")
+        strides.append(stride)
+
+    data = load_trajectory(args.trajectory)
+    for stride in strides:
         speed_median, turn_median, turn_p95 = summarise(data, stride)
         print(
             f"stride={stride} ({100 / stride:.0f} Hz): "

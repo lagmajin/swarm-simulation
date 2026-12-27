@@ -1,5 +1,6 @@
 import importlib.util
 import math
+from argparse import Namespace
 from pathlib import Path
 
 import pytest
@@ -58,3 +59,16 @@ def test_downsample_check_rejects_nonpositive_stride(tmp_path, stride):
     write_trajectory(trajectory)
     with pytest.raises(ValueError, match="stride must be a positive integer"):
         module.summarise(load_trajectory(trajectory), stride)
+
+
+@pytest.mark.parametrize("strides", ["", "1,,2", ",1", "1,", "1,abc"])
+def test_downsample_cli_rejects_empty_or_invalid_list_before_loading(
+    monkeypatch, strides
+):
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(strides=strides, trajectory=Path("does-not-exist.csv")),
+    )
+    with pytest.raises(SystemExit, match="stride"):
+        module.main()
