@@ -1,9 +1,20 @@
 import struct
+from argparse import Namespace
+import importlib.util
 from pathlib import Path
 
 import pytest
 
 from swarm_sim.cg_preview import render_flight_preview
+
+FLIGHT_SCRIPT = (
+    Path(__file__).resolve().parents[1] / "scripts" / "run_flight_experiment.py"
+)
+flight_spec = importlib.util.spec_from_file_location(
+    "run_flight_experiment_for_preview_test", FLIGHT_SCRIPT
+)
+flight_module = importlib.util.module_from_spec(flight_spec)
+flight_spec.loader.exec_module(flight_module)
 
 
 def write_trajectory(path: Path, dimensions: int = 3) -> None:
@@ -100,3 +111,42 @@ def test_render_flight_preview_rejects_missing_step(tmp_path):
 
     with pytest.raises(ValueError, match="trajectory has no sample at step 9"):
         render_flight_preview(trajectory, tmp_path / "preview.png", step=9)
+
+
+@pytest.mark.parametrize("predator_enabled", [False, True])
+def test_flight_experiment_output_renders_directly_to_software_preview(
+    tmp_path, monkeypatch, predator_enabled
+):
+    config = tmp_path / "flight.json"
+    config.write_text(
+        f'{{"n": 4, "dimensions": 3, "predator_enabled": {str(predator_enabled).lower()}}}',
+        encoding="utf-8",
+    )
+    output = tmp_path / "results"
+    monkeypatch.setattr(
+        flight_module,
+        "parse_args",
+        lambda: Namespace(
+            config=config,
+            steps=2,
+            seed=5,
+            n=None,
+            snapshot_every=1,
+            output=output,
+        ),
+    )
+
+    flight_module.main()
+
+    run_dir = output / "flight" / "seed5"
+    predator_path = run_dir / "predator.csv"
+    assert predator_path.exists() is predator_enabled
+    preview = render_flight_preview(
+        run_dir / "trajectory.csv",
+        tmp_path / "preview.png",
+        step=2,
+        predator_path=predator_path if predator_enabled else None,
+        width=240,
+        height=160,
+    )
+    assert png_dimensions(preview) == (240, 160)
