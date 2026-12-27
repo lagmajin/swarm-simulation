@@ -212,6 +212,19 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
                 f"time must increase with step: step {previous_step} at "
                 f"{times[previous_step]} followed by step {step} at {times[step]}"
             )
+    previous_agent_steps: dict[int, int] = {}
+    for step in ordered_steps:
+        for agent_id in frames[step]:
+            previous_step = previous_agent_steps.get(agent_id)
+            if previous_step is not None:
+                with np.errstate(over="ignore", invalid="ignore"):
+                    elapsed = times[step] - times[previous_step]
+                if not np.isfinite(elapsed):
+                    raise ValueError(
+                        f"time interval between samples for agent {agent_id} "
+                        f"at steps {previous_step} and {step} must be finite"
+                    )
+            previous_agent_steps[agent_id] = step
     data = TrajectoryData(
         dimensions=dimensions,
         frames=dict(frames),
