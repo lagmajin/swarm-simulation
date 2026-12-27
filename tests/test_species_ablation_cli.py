@@ -2,12 +2,21 @@ import importlib.util
 from argparse import Namespace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "run_species_ablation.py"
 spec = importlib.util.spec_from_file_location("run_species_ablation_cli", SCRIPT)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+
+
+def test_species_ablation_mean_speed_avoids_individual_norm_overflow():
+    velocities = np.asarray([[1.7e308, 1.7e308], [0.0, 0.0]])
+
+    mean_speed = module._mean_speed(velocities)
+
+    assert mean_speed == pytest.approx(np.sqrt(2.0) * 0.5 * 1.7e308)
 
 
 @pytest.mark.parametrize(

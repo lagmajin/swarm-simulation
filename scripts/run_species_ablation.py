@@ -64,6 +64,19 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _mean_speed(velocities: np.ndarray) -> float:
+    """Average vector speeds without overflowing individual norms."""
+    if len(velocities) == 0:
+        return 0.0
+    scale = float(np.max(np.abs(velocities)))
+    if scale == 0.0:
+        return 0.0
+    scaled = velocities / scale
+    scaled_speeds = np.hypot.reduce(np.abs(scaled), axis=1)
+    with np.errstate(over="ignore"):
+        return float(np.mean(scaled_speeds) * scale)
+
+
 def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
     sim = FlightSimulation(params, seed=seed)
     history = [sim.metrics()]
@@ -71,7 +84,6 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
         sim.step()
         history.append(sim.metrics())
     tail = history[max(0, len(history) // 2):]  # second half, after transients
-    speeds = np.linalg.norm(sim.velocities, axis=1)
     summary: dict[str, float] = {
         "polarization_tail_mean": float(np.mean([row["polarization"] for row in tail])),
         "mean_speed_tail_mean": float(np.mean([row["mean_speed"] for row in tail])),
@@ -84,7 +96,7 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
     for species_name in ("fly", "mosquito"):
         mask = np.array([name == species_name for name in sim.agent_species])
         summary[f"{species_name}_mean_speed_final"] = (
-            float(speeds[mask].mean()) if mask.any() else float("nan")
+            _mean_speed(sim.velocities[mask]) if mask.any() else float("nan")
         )
     return summary
 
