@@ -56,10 +56,7 @@ def former_leader_alignment(sim: FlightSimulation, former_mask: np.ndarray) -> f
     if sim.params.boundary == "wrap":
         size = np.asarray(sim.params.world_size)
         relative = (relative + size / 2) % size - size / 2
-    distances = np.linalg.norm(
-        relative,
-        axis=-1,
-    )
+    distances = np.hypot.reduce(np.abs(relative), axis=-1)
     nearest = np.argmin(distances, axis=1)
     leader_velocities = sim.velocities[former_mask][nearest]
 

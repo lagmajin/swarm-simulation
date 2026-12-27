@@ -43,6 +43,18 @@ def test_rebound_mechanism_alignment_preserves_extreme_finite_headings():
     assert alignment == pytest.approx(0.5 * np.sqrt(0.5))
 
 
+def test_rebound_mechanism_selects_nearest_leader_when_distances_are_huge():
+    sim = SimpleNamespace(
+        positions=np.asarray([[1.7e308, 0.0], [1.6e308, 0.0], [0.0, 0.0]]),
+        velocities=np.asarray([[-1.0, 0.0], [1.0, 0.0], [1.0, 0.0]]),
+        params=module.FlightParams(n=3, dimensions=2, boundary="open"),
+    )
+
+    alignment = module.former_leader_alignment(sim, np.asarray([True, True, False]))
+
+    assert alignment == pytest.approx(1.0)
+
+
 def test_rebound_mechanism_run_condition_always_snapshots_final_step():
     params = module.FlightParams(
         n=4,
