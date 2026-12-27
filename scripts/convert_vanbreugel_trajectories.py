@@ -35,7 +35,7 @@ STEP_GAP = 1000
 
 
 def read_source(path: Path) -> list[dict[str, float]]:
-    with path.open(newline="", encoding="utf-8") as handle:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         required = {"x", "y", "z", "xvel", "yvel", "zvel", "time", "frame"}
         if reader.fieldnames is None or not required.issubset(reader.fieldnames):

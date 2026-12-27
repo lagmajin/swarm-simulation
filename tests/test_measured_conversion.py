@@ -78,6 +78,20 @@ def test_source_parser_rejects_duplicate_frames_with_row_context(tmp_path):
         module.read_source(source)
 
 
+def test_source_parser_accepts_utf8_bom(tmp_path):
+    source = tmp_path / "bom_source.csv"
+    source.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame\n"
+        "0.0,0.0,0.2,1.0,0.1,0.0,0.0,10\n",
+        encoding="utf-8-sig",
+    )
+
+    records = module.read_source(source)
+
+    assert len(records) == 1
+    assert records[0]["frame"] == 10
+
+
 def test_conversion_rejects_output_equal_to_source_without_truncating_it(tmp_path):
     source = tmp_path / "source.csv"
     write_source(source, 10)
