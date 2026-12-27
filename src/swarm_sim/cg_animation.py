@@ -27,10 +27,34 @@ def _validate_finite(name: str, value: float) -> None:
         raise ValueError(f"{name} must be finite")
 
 
+def _fractional_product(first: Real, second: Real) -> float:
+    """Return ``first * second`` modulo one without float overflow."""
+    try:
+        product = float(first) * float(second)
+        if math.isfinite(product):
+            return product % 1.0
+    except OverflowError:
+        pass
+    first_num, first_den = (
+        (int(first), 1) if isinstance(first, Integral) else float(first).as_integer_ratio()
+    )
+    second_num, second_den = (
+        (int(second), 1)
+        if isinstance(second, Integral)
+        else float(second).as_integer_ratio()
+    )
+    numerator = first_num * second_num
+    denominator = first_den * second_den
+    return (numerator % denominator) / denominator
+
+
 def deterministic_phase(agent_id: int, seed: int = 0) -> float:
     """Return a stable pseudo-random phase in ``[0, 2*pi)`` for an agent."""
     _validate_identity(agent_id, seed)
-    value = ((agent_id + 1) * _GOLDEN_FRACTION + seed * 0.3183098861837907) % 1.0
+    value = (
+        _fractional_product(agent_id + 1, _GOLDEN_FRACTION)
+        + _fractional_product(seed, 0.3183098861837907)
+    ) % 1.0
     return value * 2.0 * math.pi
 
 
@@ -61,7 +85,8 @@ def wing_flap_angle(
         _validate_finite(name, value)
     if flap_frequency_hz < 0 or amplitude < 0:
         raise ValueError("flap frequency and amplitude must be non-negative")
-    phase = deterministic_phase(agent_id, seed) + 2.0 * math.pi * flap_frequency_hz * time
+    cycles = _fractional_product(flap_frequency_hz, time)
+    phase = deterministic_phase(agent_id, seed) + 2.0 * math.pi * cycles
     angle = base_angle + amplitude * math.sin(phase)
     return angle if side == "left" else -angle
 

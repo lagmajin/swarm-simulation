@@ -58,3 +58,17 @@ def test_wing_flap_rejects_invalid_numeric_inputs(field, value, message):
             wing_flap_angle(kwargs["time"], 0, "left")
         else:
             wing_flap_angle(0.0, 0, "left", **kwargs)
+
+
+def test_phase_helpers_avoid_overflow_for_large_finite_inputs():
+    phase = deterministic_phase(10**1000, seed=10**1200)
+    assert math.isfinite(phase)
+    assert 0.0 <= phase < 2.0 * math.pi
+    angle = wing_flap_angle(
+        1e308,
+        7,
+        "left",
+        flap_frequency_hz=1e308,
+        amplitude=0.5,
+    )
+    assert math.isfinite(angle)
