@@ -120,6 +120,7 @@ def validate_still_steps(still_steps: list[int] | None, selected_steps: list[int
 def load_trajectory(path: Path) -> dict[int, list[dict]]:
     grouped: dict[int, list[dict]] = defaultdict(list)
     frame_times: dict[int, float] = {}
+    frame_agent_ids: dict[int, set[int]] = defaultdict(set)
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
         required = {"step", "time", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
@@ -128,6 +129,11 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
         for row_number, row in enumerate(reader, start=2):
             step = int(row["step"])
             agent_id = int(row["agent_id"])
+            if agent_id in frame_agent_ids[step]:
+                raise ValueError(
+                    f"trajectory step {step} duplicates agent_id {agent_id}"
+                )
+            frame_agent_ids[step].add(agent_id)
             time = _finite_float(row, "time", row_number, "trajectory")
             if step in frame_times and not math.isclose(
                 frame_times[step], time, rel_tol=0.0, abs_tol=1e-9
