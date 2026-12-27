@@ -20,6 +20,7 @@ import math
 import re
 import sys
 from collections import defaultdict
+from collections import Counter
 from pathlib import Path
 
 import bpy
@@ -116,6 +117,22 @@ def _integer(row: dict, field: str, row_number: int, source: str) -> int:
         ) from error
 
 
+def _validate_csv_header(fieldnames: list[str] | None, source: str) -> list[str]:
+    if fieldnames is None:
+        raise ValueError(f"{source} trajectory is missing a header")
+    normalized = [name.strip() if name is not None else "" for name in fieldnames]
+    if any(not name for name in normalized):
+        raise ValueError(f"{source} trajectory header contains an empty column name")
+    duplicates = sorted(
+        name for name, count in Counter(normalized).items() if count > 1
+    )
+    if duplicates:
+        raise ValueError(
+            f"{source} trajectory header contains duplicate columns: {duplicates}"
+        )
+    return normalized
+
+
 def validate_still_steps(still_steps: list[int] | None, selected_steps: list[int]) -> None:
     if still_steps is None:
         return
@@ -133,8 +150,9 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
     frame_agent_ids: dict[int, set[int]] = defaultdict(set)
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
+        reader.fieldnames = _validate_csv_header(reader.fieldnames, "trajectory")
         required = {"step", "time", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
-        if reader.fieldnames is None or not required.issubset(reader.fieldnames):
+        if not required.issubset(reader.fieldnames):
             raise ValueError(f"trajectory must contain columns: {sorted(required)}")
         for row_number, row in enumerate(reader, start=2):
             step = _integer(row, "step", row_number, "trajectory")
@@ -181,8 +199,9 @@ def load_predator_trajectory(path: Path) -> dict[int, dict]:
     frames: dict[int, dict] = {}
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
+        reader.fieldnames = _validate_csv_header(reader.fieldnames, "predator")
         required = {"step", "time", "x", "y", "v_x", "v_y"}
-        if reader.fieldnames is None or not required.issubset(reader.fieldnames):
+        if not required.issubset(reader.fieldnames):
             raise ValueError(f"predator trajectory must contain columns: {sorted(required)}")
         for row_number, row in enumerate(reader, start=2):
             step = _integer(row, "step", row_number, "predator trajectory")

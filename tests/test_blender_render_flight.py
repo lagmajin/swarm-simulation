@@ -119,6 +119,34 @@ def test_predator_trajectory_rejects_duplicate_steps(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("loader_name", "header", "row", "message"),
+    [
+        (
+            "load_trajectory",
+            "step,time,agent_id,x,y,z,v_x,v_y,v_z,x",
+            "0,0.0,1,1,2,3,4,5,6,1",
+            "trajectory header contains duplicate columns: \\['x'\\]",
+        ),
+        (
+            "load_predator_trajectory",
+            "step,time,x,y,v_x,v_y,x",
+            "0,0.0,1,2,3,4,1",
+            "predator trajectory header contains duplicate columns: \\['x'\\]",
+        ),
+    ],
+)
+def test_blender_trajectory_loaders_reject_duplicate_headers(
+    tmp_path, monkeypatch, loader_name, header, row, message
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    path.write_text(f"{header}\n{row}\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=message):
+        getattr(module, loader_name)(path)
+
+
+@pytest.mark.parametrize(
     ("field", "value", "message"),
     [
         ("x", "nan", "trajectory row 2 has non-finite numeric x"),
