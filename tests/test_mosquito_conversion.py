@@ -69,6 +69,26 @@ def test_conversion_produces_loadable_trajectory(tmp_path):
     assert data.steps == [0, 1, 2]
 
 
+def test_conversion_output_is_stable_when_source_rows_are_reordered(tmp_path):
+    original = tmp_path / "original" / "input.csv"
+    shuffled = tmp_path / "shuffled" / "input.csv"
+    original.parent.mkdir()
+    shuffled.parent.mkdir()
+    write_source(original)
+    source_lines = original.read_text(encoding="utf-8").splitlines()
+    shuffled.write_text(
+        "\n".join([source_lines[0], *reversed(source_lines[1:])]) + "\n",
+        encoding="utf-8",
+    )
+
+    first_output = tmp_path / "first.csv"
+    second_output = tmp_path / "second.csv"
+    module.convert_source(original, first_output)
+    module.convert_source(shuffled, second_output)
+
+    assert first_output.read_bytes() == second_output.read_bytes()
+
+
 def test_regular_dt_filter_keeps_only_uniform_agents(tmp_path):
     source = tmp_path / "mosquito_gap.csv"
     write_source_with_gap(source)

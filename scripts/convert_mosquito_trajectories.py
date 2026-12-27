@@ -105,7 +105,14 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
                 coordinates.append(value / 100.0)
             position = np.array(coordinates)
             records.append((when, agent_ids[key], position))
-    return records
+    stable_id = {
+        assigned_id: index
+        for index, (_source_key, assigned_id) in enumerate(sorted(agent_ids.items()))
+    }
+    return [
+        (when, stable_id[agent_id], position)
+        for when, agent_id, position in records
+    ]
 
 
 def convert_source(
@@ -160,7 +167,7 @@ def convert_source(
     # agent.  The last sample of each agent has no successor and keeps a
     # zero velocity.
     velocity_of: dict[tuple[int, int], np.ndarray] = {}
-    for agent_id, items in per_agent.items():
+    for agent_id, items in sorted(per_agent.items()):
         items.sort(key=lambda item: item[0])
         for index in range(len(items) - 1):
             span = (items[index + 1][0] - items[index][0]).total_seconds()
@@ -177,7 +184,7 @@ def convert_source(
         writer.writerow(
             ["step", "time", "agent_id", "species", "x", "y", "z", "v_x", "v_y", "v_z"]
         )
-        for agent_id, items in per_agent.items():
+        for agent_id, items in sorted(per_agent.items()):
             items.sort(key=lambda item: item[0])
             for index, (when, position) in enumerate(items):
                 velocity = velocity_of.get((agent_id, index), np.zeros(3))
