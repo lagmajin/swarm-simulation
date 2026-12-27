@@ -107,7 +107,7 @@ def test_wrap_uses_shortest_displacement_for_derived_velocity(tmp_path):
 
     straight_stats = estimate_species_stats(data)
     wrapped_stats = estimate_species_stats(
-        data, wrap=True, world_size=(10.0, 10.0)
+        data, wrap=True, world_size=np.asarray([10.0, 10.0])
     )
 
     assert straight_stats["fly"]["speed_mean"] == pytest.approx(16.0)

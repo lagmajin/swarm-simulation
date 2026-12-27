@@ -391,7 +391,7 @@ def estimate_species_stats(
         selected_steps = [steps[int(index)] for index in sorted(set(indices.tolist()))]
     else:
         selected_steps = steps
-    size = world_size or tuple([1.0] * data.dimensions)
+    size = world_size if world_size is not None else tuple([1.0] * data.dimensions)
     for step in selected_steps:
         frame = data.frames[step]
         agent_ids = sorted(frame)
