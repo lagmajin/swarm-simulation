@@ -256,6 +256,23 @@ def test_leader_metrics_do_not_corrupt_nearest_neighbor():
     assert sim.metrics()["mean_nearest_distance"] == pytest.approx(expected)
 
 
+def test_follower_velocity_alignment_metrics_are_bounded():
+    sim = FlightSimulation(
+        FlightParams(
+            n=40, dimensions=3, leader_enabled=True, leader_fraction=0.2
+        ),
+        seed=6,
+    )
+    for _ in range(10):
+        sim.step()
+    metrics = sim.metrics()
+    assert -1.0 <= metrics["follower_leader_velocity_alignment"] <= 1.0
+    assert -1.0 <= metrics["follower_waypoint_velocity_alignment"] <= 1.0
+
+    absent = FlightSimulation(FlightParams(n=10, dimensions=2), seed=6)
+    assert math.isnan(absent.metrics()["follower_leader_velocity_alignment"])
+
+
 def test_invalid_leader_params_raise():
     with pytest.raises(ValueError):
         FlightParams(leader_enabled=True, leader_fraction=1.5)

@@ -68,7 +68,12 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
             float(np.mean(tail_centroid)) if tail_centroid else float("nan")
         ),
     }
-    for key in ("leader_distance_mean", "leader_reach_fraction"):
+    for key in (
+        "leader_distance_mean",
+        "leader_reach_fraction",
+        "follower_leader_velocity_alignment",
+        "follower_waypoint_velocity_alignment",
+    ):
         values = [row[key] for row in tail if np.isfinite(row[key])]
         summary[f"{key}_tail_mean"] = float(np.mean(values)) if values else float("nan")
     return summary

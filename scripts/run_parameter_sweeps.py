@@ -1,10 +1,13 @@
 #!/usr/bin/env python
-"""Parameter sweeps for leader-following and predator-avoidance regimes.
+"""Fine parameter sweeps around the leader/predator regime transitions.
 
-Leader sweep: leader fraction x perception scale.
-Predator sweep: avoidance weight x avoidance radius.
+Leader sweep: leader fraction 0.15-0.30 x perception scale 2-3.
+Predator sweep: avoidance weight x radius 14-24.
 All conditions share the mixed-species base config; only the swept
-parameters differ.  Tail means (second half of each run) are recorded.
+parameters differ.  Tail means (second half of each run) are recorded,
+including follower velocity-alignment metrics (centroid-to-waypoint
+distance is retained only for comparison; it is insensitive for an
+orbiting waypoint).
 
 Example:
     python scripts/run_parameter_sweeps.py --steps 300 --seeds 0,1,2
@@ -23,10 +26,10 @@ import numpy as np
 from swarm_sim.flight import FlightParams, FlightSimulation
 
 ROOT = Path(__file__).resolve().parents[1]
-LEADER_FRACTIONS = (0.05, 0.15, 0.30)
-PERCEPTION_SCALES = (1.0, 2.0)
-AVOIDANCE_WEIGHTS = (1.0, 3.0, 6.0)
-AVOIDANCE_RADII = (10.0, 18.0)
+LEADER_FRACTIONS = (0.15, 0.20, 0.25, 0.30)
+PERCEPTION_SCALES = (2.0, 2.5, 3.0)
+AVOIDANCE_WEIGHTS = (3.0, 6.0)
+AVOIDANCE_RADII = (14.0, 18.0, 21.0, 24.0)
 
 
 def parse_args() -> argparse.Namespace:
@@ -72,6 +75,12 @@ def run_sim(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
         "spread_tail": float(np.mean(tail_spreads)) if tail_spreads else float("nan"),
         "leader_distance_tail": tail_mean("leader_distance_mean"),
         "leader_reach_tail": tail_mean("leader_reach_fraction"),
+        "follower_leader_alignment_tail": tail_mean(
+            "follower_leader_velocity_alignment"
+        ),
+        "follower_waypoint_alignment_tail": tail_mean(
+            "follower_waypoint_velocity_alignment"
+        ),
         "follower_centroid_to_waypoint_tail": (
             float(np.mean(tail_centroid)) if tail_centroid else float("nan")
         ),

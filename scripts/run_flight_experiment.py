@@ -89,6 +89,8 @@ def main() -> None:
                 "leader_count",
                 "leader_distance_mean",
                 "leader_reach_fraction",
+                "follower_leader_velocity_alignment",
+                "follower_waypoint_velocity_alignment",
                 "polarization",
                 "mean_speed",
                 "mean_nearest_distance",

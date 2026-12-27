@@ -4,7 +4,7 @@
   "world_size": [50.0, 50.0, 24.0],
   "boundary": "reflect",
   "perception": 7.0,
-  "perception_scale": 2.0,
+  "perception_scale": 3.0,
   "separation_radius": 2.0,
   "min_speed": 0.4,
   "max_speed": 2.0,

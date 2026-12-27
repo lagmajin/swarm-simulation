@@ -192,13 +192,13 @@ class FlightSimulation:
             self.leader_mask = np.zeros(p.n, dtype=bool)
             self.agent_roles = ["none"] * p.n
 
-    def _leader_waypoint(self) -> np.ndarray:
+    def _leader_waypoint(self, step: int | None = None) -> np.ndarray:
         """Moving waypoint followed by leaders: an orbit around the centre."""
         p = self.params
         size = np.asarray(p.world_size, dtype=float)
         centre = size / 2.0
         radius = p.leader_waypoint_radius_fraction * min(size[0], size[1])
-        angle = p.leader_waypoint_speed * (self.steps * p.dt)
+        angle = p.leader_waypoint_speed * ((self.steps if step is None else step) * p.dt)
         waypoint = centre.copy()
         waypoint[0] = centre[0] + radius * np.cos(angle)
         waypoint[1] = centre[1] + radius * np.sin(angle)
@@ -378,8 +378,36 @@ class FlightSimulation:
                     < self.perceptions[~self.leader_mask]
                 ).mean()
             )
+            # Velocity alignment replaces centroid-to-waypoint distance,
+            # which is insensitive when the waypoint orbits the centre.
+            nearest_leader_index = np.argmin(
+                np.linalg.norm(relative_to_leader, axis=-1), axis=1
+            )
+            leader_velocities = self.velocities[self.leader_mask]
+            nearest_leader_velocities = leader_velocities[nearest_leader_index]
+            follower_velocities = self.velocities[~self.leader_mask]
+            nearest_follower_leader_velocities = nearest_leader_velocities[
+                ~self.leader_mask
+            ]
+
+            def _alignment(first: np.ndarray, second: np.ndarray) -> float:
+                first_norm = np.maximum(np.linalg.norm(first, axis=1, keepdims=True), 1e-12)
+                second_norm = np.maximum(np.linalg.norm(second, axis=1, keepdims=True), 1e-12)
+                dots = np.sum((first / first_norm) * (second / second_norm), axis=1)
+                return float(dots.mean())
+
+            follower_leader_alignment = _alignment(
+                follower_velocities, nearest_follower_leader_velocities
+            )
+            waypoint_velocity = self._leader_waypoint(self.steps + 1) - self._leader_waypoint()
+            if np.linalg.norm(waypoint_velocity) > 1e-12:
+                repeated = np.repeat(waypoint_velocity[None, :], len(follower_velocities), axis=0)
+                follower_waypoint_alignment = _alignment(follower_velocities, repeated)
+            else:
+                follower_waypoint_alignment = float("nan")
         else:
             leader_distance_mean = leader_reach_fraction = float("nan")
+            follower_leader_alignment = follower_waypoint_alignment = float("nan")
         return {
             "step": float(self.steps),
             "predator_distance_mean": predator_mean,
@@ -388,6 +416,8 @@ class FlightSimulation:
             "leader_count": leader_count,
             "leader_distance_mean": leader_distance_mean,
             "leader_reach_fraction": leader_reach_fraction,
+            "follower_leader_velocity_alignment": follower_leader_alignment,
+            "follower_waypoint_velocity_alignment": follower_waypoint_alignment,
             "polarization": float(aligned),
             "mean_speed": float(speed.mean()),
             "mean_nearest_distance": float(nearest.mean()),
