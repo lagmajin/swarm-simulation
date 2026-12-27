@@ -77,7 +77,13 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
         if missing:
             raise ValueError(f"trajectory must contain columns: {sorted(missing)}")
         seen: set[tuple[int, int]] = set()
-        for row_number, row in enumerate(reader, start=2):
+        row_number = 1
+        for row in reader:
+            row_number += 1
+            if row.get(None) is None and all(
+                value is None or not value.strip() for value in row.values()
+            ):
+                continue
             if None in row or any(value is None for value in row.values()):
                 raise ValueError(
                     f"row {row_number} has a different number of values than the header"
