@@ -206,6 +206,17 @@ def test_plot_metrics_rejects_empty_or_incomplete_history(tmp_path, history, mes
             ],
             "non-numeric polarization",
         ),
+        (
+            [
+                {
+                    "step": 10**1000,
+                    "polarization": 0.1,
+                    "mean_nn_distance": 1.0,
+                    "mean_neighbors": 2.0,
+                }
+            ],
+            "invalid step",
+        ),
     ],
 )
 def test_plot_metrics_rejects_invalid_step_order_and_value_types(
@@ -221,6 +232,7 @@ def test_plot_metrics_rejects_invalid_step_order_and_value_types(
         ("polarization", float("nan")),
         ("mean_nn_distance", float("inf")),
         ("mean_neighbors", float("-inf")),
+        ("mean_neighbors", 10**1000),
     ],
 )
 def test_plot_metrics_rejects_non_finite_metric_values_before_plotting(

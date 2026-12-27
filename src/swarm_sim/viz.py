@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import tempfile
 from numbers import Real
@@ -20,6 +21,15 @@ def _contains_only_finite(values: np.ndarray) -> bool:
         return bool(np.all(np.isfinite(values)))
     except (TypeError, ValueError):
         return False
+
+
+def _finite_status(value: Real) -> tuple[bool, bool]:
+    """Return (is finite, is NaN), treating float-conversion overflow as invalid."""
+    try:
+        converted = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return False, False
+    return math.isfinite(converted), math.isnan(converted)
 
 
 def _savefig_atomic(fig: plt.Figure, path: Path, dpi: int) -> None:
@@ -173,7 +183,11 @@ def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
                 f"{sorted(missing)}"
             )
         step = record["step"]
-        if isinstance(step, bool) or not isinstance(step, Real) or not np.isfinite(step):
+        if (
+            isinstance(step, bool)
+            or not isinstance(step, Real)
+            or not _finite_status(step)[0]
+        ):
             raise ValueError(f"metric history record {index} has an invalid step")
         if index and step <= steps[-1]:
             raise ValueError("metric history steps must be strictly increasing")
@@ -184,9 +198,8 @@ def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
                 raise ValueError(
                     f"metric history record {index} has a non-numeric {key}"
                 )
-            if not np.isfinite(value) and not (
-                key == "mean_nn_distance" and np.isnan(value)
-            ):
+            is_finite, is_nan = _finite_status(value)
+            if not is_finite and not (key == "mean_nn_distance" and is_nan):
                 raise ValueError(
                     f"metric history record {index} has a non-finite {key}"
                 )
