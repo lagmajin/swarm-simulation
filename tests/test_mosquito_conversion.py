@@ -149,3 +149,37 @@ def test_converter_reports_source_row_for_invalid_measurements(tmp_path, row, me
     source.write_text(header + row + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         module.convert_source(source, tmp_path / "out.csv")
+
+
+@pytest.mark.parametrize(
+    ("header", "row", "message"),
+    [
+        (
+            "id,datetime,x_cm,y_cm,z_cm,x_cm",
+            "a,2025-01-31 17:00:00.000000,0,0,100,0",
+            "source header contains duplicate columns",
+        ),
+        (
+            "id,datetime,x_cm,,z_cm",
+            "a,2025-01-31 17:00:00.000000,0,0,100",
+            "source header contains an empty column name",
+        ),
+        (
+            "id,datetime,x_cm,y_cm,z_cm",
+            "a,2025-01-31 17:00:00.000000,0,0",
+            "row 2 has a different number of values",
+        ),
+        (
+            "id,datetime,x_cm,y_cm,z_cm",
+            "a,2025-01-31 17:00:00.000000,0,0,100,extra",
+            "row 2 has a different number of values",
+        ),
+    ],
+)
+def test_converter_rejects_malformed_source_csv_structure(
+    tmp_path, header, row, message
+):
+    source = tmp_path / "malformed_source.csv"
+    source.write_text(header + "\n" + row + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        module.convert_source(source, tmp_path / "out.csv")

@@ -30,7 +30,7 @@ import argparse
 import csv
 import json
 import math
-import math
+from collections import Counter
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -49,12 +49,25 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
     seen_samples: set[tuple[str, datetime]] = set()
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
-        if reader.fieldnames is None or not REQUIRED_COLUMNS.issubset(reader.fieldnames):
+        fieldnames = reader.fieldnames or []
+        if not fieldnames or any(not name or not name.strip() for name in fieldnames):
+            raise ValueError(f"{path.name}: source header contains an empty column name")
+        duplicates = sorted(name for name, count in Counter(fieldnames).items() if count > 1)
+        if duplicates:
+            raise ValueError(
+                f"{path.name}: source header contains duplicate columns: {duplicates}"
+            )
+        if not REQUIRED_COLUMNS.issubset(fieldnames):
             raise ValueError(
                 f"{path.name}: expected columns {sorted(REQUIRED_COLUMNS)}, "
-                f"got {sorted(reader.fieldnames or [])}"
+                f"got {sorted(fieldnames)}"
             )
         for row_number, row in enumerate(reader, start=2):
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(
+                    f"{path.name}: row {row_number} has a different number of values "
+                    "than the header"
+                )
             key = (row["id"] or "").strip()
             if not key:
                 raise ValueError(f"{path.name}: row {row_number} has an empty id")
