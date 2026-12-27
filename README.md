@@ -94,6 +94,7 @@ scripts/run_parameter_sweeps.py  # リーダー割合/知覚・捕食者回避�
 scripts/run_leader_velocity_ablation.py # リーダー速度整列項の有無比較
 scripts/run_leader_removal_recovery.py # リーダー除去後の回復実験
 scripts/run_waypoint_speed_sweep.py     # ウェイポイント角速度の掃引
+scripts/run_rebound_ablation.py         # 除去後リバウンドの機構分解
 experiments/default.json    # 実験パラメータ
 experiments/flying_*.json   # 2D/3D点群の初期設定
 tests/                      # pytest

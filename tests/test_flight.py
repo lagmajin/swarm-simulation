@@ -344,6 +344,30 @@ def test_waypoint_speed_matches_radius_times_angular_speed():
     assert speed == pytest.approx(2.5, abs=0.05)
 
 
+def test_midrun_boundary_switch_to_open_lets_agents_leave():
+    sim = FlightSimulation(
+        FlightParams(
+            n=3,
+            dimensions=2,
+            world_size=(4.0, 4.0),
+            boundary="reflect",
+            min_speed=1.0,
+            max_speed=1.0,
+            noise=0.0,
+            separation_weight=0.0,
+            dt=0.5,
+        ),
+        seed=8,
+    )
+    sim.positions[:] = [[3.9, 2.0], [2.0, 2.0], [1.0, 1.0]]
+    sim.velocities[:] = [[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]]
+    from dataclasses import replace
+
+    sim.params = replace(sim.params, boundary="open")
+    sim.step()
+    assert sim.positions[0, 0] > sim.params.world_size[0]
+
+
 def test_invalid_leader_params_raise():
     with pytest.raises(ValueError):
         FlightParams(leader_enabled=True, leader_fraction=1.5)
