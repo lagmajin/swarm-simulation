@@ -1,0 +1,84 @@
+import math
+
+import numpy as np
+import pytest
+
+from swarm_sim.calibration import (
+    compare_to_profiles,
+    estimate_species_stats,
+    load_trajectory,
+)
+
+
+def write_circle_trajectory(path, *, with_velocity=True, with_species=True):
+    """Two agents on circles: fly speed 2.0 at 0.5 rad/s, mosquito 1.0 at 1.0 rad/s."""
+    rows = ["step,time,agent_id," + ("species," if with_species else "") + "x,y" + (",v_x,v_y" if with_velocity else "")]
+    dt = 0.1
+    for step in range(41):
+        t = step * dt
+        for agent_id, species, speed, rate, radius in (
+            (0, "fly", 2.0, 0.5, 4.0),
+            (1, "mosquito", 1.0, 1.0, 1.0),
+        ):
+            angle = rate * t
+            # Fixed centres 10 units apart so nearest-neighbour distance varies;
+            # turn-rate/speed recovery does not depend on the centres.
+            cx = 0.0 if agent_id == 0 else 10.0
+            x = cx + radius * math.cos(angle)
+            y = radius * math.sin(angle)
+            fields = [str(step), f"{t:.2f}", str(agent_id)]
+            if with_species:
+                fields.append(species)
+            fields += [f"{x:.6f}", f"{y:.6f}"]
+            if with_velocity:
+                fields += [f"{-speed * math.sin(angle):.6f}", f"{speed * math.cos(angle):.6f}"]
+            rows.append(",".join(fields))
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
+def test_estimates_speed_and_turn_rate(tmp_path):
+    path = tmp_path / "circles.csv"
+    write_circle_trajectory(path)
+    data = load_trajectory(path)
+    stats = estimate_species_stats(data)
+    assert stats["fly"]["speed_mean"] == pytest.approx(2.0, abs=0.05)
+    assert stats["mosquito"]["speed_mean"] == pytest.approx(1.0, abs=0.05)
+    assert stats["fly"]["turn_rate_mean"] == pytest.approx(0.5, abs=0.05)
+    assert stats["mosquito"]["turn_rate_mean"] == pytest.approx(1.0, abs=0.05)
+    comparisons = compare_to_profiles(stats)
+    assert {row["species"] for row in comparisons} == {"fly", "mosquito"}
+    fly_speed = next(
+        row for row in comparisons if row["species"] == "fly" and row["metric"] == "speed_p95"
+    )
+    assert fly_speed["estimate"] == pytest.approx(2.0, abs=0.05)
+
+
+def test_velocities_derived_from_positions_when_missing(tmp_path):
+    path = tmp_path / "circles.csv"
+    write_circle_trajectory(path, with_velocity=False)
+    data = load_trajectory(path)
+    assert data.velocity_derived
+    stats = estimate_species_stats(data)
+    assert stats["fly"]["speed_mean"] == pytest.approx(2.0, abs=0.1)
+
+
+def test_assume_species_when_column_missing(tmp_path):
+    path = tmp_path / "circles.csv"
+    write_circle_trajectory(path, with_species=False)
+    with pytest.raises(ValueError, match="species"):
+        load_trajectory(path)
+    data = load_trajectory(path, assume_species="fly")
+    assert set(data.species_by_agent.values()) == {"fly"}
+
+
+def test_nearest_neighbour_on_grid(tmp_path):
+    path = tmp_path / "grid.csv"
+    rows = ["step,time,agent_id,species,x,y,v_x,v_y"]
+    for step in range(3):
+        for agent_id in range(4):
+            x = (agent_id % 2) * 3.0
+            y = (agent_id // 2) * 3.0
+            rows.append(f"{step},{step * 0.1:.1f},{agent_id},fly,{x},{y},1.0,0.0")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    stats = estimate_species_stats(load_trajectory(path))
+    assert stats["fly"]["nearest_neighbor_mean"] == pytest.approx(3.0)

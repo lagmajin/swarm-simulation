@@ -1,0 +1,244 @@
+"""Estimate per-species flight statistics from a trajectory CSV.
+
+Input schema (one row per agent per recorded step)::
+
+    step, time, agent_id, species, x, y[, z], v_x, v_y[, v_z]
+
+``species`` may be omitted if ``assume_species`` is given.  Velocity columns
+may be omitted, in which case velocities are derived from successive
+positions.  Positions are assumed to be unwrapped (no torus jumps); wrap
+handling for nearest-neighbour distances is optional.
+
+The estimators are deliberately simple descriptive statistics.  They do not
+fit a model, and turn rates derived from noisy positions will be inflated
+unless the source tracking is smoothed upstream.
+"""
+
+from __future__ import annotations
+
+import csv
+from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from swarm_sim.flight import pairwise_deltas
+from swarm_sim.species import PROFILES
+
+Frame = dict[int, tuple[np.ndarray, np.ndarray]]  # agent_id -> (position, velocity)
+
+
+@dataclass
+class TrajectoryData:
+    dimensions: int
+    frames: dict[int, Frame]
+    times: dict[int, float]
+    species_by_agent: dict[int, str]
+    velocity_derived: bool = False
+    _dt: float | None = field(default=None, repr=False)
+
+    @property
+    def steps(self) -> list[int]:
+        return sorted(self.frames)
+
+    @property
+    def dt(self) -> float:
+        if self._dt is not None:
+            return self._dt
+        ordered = [self.times[step] for step in self.steps]
+        diffs = np.diff(ordered)
+        diffs = diffs[diffs > 0]
+        return float(np.median(diffs)) if len(diffs) else 1.0
+
+
+def load_trajectory(path: Path, assume_species: str | None = None) -> TrajectoryData:
+    """Load a trajectory CSV in the schema described in the module docstring."""
+    frames: dict[int, Frame] = defaultdict(dict)
+    times: dict[int, float] = {}
+    species_by_agent: dict[int, str] = {}
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        fields = set(reader.fieldnames or [])
+        base_required = {"step", "time", "agent_id", "x", "y"}
+        if not base_required.issubset(fields):
+            raise ValueError(f"trajectory must contain columns: {sorted(base_required)}")
+        has_z = "z" in fields
+        has_velocity = {"v_x", "v_y"}.issubset(fields)
+        if has_velocity and has_z and not {"v_z"}.issubset(fields):
+            raise ValueError("3D trajectories must contain v_z")
+        dimensions = 3 if has_z else 2
+        if "species" not in fields and assume_species is None:
+            raise ValueError("trajectory has no 'species' column; pass assume_species")
+        for row in reader:
+            step = int(row["step"])
+            agent_id = int(row["agent_id"])
+            species = (row.get("species") or "").strip() if "species" in fields else ""
+            species = species or assume_species or "unknown"
+            species_by_agent.setdefault(agent_id, species)
+            position = np.array(
+                [float(row["x"]), float(row["y"])] + ([float(row["z"])] if has_z else [])
+            )
+            if has_velocity:
+                velocity = np.array(
+                    [float(row["v_x"]), float(row["v_y"])]
+                    + ([float(row["v_z"])] if has_z else [])
+                )
+            else:
+                velocity = np.zeros(dimensions)
+            frames[step][agent_id] = (position, velocity)
+            times[step] = float(row["time"])
+    if not frames:
+        raise ValueError("trajectory contains no rows")
+    data = TrajectoryData(
+        dimensions=dimensions,
+        frames=dict(frames),
+        times=times,
+        species_by_agent=species_by_agent,
+        velocity_derived=not has_velocity,
+    )
+    if data.velocity_derived:
+        _derive_velocities(data)
+    return data
+
+
+def _derive_velocities(data: TrajectoryData) -> None:
+    per_agent: dict[int, list[int]] = defaultdict(list)
+    for step in data.steps:
+        for agent_id in data.frames[step]:
+            per_agent[agent_id].append(step)
+    for agent_id, steps in per_agent.items():
+        steps.sort()
+        for index, step in enumerate(steps):
+            position = data.frames[step][agent_id][0]
+            if index + 1 < len(steps):
+                nxt = steps[index + 1]
+                span = data.times[nxt] - data.times[step]
+                if span > 0:
+                    velocity = (data.frames[nxt][agent_id][0] - position) / span
+                else:
+                    velocity = np.zeros(data.dimensions)
+            else:
+                velocity = data.frames[step][agent_id][1]
+            data.frames[step][agent_id] = (position, velocity)
+
+
+def estimate_species_stats(
+    data: TrajectoryData,
+    max_frames: int = 0,
+    max_agents_nn: int = 0,
+    wrap: bool = False,
+    world_size: tuple[float, ...] | None = None,
+) -> dict[str, dict[str, float]]:
+    """Estimate speed, turn-rate, acceleration and neighbour statistics."""
+    dt = data.dt
+    speeds: dict[str, list[float]] = defaultdict(list)
+    turn_rates: dict[str, list[float]] = defaultdict(list)
+    accelerations: dict[str, list[float]] = defaultdict(list)
+    previous: dict[int, tuple[int, np.ndarray]] = {}
+
+    for step in data.steps:
+        for agent_id, (_position, velocity) in sorted(data.frames[step].items()):
+            species = data.species_by_agent[agent_id]
+            speeds[species].append(float(np.linalg.norm(velocity)))
+            prior = previous.get(agent_id)
+            if prior is not None and step - prior[0] == 1:
+                prior_velocity = prior[1]
+                prior_speed = np.linalg.norm(prior_velocity)
+                speed = np.linalg.norm(velocity)
+                if prior_speed > 1e-12 and speed > 1e-12:
+                    cosine = float(np.dot(prior_velocity, velocity) / (prior_speed * speed))
+                    angle = float(np.arccos(np.clip(cosine, -1.0, 1.0)))
+                    turn_rates[species].append(angle / dt)
+                accelerations[species].append(
+                    float(np.linalg.norm(velocity - prior_velocity) / dt)
+                )
+            previous[agent_id] = (step, velocity)
+
+    nearest_neighbours: dict[str, list[float]] = defaultdict(list)
+    neighbour_counts: dict[str, list[float]] = defaultdict(list)
+    steps = data.steps
+    if max_frames and len(steps) > max_frames:
+        indices = np.linspace(0, len(steps) - 1, max_frames).round().astype(int)
+        selected_steps = [steps[int(index)] for index in sorted(set(indices.tolist()))]
+    else:
+        selected_steps = steps
+    size = world_size or tuple([1.0] * data.dimensions)
+    for step in selected_steps:
+        frame = data.frames[step]
+        agent_ids = sorted(frame)
+        if max_agents_nn and len(agent_ids) > max_agents_nn:
+            stride = int(np.ceil(len(agent_ids) / max_agents_nn))
+            agent_ids = agent_ids[::stride]
+        if len(agent_ids) < 2:
+            continue
+        positions = np.array([frame[agent_id][0] for agent_id in agent_ids])
+        delta = pairwise_deltas(positions, size, wrap)
+        distance = np.linalg.norm(delta, axis=-1)
+        np.fill_diagonal(distance, np.inf)
+        nearest = distance.min(axis=1)
+        for row_index, agent_id in enumerate(agent_ids):
+            species = data.species_by_agent[agent_id]
+            nearest_neighbours[species].append(float(nearest[row_index]))
+            profile = PROFILES.get(species)
+            if profile is not None:
+                neighbour_counts[species].append(
+                    float((distance[row_index] < profile.perception).sum())
+                )
+
+    def summarise(values: list[float]) -> dict[str, float]:
+        if not values:
+            return {"mean": float("nan"), "median": float("nan"), "p95": float("nan"), "n": 0.0}
+        array = np.asarray(values)
+        return {
+            "mean": float(array.mean()),
+            "median": float(np.median(array)),
+            "p95": float(np.percentile(array, 95)),
+            "n": float(len(array)),
+        }
+
+    stats: dict[str, dict[str, float]] = {}
+    for species in sorted(speeds):
+        result: dict[str, float] = {}
+        for prefix, values in (
+            ("speed", speeds[species]),
+            ("turn_rate", turn_rates[species]),
+            ("acceleration", accelerations[species]),
+            ("nearest_neighbor", nearest_neighbours[species]),
+            ("neighbors_within_profile_perception", neighbour_counts[species]),
+        ):
+            for key, value in summarise(values).items():
+                result[f"{prefix}_{key}"] = value
+        stats[species] = result
+    return stats
+
+
+def compare_to_profiles(stats: dict[str, dict[str, float]]) -> list[dict[str, object]]:
+    """Compare estimated statistics against the fly/mosquito hypotheses."""
+    rows: list[dict[str, object]] = []
+    comparisons = (
+        ("speed_p95", "max_speed"),
+        ("speed_median", "min_speed"),
+        ("turn_rate_p95", "max_turn_rate"),
+        ("acceleration_p95", "max_acceleration"),
+    )
+    for species, values in sorted(stats.items()):
+        profile = PROFILES.get(species)
+        if profile is None:
+            continue
+        for estimate_key, profile_field in comparisons:
+            estimate = values.get(estimate_key, float("nan"))
+            profile_value = float(getattr(profile, profile_field))
+            rows.append(
+                {
+                    "species": species,
+                    "metric": estimate_key,
+                    "profile_field": profile_field,
+                    "profile_value": profile_value,
+                    "estimate": estimate,
+                    "ratio_estimate_over_profile": estimate / profile_value
+                    if np.isfinite(estimate)
+                    else float("nan"),
+                }
+            )
+    return rows
