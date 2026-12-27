@@ -41,6 +41,21 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def follower_centroid_waypoint_distance(
+    positions: np.ndarray,
+    leader_mask: np.ndarray,
+    waypoint: np.ndarray,
+    params: FlightParams,
+) -> float:
+    """Distance from followers' centroid to waypoint in boundary space."""
+    displacement = positions[~leader_mask] - waypoint
+    if params.boundary == "wrap":
+        size = np.asarray(params.world_size, dtype=float)
+        displacement = (displacement + size / 2.0) % size - size / 2.0
+    mean_displacement = displacement.mean(axis=0)
+    return float(np.hypot.reduce(np.abs(mean_displacement)))
+
+
 def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
     sim = FlightSimulation(params, seed=seed)
     history = [sim.metrics()]
@@ -51,9 +66,13 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
         history.append(sim.metrics())
         spreads.append(float(sim.positions.std(axis=0).mean()))
         if sim.leader_mask.any() and (~sim.leader_mask).any():
-            centroid = sim.positions[~sim.leader_mask].mean(axis=0)
             centroid_distances.append(
-                float(np.linalg.norm(centroid - sim._leader_waypoint()))
+                follower_centroid_waypoint_distance(
+                    sim.positions,
+                    sim.leader_mask,
+                    sim._leader_waypoint(),
+                    params,
+                )
             )
     tail = history[max(0, len(history) // 2):]
     tail_spreads = spreads[max(0, len(spreads) // 2):]
