@@ -245,7 +245,7 @@ class FlightSimulation:
         size = np.asarray(p.world_size)
         self.positions = self.rng.uniform(0.05 * size, 0.95 * size, size=(p.n, p.dimensions))
         directions = self.rng.normal(size=(p.n, p.dimensions))
-        directions /= np.maximum(np.linalg.norm(directions, axis=1, keepdims=True), 1e-12)
+        directions /= np.maximum(_stable_norm(directions, axis=1)[:, None], 1e-12)
         speeds = self.rng.uniform(p.min_speed, p.max_speed, size=(p.n, 1))
         self.velocities = directions * speeds
         self.agent_ids = np.arange(p.n, dtype=np.int64)
@@ -255,7 +255,7 @@ class FlightSimulation:
             start = 0.15 * np.asarray(p.world_size, dtype=float)
             centre = 0.5 * np.asarray(p.world_size, dtype=float)
             heading = centre - start
-            heading /= max(np.linalg.norm(heading), 1e-12)
+            heading /= max(float(_stable_norm(heading)), 1e-12)
             self.predator_positions = start.reshape(1, -1)
             self.predator_velocities = (heading * (0.8 * p.predator_speed)).reshape(1, -1)
         else:
@@ -364,7 +364,7 @@ class FlightSimulation:
         self.wall_flips_last_step = 0
         self._prev_velocities = self.velocities.copy()
         delta = pairwise_deltas(self.positions, p.world_size, p.boundary == "wrap")
-        distance = np.linalg.norm(delta, axis=-1)
+        distance = _stable_norm(delta, axis=-1)
         np.fill_diagonal(distance, np.inf)
         neighbours = distance < self.perceptions[:, None]
         close = distance < self.separation_radii[:, None]
@@ -394,7 +394,7 @@ class FlightSimulation:
             if p.boundary == "wrap":
                 size = np.asarray(p.world_size, dtype=float)
                 relative = (relative + size / 2) % size - size / 2
-            distance_to_predator = np.maximum(np.linalg.norm(relative, axis=1, keepdims=True), 1e-12)
+            distance_to_predator = np.maximum(_stable_norm(relative, axis=1)[:, None], 1e-12)
             falloff = np.clip(1.0 - distance_to_predator / p.avoidance_radius, 0.0, None)
             accel += p.avoidance_weight * falloff * (-relative / distance_to_predator)
 
@@ -406,7 +406,7 @@ class FlightSimulation:
                 relative_to_leader = (
                     relative_to_leader + size / 2
                 ) % size - size / 2
-            dist_to_leader = np.linalg.norm(relative_to_leader, axis=-1)
+            dist_to_leader = _stable_norm(relative_to_leader, axis=-1)
             nearest_index = np.argmin(dist_to_leader, axis=1, keepdims=True)
             nearest_delta = np.take_along_axis(
                 relative_to_leader, nearest_index[:, :, None], axis=1
@@ -475,15 +475,15 @@ class FlightSimulation:
         if p.boundary == "wrap":
             size = np.asarray(p.world_size, dtype=float)
             relative = (relative + size / 2) % size - size / 2
-        nearest = int(np.argmin(np.linalg.norm(relative, axis=1)))
+        nearest = int(np.argmin(_stable_norm(relative, axis=1)))
         direction = relative[nearest]
-        norm = max(np.linalg.norm(direction), 1e-12)
+        norm = max(float(_stable_norm(direction)), 1e-12)
         desired = (direction / norm) * p.predator_speed
         steering = desired - self.predator_velocities[0]
-        steering_norm = max(np.linalg.norm(steering), 1e-12)
+        steering_norm = max(float(_stable_norm(steering)), 1e-12)
         accel = steering * min(1.0, p.predator_max_acceleration / steering_norm)
         velocity = self.predator_velocities[0] + accel * p.dt
-        speed = max(np.linalg.norm(velocity), 1e-12)
+        speed = max(float(_stable_norm(velocity)), 1e-12)
         velocity *= min(1.0, p.predator_speed / speed)
         self.predator_velocities = velocity.reshape(1, -1)
         self.predator_positions = self.predator_positions + self.predator_velocities * p.dt
@@ -513,7 +513,7 @@ class FlightSimulation:
     def metrics(self) -> dict[str, float]:
         speed = _stable_norm(self.velocities, axis=1)
         headings = self.velocities / np.maximum(speed[:, None], 1e-12)
-        aligned = float(np.linalg.norm(headings.mean(axis=0)))
+        aligned = float(_stable_norm(headings.mean(axis=0)))
         speed_scale = float(np.max(speed)) if len(speed) else 0.0
         mean_speed = (
             float(np.mean(speed / speed_scale) * speed_scale)
@@ -521,7 +521,7 @@ class FlightSimulation:
             else 0.0
         )
         delta = pairwise_deltas(self.positions, self.params.world_size, self.params.boundary == "wrap")
-        distance = np.linalg.norm(delta, axis=-1)
+        distance = _stable_norm(delta, axis=-1)
         np.fill_diagonal(distance, np.inf)
         nearest = distance.min(axis=1)
         if distance.shape[0] == 1:
@@ -534,7 +534,7 @@ class FlightSimulation:
             if self.params.boundary == "wrap":
                 world_size = np.asarray(self.params.world_size, dtype=float)
                 relative = (relative + world_size / 2) % world_size - world_size / 2
-            predator_distance = np.linalg.norm(relative, axis=1)
+            predator_distance = _stable_norm(relative, axis=1)
             predator_mean = float(predator_distance.mean())
             predator_min = float(predator_distance.min())
             within_avoidance = float((predator_distance < self.params.avoidance_radius).mean())
@@ -549,7 +549,7 @@ class FlightSimulation:
                 relative_to_leader = (
                     relative_to_leader + world_size / 2
                 ) % world_size - world_size / 2
-            leader_nearest = np.linalg.norm(relative_to_leader, axis=-1).min(axis=1)
+            leader_nearest = _stable_norm(relative_to_leader, axis=-1).min(axis=1)
             follower_nearest = leader_nearest[~self.leader_mask]
             leader_distance_mean = float(follower_nearest.mean())
             leader_reach_fraction = float(
@@ -561,7 +561,7 @@ class FlightSimulation:
             # Velocity alignment replaces centroid-to-waypoint distance,
             # which is insensitive when the waypoint orbits the centre.
             nearest_leader_index = np.argmin(
-                np.linalg.norm(relative_to_leader, axis=-1), axis=1
+                _stable_norm(relative_to_leader, axis=-1), axis=1
             )
             leader_velocities = self.velocities[self.leader_mask]
             nearest_leader_velocities = leader_velocities[nearest_leader_index]
@@ -571,8 +571,8 @@ class FlightSimulation:
             ]
 
             def _alignment(first: np.ndarray, second: np.ndarray) -> float:
-                first_norm = np.maximum(np.linalg.norm(first, axis=1, keepdims=True), 1e-12)
-                second_norm = np.maximum(np.linalg.norm(second, axis=1, keepdims=True), 1e-12)
+                first_norm = np.maximum(_stable_norm(first, axis=1)[:, None], 1e-12)
+                second_norm = np.maximum(_stable_norm(second, axis=1)[:, None], 1e-12)
                 dots = np.sum((first / first_norm) * (second / second_norm), axis=1)
                 return float(dots.mean())
 
@@ -580,7 +580,7 @@ class FlightSimulation:
                 follower_velocities, nearest_follower_leader_velocities
             )
             waypoint_velocity = self._leader_waypoint(self.steps + 1) - self._leader_waypoint()
-            if np.linalg.norm(waypoint_velocity) > 1e-12:
+            if _stable_norm(waypoint_velocity) > 1e-12:
                 repeated = np.repeat(waypoint_velocity[None, :], len(follower_velocities), axis=0)
                 follower_waypoint_alignment = _alignment(follower_velocities, repeated)
             else:

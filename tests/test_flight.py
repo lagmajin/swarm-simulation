@@ -320,6 +320,25 @@ def test_flight_metrics_keep_large_finite_speeds_stable():
     assert metrics["polarization"] == pytest.approx(math.sqrt(0.5))
 
 
+def test_flight_metrics_keep_large_unwrapped_distances_stable():
+    sim = FlightSimulation(
+        FlightParams(
+            n=2,
+            dimensions=2,
+            world_size=(1e201, 1e201),
+            boundary="open",
+            perception=1.5e200,
+        ),
+        seed=4,
+    )
+    sim.positions[:] = [[0.0, 0.0], [1e200, 1e200]]
+
+    metrics = sim.metrics()
+
+    assert metrics["mean_nearest_distance"] == pytest.approx(math.sqrt(2) * 1e200)
+    assert metrics["mean_neighbors"] == pytest.approx(1.0)
+
+
 def test_flight_step_clamps_large_finite_speeds_without_zeroing_velocity():
     sim = FlightSimulation(
         FlightParams(
