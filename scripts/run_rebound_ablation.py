@@ -38,6 +38,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--steps", type=int, default=600)
     parser.add_argument("--removal-step", type=int, default=300)
     parser.add_argument("--seeds", type=str, default="0,1,2")
+    parser.add_argument(
+        "--horizons",
+        type=str,
+        default=",".join(str(value) for value in HORIZONS),
+        help="comma-separated non-negative steps after removal to summarize",
+    )
     parser.add_argument("--snapshot-every", type=int, default=5)
     parser.add_argument("--output", type=Path, default=ROOT / "results" / "rebound-ablation")
     return parser.parse_args()
@@ -139,6 +145,15 @@ def main() -> None:
         raise SystemExit("require 0 < removal-step < steps and at least one seed")
     if args.snapshot_every < 1:
         raise SystemExit("--snapshot-every must be positive")
+    horizon_texts = [value.strip() for value in args.horizons.split(",")]
+    if not horizon_texts or any(
+        not value or not value.isascii() or not value.isdecimal()
+        for value in horizon_texts
+    ):
+        raise SystemExit("--horizons must be a comma-separated list of non-negative integers")
+    horizons = [int(value) for value in horizon_texts]
+    if len(set(horizons)) != len(horizons):
+        raise SystemExit("--horizons must not contain duplicates")
     base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
     args.output.mkdir(parents=True, exist_ok=True)
 
@@ -158,7 +173,7 @@ def main() -> None:
                     series, "polarization", args.removal_step - 50, args.removal_step
                 ),
             }
-            for horizon in HORIZONS:
+            for horizon in horizons:
                 start = args.removal_step + horizon
                 end = min(args.steps + 1, start + 20)
                 if start <= args.steps:
@@ -191,7 +206,7 @@ def main() -> None:
         "removal_step": args.removal_step,
         "seeds": seeds,
         "conditions": list(CONDITIONS),
-        "horizons": list(HORIZONS),
+        "horizons": horizons,
         "window": 20,
     }
     (args.output / "metadata.json").write_text(
