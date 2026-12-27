@@ -742,6 +742,30 @@ def test_boolean_feature_switches_remain_valid():
     assert not params.leader_enabled
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("predator_enabled", "false"),
+        ("predator_enabled", 1),
+        ("leader_enabled", None),
+        ("leader_enabled", 0),
+    ],
+)
+def test_boolean_feature_switches_reject_non_boolean_values(field, value):
+    with pytest.raises(ValueError, match=f"{field} must be a boolean"):
+        FlightParams(**{field: value})
+
+
+def test_boolean_feature_switches_accept_numpy_booleans():
+    params = FlightParams(
+        predator_enabled=np.bool_(True),
+        leader_enabled=np.bool_(False),
+    )
+
+    assert params.predator_enabled
+    assert not params.leader_enabled
+
+
 @pytest.mark.parametrize("seed", [1.5, True, "7"])
 def test_simulation_rejects_non_integer_seed(seed):
     with pytest.raises(ValueError, match="seed must be an integer or None"):

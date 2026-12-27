@@ -75,6 +75,9 @@ class FlightParams:
                 raise ValueError(f"{name} must be an integer")
             if name in {"species_seed", "leader_seed"} and value < 0:
                 raise ValueError(f"{name} must be non-negative")
+        for name in ("predator_enabled", "leader_enabled"):
+            if not isinstance(getattr(self, name), (bool, np.bool_)):
+                raise ValueError(f"{name} must be a boolean")
         if self.dimensions not in (2, 3):
             raise ValueError("dimensions must be 2 or 3")
         if self.n < 1:
