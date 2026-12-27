@@ -5,7 +5,7 @@ import pytest
 
 from swarm_sim.boids import BoidsParams
 from swarm_sim import viz
-from swarm_sim.viz import save_animation
+from swarm_sim.viz import plot_metrics, save_animation
 
 
 @pytest.mark.parametrize(
@@ -52,3 +52,27 @@ def test_save_animation_closes_figure_when_writer_fails(tmp_path, monkeypatch):
         )
 
     assert set(viz.plt.get_fignums()) == initial_figures
+
+
+@pytest.mark.parametrize(
+    ("history", "message"),
+    [
+        ([], "at least one history record"),
+        ([{"step": 0.0}], "record 0 is missing required fields"),
+        (
+            [
+                {
+                    "step": 0.0,
+                    "polarization": 0.2,
+                    "mean_nn_distance": 1.0,
+                    "mean_neighbors": 2.0,
+                },
+                {"step": 1.0, "polarization": 0.3},
+            ],
+            "record 1 is missing required fields",
+        ),
+    ],
+)
+def test_plot_metrics_rejects_empty_or_incomplete_history(tmp_path, history, message):
+    with pytest.raises(ValueError, match=message):
+        plot_metrics(history, tmp_path / "metrics.png")

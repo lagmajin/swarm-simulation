@@ -81,12 +81,22 @@ def save_animation(
 
 def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
     """Plot the diagnostic time series recorded during an experiment."""
+    if len(history) == 0:
+        raise ValueError("metric plot requires at least one history record")
     steps = [record["step"] for record in history]
     panels = [
         ("polarization", "Polarization (order parameter)"),
         ("mean_nn_distance", "Mean nearest-neighbour distance"),
         ("mean_neighbors", "Mean neighbours"),
     ]
+    required = {"step", *(key for key, _label in panels)}
+    for index, record in enumerate(history):
+        missing = required.difference(record)
+        if missing:
+            raise ValueError(
+                f"metric history record {index} is missing required fields: "
+                f"{sorted(missing)}"
+            )
     fig, axes = plt.subplots(len(panels), 1, figsize=(7, 7), sharex=True)
     for ax, (key, label) in zip(axes, panels):
         ax.plot(steps, [record[key] for record in history], lw=1.2)
