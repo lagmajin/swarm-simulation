@@ -82,3 +82,43 @@ def test_waypoint_sweep_rejects_invalid_run_sizes_before_loading_config(
 
     with pytest.raises(SystemExit, match=message):
         module.main()
+
+
+def test_waypoint_sweep_spread_tail_matches_metric_tail(monkeypatch):
+    class NoLeaderMask:
+        def any(self):
+            return False
+
+    class StepSimulation:
+        def __init__(self, params, seed):
+            self.params = params
+            self.seed = seed
+            self.step_index = 0
+            self.positions = [0.0]
+            self.leader_mask = NoLeaderMask()
+
+        def metrics(self):
+            value = float(self.step_index)
+            return {
+                "follower_waypoint_velocity_alignment": value,
+                "follower_leader_velocity_alignment": value,
+                "polarization": value,
+                "leader_reach_fraction": value,
+                "mean_speed": value,
+            }
+
+        def step(self):
+            self.step_index += 1
+            self.positions = [float(self.step_index)]
+
+    monkeypatch.setattr(module, "FlightSimulation", StepSimulation)
+    monkeypatch.setattr(
+        module,
+        "mean_spatial_spread",
+        lambda positions, _params: positions[0],
+    )
+
+    summary = module.run_condition(params=object(), seed=0, steps=4)
+
+    assert summary["mean_speed_tail"] == pytest.approx(3.0)
+    assert summary["spread_tail"] == pytest.approx(3.0)

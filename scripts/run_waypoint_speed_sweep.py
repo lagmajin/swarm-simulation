@@ -65,24 +65,28 @@ def mean_leader_waypoint_error(
 def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
     sim = FlightSimulation(params, seed=seed)
     history = [sim.metrics()]
-    leader_errors: list[float] = []
+    leader_errors: list[tuple[int, float]] = []
     spreads: list[float] = []
-    for _ in range(steps):
+    for step in range(1, steps + 1):
         sim.step()
         history.append(sim.metrics())
         if sim.leader_mask.any():
             leader_errors.append(
-                mean_leader_waypoint_error(
-                    sim.positions,
-                    sim.leader_mask,
-                    sim._leader_waypoint(),
-                    params,
+                (
+                    step,
+                    mean_leader_waypoint_error(
+                        sim.positions,
+                        sim.leader_mask,
+                        sim._leader_waypoint(),
+                        params,
+                    ),
                 )
             )
         spreads.append(mean_spatial_spread(sim.positions, params))
-    tail = history[max(0, len(history) // 2):]
-    tail_errors = leader_errors[max(0, len(leader_errors) // 2):]
-    tail_spreads = spreads[max(0, len(spreads) // 2):]
+    tail_start_step = max(0, len(history) // 2)
+    tail = history[tail_start_step:]
+    tail_errors = [error for step, error in leader_errors if step >= tail_start_step]
+    tail_spreads = spreads[max(0, tail_start_step - 1):]
 
     def tail_mean(key: str) -> float:
         values = [row[key] for row in tail if np.isfinite(row[key])]
