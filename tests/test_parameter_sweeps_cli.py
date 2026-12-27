@@ -2,12 +2,31 @@ import importlib.util
 from argparse import Namespace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "run_parameter_sweeps.py"
 spec = importlib.util.spec_from_file_location("run_parameter_sweeps_cli", SCRIPT)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+
+
+def test_parameter_sweep_follower_waypoint_distance_handles_wrap_seam():
+    params = module.FlightParams(
+        n=3,
+        dimensions=2,
+        world_size=(10.0, 10.0),
+        boundary="wrap",
+    )
+
+    distance = module.mean_follower_waypoint_distance(
+        np.asarray([[0.0, 0.0], [0.5, 0.0], [9.5, 0.0]]),
+        np.asarray([True, False, False]),
+        np.asarray([0.0, 0.0]),
+        params,
+    )
+
+    assert distance == pytest.approx(0.0)
 
 
 @pytest.mark.parametrize(
