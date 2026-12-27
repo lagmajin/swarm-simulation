@@ -11,7 +11,9 @@ import argparse
 import csv
 import json
 from dataclasses import asdict, replace
+import os
 from pathlib import Path
+import tempfile
 
 from swarm_sim.cli_config import load_experiment_params
 from swarm_sim.flight import FlightParams, FlightSimulation
@@ -32,6 +34,18 @@ def parse_args() -> argparse.Namespace:
 
 def load_params(path: Path) -> FlightParams:
     return load_experiment_params(path, FlightParams, "flight")
+
+
+def _atomic_output_path(path: Path) -> Path:
+    """Return a unique sibling temporary path for atomic output replacement."""
+    path = Path(path)
+    with tempfile.NamedTemporaryFile(
+        dir=path.parent,
+        prefix=f".{path.stem}.",
+        suffix=path.suffix or ".tmp",
+        delete=False,
+    ) as handle:
+        return Path(handle.name)
 
 
 def main() -> None:
@@ -60,7 +74,15 @@ def main() -> None:
         "coordinate_system": "right-handed; dimensions ordered x,y[,z]",
         "params": asdict(params),
     }
-    (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    metadata_path = out / "metadata.json"
+    temporary_metadata_path = _atomic_output_path(metadata_path)
+    try:
+        temporary_metadata_path.write_text(
+            json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+        )
+        os.replace(temporary_metadata_path, metadata_path)
+    finally:
+        temporary_metadata_path.unlink(missing_ok=True)
     dim_names = ("x", "y", "z")[: params.dimensions]
     predator_file = (
         (out / "predator.csv").open("w", newline="", encoding="utf-8")

@@ -140,3 +140,32 @@ def test_flight_experiment_trajectory_includes_final_step(tmp_path, monkeypatch)
     with trajectory.open(encoding="utf-8", newline="") as handle:
         steps = sorted({int(row["step"]) for row in csv.DictReader(handle)})
     assert steps == [0, 2, 3]
+
+
+def test_flight_metadata_write_failure_preserves_previous_file(tmp_path, monkeypatch):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"n": 2, "dimensions": 2}), encoding="utf-8")
+    output = tmp_path / "output"
+    run_dir = output / "config" / "seed0"
+    run_dir.mkdir(parents=True)
+    metadata = run_dir / "metadata.json"
+    metadata.write_text("previous complete metadata\n", encoding="utf-8")
+    monkeypatch.setattr(
+        module, "parse_args", lambda: _valid_run_args(config, output)
+    )
+
+    original_write_text = Path.write_text
+
+    def fail_temporary_metadata(path, data, *args, **kwargs):
+        if path.name.startswith(".metadata.") and path.suffix == ".json":
+            original_write_text(path, "{partial", *args, **kwargs)
+            raise OSError("simulated metadata write failure")
+        return original_write_text(path, data, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", fail_temporary_metadata)
+
+    with pytest.raises(OSError, match="simulated metadata write failure"):
+        module.main()
+
+    assert metadata.read_text(encoding="utf-8") == "previous complete metadata\n"
+    assert sorted(path.name for path in run_dir.iterdir()) == ["metadata.json"]
