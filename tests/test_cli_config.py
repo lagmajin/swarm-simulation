@@ -21,3 +21,18 @@ def test_load_experiment_params_accepts_utf8_bom(tmp_path):
     params = load_experiment_params(config, BoidsParams, "boids")
 
     assert params.n == 3
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"n": 2, "n": 3}',
+        '{"n": 3, "nested": {"value": 1, "value": 2}}',
+    ],
+)
+def test_load_experiment_params_rejects_duplicate_json_keys(tmp_path, text):
+    config = tmp_path / "duplicate-key.json"
+    config.write_text(text, encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="duplicate JSON key '"):
+        load_experiment_params(config, BoidsParams, "boids")

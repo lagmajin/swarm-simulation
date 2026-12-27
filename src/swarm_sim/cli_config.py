@@ -16,6 +16,15 @@ from typing import TypeVar
 T = TypeVar("T")
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
 def load_experiment_params(path: Path | str, params_cls: type[T], label: str) -> T:
     """Read a JSON config and construct ``params_cls``; exit with a message on error."""
     path = Path(path)
@@ -26,8 +35,8 @@ def load_experiment_params(path: Path | str, params_cls: type[T], label: str) ->
     except UnicodeDecodeError as error:
         raise SystemExit(f"config {path} is not valid UTF-8") from error
     try:
-        data = json.loads(text)
-    except json.JSONDecodeError as error:
+        data = json.loads(text, object_pairs_hook=_unique_object)
+    except ValueError as error:
         raise SystemExit(f"invalid JSON in config {path}: {error}") from error
     try:
         return params_cls(**data)
