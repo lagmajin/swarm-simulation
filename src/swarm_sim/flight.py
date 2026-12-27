@@ -8,6 +8,8 @@ about every flying insect.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
+import math
 
 import numpy as np
 
@@ -37,6 +39,19 @@ def _unit_vectors(values: np.ndarray) -> np.ndarray:
         out=np.zeros_like(scaled),
         where=scaled_norm > 0.0,
     )
+
+
+def _waypoint_angle(speed: float, step: int, dt: float) -> float:
+    """Compute an orbital phase modulo one turn without overflowing products."""
+    if speed == 0 or step == 0:
+        return 0.0
+    cycles = (
+        Fraction.from_float(float(speed))
+        * int(step)
+        * Fraction.from_float(float(dt))
+        / Fraction.from_float(math.tau)
+    ) % 1
+    return float(cycles) * math.tau
 
 
 def _mean_speed(velocities: np.ndarray) -> float:
@@ -408,7 +423,11 @@ class FlightSimulation:
         size = np.asarray(p.world_size, dtype=float)
         centre = size / 2.0
         radius = p.leader_waypoint_radius_fraction * min(size[0], size[1])
-        angle = p.leader_waypoint_speed * ((self.steps if step is None else step) * p.dt)
+        angle = _waypoint_angle(
+            p.leader_waypoint_speed,
+            self.steps if step is None else step,
+            p.dt,
+        )
         waypoint = centre.copy()
         waypoint[0] = centre[0] + radius * np.cos(angle)
         waypoint[1] = centre[1] + radius * np.sin(angle)

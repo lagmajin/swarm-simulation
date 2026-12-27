@@ -900,6 +900,26 @@ def test_waypoint_speed_matches_radius_times_angular_speed():
     assert speed == pytest.approx(2.5, abs=0.05)
 
 
+def test_leader_waypoint_phase_stays_finite_when_intermediate_product_overflows():
+    sim = FlightSimulation(
+        FlightParams(
+            n=1,
+            dimensions=2,
+            world_size=(50.0, 50.0),
+            leader_enabled=True,
+            leader_waypoint_speed=1e308,
+            dt=1e308,
+        ),
+        seed=0,
+    )
+
+    waypoint = sim._leader_waypoint(step=1)
+
+    assert np.all(np.isfinite(waypoint))
+    assert np.all(waypoint >= 0.0)
+    assert np.all(waypoint <= np.asarray(sim.params.world_size))
+
+
 def test_midrun_boundary_switch_to_open_lets_agents_leave():
     sim = FlightSimulation(
         FlightParams(
