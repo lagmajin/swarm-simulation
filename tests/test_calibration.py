@@ -82,3 +82,40 @@ def test_nearest_neighbour_on_grid(tmp_path):
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
     stats = estimate_species_stats(load_trajectory(path))
     assert stats["fly"]["nearest_neighbor_mean"] == pytest.approx(3.0)
+
+
+@pytest.mark.parametrize(
+    ("header", "rows", "message"),
+    [
+        (
+            "step,time,agent_id,species,x,y,v_x,v_y",
+            "0,0.0,0,fly,1,2,0,0\n0,0.0,0,fly,3,4,0,0",
+            "duplicate sample",
+        ),
+        (
+            "step,time,agent_id,species,x,y,v_x,v_y",
+            "0,0.0,0,fly,1,2,0,0\n0,0.1,1,fly,3,4,0,0",
+            "inconsistent times",
+        ),
+        (
+            "step,time,agent_id,species,x,y,v_x,v_y",
+            "0,0.0,0,fly,1,2,0,0\n1,0.1,0,mosquito,3,4,0,0",
+            "inconsistent species",
+        ),
+        (
+            "step,time,agent_id,species,x,y,v_x,v_y",
+            "0,nan,0,fly,1,2,0,0",
+            "non-finite time",
+        ),
+        (
+            "step,time,agent_id,species,x,y,v_x,v_y",
+            "0,0.0,0,fly,nan,2,0,0",
+            "non-finite position or velocity",
+        ),
+    ],
+)
+def test_loader_rejects_ambiguous_or_nonfinite_rows(tmp_path, header, rows, message):
+    path = tmp_path / "invalid.csv"
+    path.write_text(f"{header}\n{rows}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        load_trajectory(path)

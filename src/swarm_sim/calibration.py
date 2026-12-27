@@ -76,7 +76,19 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
             agent_id = int(row["agent_id"])
             species = (row.get("species") or "").strip() if "species" in fields else ""
             species = species or assume_species or "unknown"
+            if agent_id in species_by_agent and species_by_agent[agent_id] != species:
+                raise ValueError(
+                    f"agent {agent_id} has inconsistent species at step {step}: "
+                    f"{species_by_agent[agent_id]!r} and {species!r}"
+                )
             species_by_agent.setdefault(agent_id, species)
+            time = float(row["time"])
+            if not np.isfinite(time):
+                raise ValueError(f"step {step} has a non-finite time")
+            if step in times and not np.isclose(times[step], time, rtol=0.0, atol=1e-9):
+                raise ValueError(
+                    f"step {step} has inconsistent times: {times[step]} and {time}"
+                )
             position = np.array(
                 [float(row["x"]), float(row["y"])] + ([float(row["z"])] if has_z else [])
             )
@@ -87,8 +99,12 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
                 )
             else:
                 velocity = np.zeros(dimensions)
+            if not np.all(np.isfinite(position)) or not np.all(np.isfinite(velocity)):
+                raise ValueError(f"step {step}, agent {agent_id} has non-finite position or velocity")
+            if agent_id in frames[step]:
+                raise ValueError(f"duplicate sample for step {step}, agent {agent_id}")
             frames[step][agent_id] = (position, velocity)
-            times[step] = float(row["time"])
+            times[step] = time
     if not frames:
         raise ValueError("trajectory contains no rows")
     data = TrajectoryData(
