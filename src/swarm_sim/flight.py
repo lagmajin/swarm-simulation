@@ -190,7 +190,6 @@ def pairwise_deltas(positions: np.ndarray, world_size: tuple[float, ...], wrap: 
         raise ValueError("positions must have shape (agents, dimensions)")
     if not np.all(np.isfinite(positions)):
         raise ValueError("positions must contain only finite values")
-    delta = positions[None, :, :] - positions[:, None, :]
     if wrap:
         size = np.asarray(world_size)
         if size.shape != (positions.shape[1],):
@@ -199,8 +198,11 @@ def pairwise_deltas(positions: np.ndarray, world_size: tuple[float, ...], wrap: 
             )
         if not np.all(np.isfinite(size)) or np.any(size <= 0):
             raise ValueError("world_size values must be finite and positive")
-        delta = (delta + size / 2) % size - size / 2
-    return delta
+        wrapped = np.remainder(positions, size)
+        delta = wrapped[None, :, :] - wrapped[:, None, :]
+        delta = np.remainder(delta, size)
+        return np.where(delta >= size / 2, delta - size, delta)
+    return positions[None, :, :] - positions[:, None, :]
 
 
 class FlightSimulation:

@@ -24,6 +24,17 @@ def test_wrap_pairwise_delta_uses_shortest_offset_in_3d():
     np.testing.assert_allclose(delta[0, 1], [-2.0, 0.0, 0.0])
 
 
+def test_wrap_pairwise_delta_handles_large_finite_coordinates():
+    points = np.asarray([[1e308, -1e308], [-1e308, 1e308]])
+
+    delta = pairwise_deltas(points, (10.0, 10.0), wrap=True)
+
+    assert np.all(np.isfinite(delta))
+    assert np.all(np.abs(delta) <= 5.0)
+    np.testing.assert_allclose(delta[0, 1], -delta[1, 0])
+    np.testing.assert_array_equal(np.diagonal(delta, axis1=0, axis2=1), 0.0)
+
+
 @pytest.mark.parametrize("positions", [np.array([1.0, 2.0]), np.empty((3, 0))])
 def test_pairwise_deltas_rejects_invalid_position_shape(positions):
     with pytest.raises(ValueError, match="positions must have shape"):
