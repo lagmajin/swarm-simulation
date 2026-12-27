@@ -193,6 +193,26 @@ def test_save_snapshot_closes_figure_when_png_write_fails(tmp_path, monkeypatch)
     assert set(viz.plt.get_fignums()) == initial_figures
 
 
+def test_save_snapshot_preserves_existing_png_on_partial_write_failure(
+    tmp_path, monkeypatch
+):
+    sim = Boids(BoidsParams(n=2), seed=1)
+    destination = tmp_path / "snapshot.png"
+    destination.write_bytes(b"previous complete image")
+
+    def fail_after_partial_write(_figure, path, **_kwargs):
+        Path(path).write_bytes(b"partial image")
+        raise OSError("simulated interrupted PNG write")
+
+    monkeypatch.setattr(viz.plt.Figure, "savefig", fail_after_partial_write)
+
+    with pytest.raises(OSError, match="simulated interrupted PNG write"):
+        viz.save_snapshot(destination, sim)
+
+    assert destination.read_bytes() == b"previous complete image"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["snapshot.png"]
+
+
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [

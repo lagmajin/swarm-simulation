@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 from numbers import Real
 from pathlib import Path
 from typing import Sequence
@@ -11,6 +13,24 @@ import numpy as np
 from matplotlib.animation import FuncAnimation, PillowWriter
 
 from .boids import Boids, BoidsParams
+
+
+def _savefig_atomic(fig: plt.Figure, path: Path, dpi: int) -> None:
+    path = Path(path)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent,
+            prefix=f".{path.stem}.",
+            suffix=path.suffix or ".png",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+        fig.savefig(temporary_path, dpi=dpi)
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def _draw(
@@ -56,7 +76,7 @@ def save_snapshot(path: Path, sim: Boids) -> None:
         _draw(ax, sim.positions, sim.velocities, sim.params)
         ax.set_title(f"t = {sim.steps}")
         fig.tight_layout()
-        fig.savefig(path, dpi=150)
+        _savefig_atomic(fig, path, dpi=150)
     finally:
         plt.close(fig)
 
@@ -138,6 +158,6 @@ def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
             ax.grid(alpha=0.3)
         axes[-1].set_xlabel("step")
         fig.tight_layout(h_pad=2.0)
-        fig.savefig(path, dpi=150)
+        _savefig_atomic(fig, path, dpi=150)
     finally:
         plt.close(fig)
