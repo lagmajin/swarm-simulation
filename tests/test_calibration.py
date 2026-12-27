@@ -151,3 +151,20 @@ def test_rate_estimates_use_each_agents_actual_elapsed_time(tmp_path):
     stats = estimate_species_stats(load_trajectory(path))
     assert stats["fly"]["turn_rate_mean"] == pytest.approx((math.pi / 2) / 0.3)
     assert stats["fly"]["acceleration_mean"] == pytest.approx(math.sqrt(2) / 0.3)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"max_frames": -1}, "max_frames"),
+        ({"max_agents_nn": -1}, "max_agents_nn"),
+        ({"wrap": True, "world_size": (10.0,)}, "world_size must have 2 values"),
+        ({"wrap": True, "world_size": (10.0, 0.0)}, "finite and positive"),
+        ({"wrap": True, "world_size": (10.0, float("inf"))}, "finite and positive"),
+    ],
+)
+def test_estimator_rejects_invalid_subsampling_and_wrap_options(tmp_path, kwargs, message):
+    path = tmp_path / "circles.csv"
+    write_circle_trajectory(path)
+    with pytest.raises(ValueError, match=message):
+        estimate_species_stats(load_trajectory(path), **kwargs)

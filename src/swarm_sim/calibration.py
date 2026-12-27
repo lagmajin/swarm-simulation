@@ -150,7 +150,22 @@ def estimate_species_stats(
     wrap: bool = False,
     world_size: tuple[float, ...] | None = None,
 ) -> dict[str, dict[str, float]]:
-    """Estimate speed, turn-rate, acceleration and neighbour statistics."""
+    """Estimate speed, turn-rate, acceleration and neighbour statistics.
+
+    ``max_frames`` and ``max_agents_nn`` use zero to mean no subsampling;
+    negative values are invalid.
+    """
+    if max_frames < 0:
+        raise ValueError("max_frames must be zero or positive")
+    if max_agents_nn < 0:
+        raise ValueError("max_agents_nn must be zero or positive")
+    if wrap and world_size is not None:
+        if len(world_size) != data.dimensions:
+            raise ValueError(
+                f"world_size must have {data.dimensions} values for this trajectory"
+            )
+        if any(not np.isfinite(value) or value <= 0 for value in world_size):
+            raise ValueError("world_size values must be finite and positive")
     speeds: dict[str, list[float]] = defaultdict(list)
     turn_rates: dict[str, list[float]] = defaultdict(list)
     accelerations: dict[str, list[float]] = defaultdict(list)
