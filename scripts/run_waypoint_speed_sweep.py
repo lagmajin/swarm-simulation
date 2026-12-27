@@ -45,6 +45,23 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def mean_leader_waypoint_error(
+    positions: np.ndarray,
+    leader_mask: np.ndarray,
+    waypoint: np.ndarray,
+    params: FlightParams,
+) -> float:
+    """Measure leader-to-waypoint distance in the simulation's boundary space."""
+    if not np.any(leader_mask):
+        return float("nan")
+    delta = positions[leader_mask] - waypoint
+    if params.boundary == "wrap":
+        size = np.asarray(params.world_size, dtype=float)
+        delta = (delta + size / 2.0) % size - size / 2.0
+    distances = np.hypot.reduce(np.abs(delta), axis=1)
+    return float(distances.mean())
+
+
 def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
     sim = FlightSimulation(params, seed=seed)
     history = [sim.metrics()]
@@ -54,11 +71,14 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
         sim.step()
         history.append(sim.metrics())
         if sim.leader_mask.any():
-            waypoint = sim._leader_waypoint()
-            errors = np.linalg.norm(
-                sim.positions[sim.leader_mask] - waypoint, axis=1
+            leader_errors.append(
+                mean_leader_waypoint_error(
+                    sim.positions,
+                    sim.leader_mask,
+                    sim._leader_waypoint(),
+                    params,
+                )
             )
-            leader_errors.append(float(errors.mean()))
         spreads.append(float(sim.positions.std(axis=0).mean()))
     tail = history[max(0, len(history) // 2):]
     tail_errors = leader_errors[max(0, len(leader_errors) // 2):]

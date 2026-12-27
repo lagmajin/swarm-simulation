@@ -2,6 +2,7 @@ import importlib.util
 from argparse import Namespace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 SCRIPT = (
@@ -10,6 +11,24 @@ SCRIPT = (
 spec = importlib.util.spec_from_file_location("run_waypoint_speed_sweep_cli", SCRIPT)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+
+
+def test_waypoint_sweep_measures_shortest_wrapped_leader_error():
+    params = module.FlightParams(
+        n=1,
+        dimensions=2,
+        world_size=(10.0, 10.0),
+        boundary="wrap",
+    )
+
+    error = module.mean_leader_waypoint_error(
+        np.asarray([[0.5, 5.0]]),
+        np.asarray([True]),
+        np.asarray([9.5, 5.0]),
+        params,
+    )
+
+    assert error == pytest.approx(1.0)
 
 
 @pytest.mark.parametrize(
