@@ -552,6 +552,30 @@ class FlightSimulation:
         # "open" intentionally leaves escaped points outside the observation box.
 
     def metrics(self) -> dict[str, float]:
+        expected_shape = (self.params.n, self.params.dimensions)
+        for name in ("positions", "velocities"):
+            state = getattr(self, name)
+            if not isinstance(state, np.ndarray) or state.shape != expected_shape:
+                raise ValueError(f"{name} must have shape {expected_shape}")
+            try:
+                finite = np.all(np.isfinite(state))
+            except TypeError:
+                finite = False
+            if not finite:
+                raise ValueError(f"{name} must contain only finite values")
+        if self.params.predator_enabled:
+            predator_shape = (1, self.params.dimensions)
+            for name in ("predator_positions", "predator_velocities"):
+                state = getattr(self, name)
+                if not isinstance(state, np.ndarray) or state.shape != predator_shape:
+                    raise ValueError(f"{name} must have shape {predator_shape}")
+                try:
+                    finite = np.all(np.isfinite(state))
+                except TypeError:
+                    finite = False
+                if not finite:
+                    raise ValueError(f"{name} must contain only finite values")
+
         speed = _stable_norm(self.velocities, axis=1)
         headings = _unit_vectors(self.velocities)
         aligned = float(_stable_norm(headings.mean(axis=0)))

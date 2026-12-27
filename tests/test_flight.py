@@ -361,6 +361,43 @@ def test_flight_metrics_keep_large_finite_speeds_stable():
     assert metrics["polarization"] == pytest.approx(math.sqrt(0.5))
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "message", "predator_enabled"),
+    [
+        ("positions", np.zeros((1, 2)), "positions must have shape", False),
+        (
+            "velocities",
+            np.asarray([[np.nan, 0.0], [0.0, 0.0]]),
+            "velocities must contain only finite values",
+            False,
+        ),
+        (
+            "predator_positions",
+            np.asarray([[np.inf, 0.0]]),
+            "predator_positions must contain only finite values",
+            True,
+        ),
+        (
+            "predator_velocities",
+            np.zeros((2, 2)),
+            "predator_velocities must have shape",
+            True,
+        ),
+    ],
+)
+def test_flight_metrics_reject_invalid_mutated_state(
+    field, value, message, predator_enabled
+):
+    sim = FlightSimulation(
+        FlightParams(n=2, dimensions=2, predator_enabled=predator_enabled),
+        seed=4,
+    )
+    setattr(sim, field, value)
+
+    with pytest.raises(ValueError, match=message):
+        sim.metrics()
+
+
 def test_flight_polarization_keeps_extreme_finite_velocity_directions():
     sim = FlightSimulation(
         FlightParams(n=2, dimensions=2, boundary="open"),
