@@ -115,6 +115,13 @@ class Boids:
     def step(self) -> None:
         """Advance the simulation by one time step."""
         p = self.params
+        expected_shape = (p.n, 2)
+        if self.positions.shape != expected_shape or self.velocities.shape != expected_shape:
+            raise ValueError(f"positions and velocities must have shape {expected_shape}")
+        if not np.all(np.isfinite(self.positions)) or not np.all(
+            np.isfinite(self.velocities)
+        ):
+            raise ValueError("positions and velocities must be finite")
         delta = self.pairwise_deltas()
         dist = np.linalg.norm(delta, axis=-1)
         np.fill_diagonal(dist, np.inf)  # an agent is not its own neighbour

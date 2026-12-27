@@ -94,3 +94,22 @@ def test_params_reject_non_numeric_and_non_finite_values(kwargs, message):
 def test_pairwise_deltas_rejects_invalid_inputs(positions, width, height, message):
     with pytest.raises(ValueError, match=message):
         pairwise_deltas(positions, width, height)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("positions", np.zeros((1, 2)), "must have shape"),
+        ("velocities", np.zeros((1, 2)), "must have shape"),
+        ("positions", np.asarray([[np.inf, 0.0], [0.0, 0.0]]), "must be finite"),
+        ("velocities", np.asarray([[np.nan, 0.0], [0.0, 0.0]]), "must be finite"),
+    ],
+)
+def test_step_rejects_invalid_mutated_state_without_advancing(field, value, message):
+    sim = Boids(BoidsParams(n=2), seed=2)
+    setattr(sim, field, value)
+
+    with pytest.raises(ValueError, match=message):
+        sim.step()
+
+    assert sim.steps == 0
