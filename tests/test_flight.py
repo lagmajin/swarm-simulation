@@ -914,6 +914,29 @@ def test_wall_collision_rate_counts_agents_not_crossed_axes():
     assert sim.metrics()["wall_collision_rate"] == pytest.approx(0.5)
 
 
+def test_predator_wall_reflection_does_not_change_agent_collision_rate():
+    sim = FlightSimulation(
+        FlightParams(
+            n=2,
+            dimensions=2,
+            world_size=(10.0, 10.0),
+            boundary="reflect",
+            predator_enabled=True,
+        ),
+        seed=4,
+    )
+    sim.wall_flips_last_step = 0
+    sim.predator_positions[:] = [[12.0, 4.0]]
+    sim.predator_velocities[:] = [[3.0, 1.0]]
+
+    sim._step_predator()
+
+    assert sim.predator_positions[0, 0] <= 10.0
+    assert sim.predator_velocities[0, 0] < 0.0
+    assert sim.wall_flips_last_step == 0
+    assert sim.metrics()["wall_collision_rate"] == 0.0
+
+
 def test_invalid_leader_params_raise():
     with pytest.raises(ValueError):
         FlightParams(leader_enabled=True, leader_fraction=1.5)

@@ -578,12 +578,20 @@ class FlightSimulation:
             velocity = _unit_vectors(velocity[None, :])[0] * p.predator_speed
         self.predator_velocities = velocity.reshape(1, -1)
         self.predator_positions = self.predator_positions + self.predator_velocities * p.dt
-        self._apply_boundary_to(self.predator_positions, self.predator_velocities)
+        self._apply_boundary_to(
+            self.predator_positions, self.predator_velocities, count_collisions=False
+        )
 
     def _apply_boundary(self) -> None:
         self._apply_boundary_to(self.positions, self.velocities)
 
-    def _apply_boundary_to(self, positions: np.ndarray, velocities: np.ndarray) -> None:
+    def _apply_boundary_to(
+        self,
+        positions: np.ndarray,
+        velocities: np.ndarray,
+        *,
+        count_collisions: bool = True,
+    ) -> None:
         if len(positions) == 0:
             return
         p = self.params
@@ -597,7 +605,10 @@ class FlightSimulation:
             crossed = (positions < 0) | (positions > size)
             flipped = folded > size
             velocities[flipped] *= -1
-            self.wall_flips_last_step += int(np.count_nonzero(np.any(crossed, axis=1)))
+            if count_collisions:
+                self.wall_flips_last_step += int(
+                    np.count_nonzero(np.any(crossed, axis=1))
+                )
             positions[:] = reflected
         # "open" intentionally leaves escaped points outside the observation box.
 
