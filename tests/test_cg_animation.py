@@ -24,8 +24,9 @@ def test_flap_repeats_after_one_period():
 
 
 def test_invalid_wing_side_raises():
-    with pytest.raises(ValueError):
-        wing_flap_angle(0.0, 1, "middle")
+    for side in ("middle", None, [], {}):
+        with pytest.raises(ValueError, match="side must be 'left' or 'right'"):
+            wing_flap_angle(0.0, 1, side)
 
 
 @pytest.mark.parametrize(

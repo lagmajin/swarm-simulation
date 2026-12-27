@@ -73,7 +73,7 @@ def wing_flap_angle(
     opposite signs because the wings extend in opposite lateral directions
     from a forward-facing insect.
     """
-    if side not in {"left", "right"}:
+    if not isinstance(side, str) or side not in {"left", "right"}:
         raise ValueError("side must be 'left' or 'right'")
     _validate_identity(agent_id, seed)
     for name, value in (
