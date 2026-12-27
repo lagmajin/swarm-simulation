@@ -141,6 +141,48 @@ def test_invalid_species_mode_raises():
         FlightParams(species_mode="mixed", mosquito_fraction=2.0)
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("positions", np.zeros((1, 2)), "positions must have shape"),
+        (
+            "velocities",
+            np.asarray([[np.nan, 0.0], [0.0, 0.0]]),
+            "velocities must contain only finite",
+        ),
+        (
+            "predator_positions",
+            np.asarray([[np.inf, 0.0]]),
+            "predator_positions must contain only finite",
+        ),
+        (
+            "predator_velocities",
+            np.zeros((2, 2)),
+            "predator_velocities must have shape",
+        ),
+    ],
+)
+def test_step_rejects_invalid_mutated_state_without_advancing(field, value, message):
+    sim = FlightSimulation(
+        FlightParams(n=2, dimensions=2, predator_enabled=True),
+        seed=3,
+    )
+    positions_before = sim.positions.copy()
+    velocities_before = sim.velocities.copy()
+    sim.steps = 0
+    setattr(sim, field, value)
+
+    with pytest.raises(ValueError, match=message):
+        sim.step()
+
+    assert sim.steps == 0
+    if field != "positions":
+        np.testing.assert_array_equal(sim.positions, positions_before)
+    if field != "velocities":
+        np.testing.assert_array_equal(sim.velocities, velocities_before)
+    assert sim._prev_velocities is None
+
+
 def _predator_test_sims():
     common = dict(
         n=1,

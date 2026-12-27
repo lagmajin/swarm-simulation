@@ -314,9 +314,32 @@ class FlightSimulation:
         return waypoint
 
     def step(self) -> None:
+        p = self.params
+        expected_shape = (p.n, p.dimensions)
+        for name in ("positions", "velocities"):
+            state = getattr(self, name)
+            if not isinstance(state, np.ndarray) or state.shape != expected_shape:
+                raise ValueError(f"{name} must have shape {expected_shape}")
+            try:
+                finite = np.all(np.isfinite(state))
+            except TypeError:
+                finite = False
+            if not finite:
+                raise ValueError(f"{name} must contain only finite values")
+        if p.predator_enabled:
+            predator_shape = (1, p.dimensions)
+            for name in ("predator_positions", "predator_velocities"):
+                state = getattr(self, name)
+                if not isinstance(state, np.ndarray) or state.shape != predator_shape:
+                    raise ValueError(f"{name} must have shape {predator_shape}")
+                try:
+                    finite = np.all(np.isfinite(state))
+                except TypeError:
+                    finite = False
+                if not finite:
+                    raise ValueError(f"{name} must contain only finite values")
         self.wall_flips_last_step = 0
         self._prev_velocities = self.velocities.copy()
-        p = self.params
         delta = pairwise_deltas(self.positions, p.world_size, p.boundary == "wrap")
         distance = np.linalg.norm(delta, axis=-1)
         np.fill_diagonal(distance, np.inf)
