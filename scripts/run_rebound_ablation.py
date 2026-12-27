@@ -102,7 +102,7 @@ def run_condition(
                 "inside_fraction": float(metrics["inside_fraction"]),
             }
         )
-        if step % snapshot_every == 0:
+        if step % snapshot_every == 0 or step == steps:
             snapshots.append(
                 (
                     step,
