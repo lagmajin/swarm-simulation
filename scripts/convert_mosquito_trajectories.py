@@ -130,6 +130,10 @@ def convert_source(
     When ``regular_dt`` is given, only agents whose consecutive sample
     intervals are all equal to ``regular_dt`` (seconds) are kept.
     """
+    path = Path(path)
+    output = Path(output)
+    if path.resolve() == output.resolve():
+        raise ValueError("input and output paths must be different")
     if not isinstance(species, str) or not species.strip():
         raise ValueError("species must be a non-empty string")
     species = species.strip()

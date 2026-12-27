@@ -89,6 +89,17 @@ def test_conversion_output_is_stable_when_source_rows_are_reordered(tmp_path):
     assert first_output.read_bytes() == second_output.read_bytes()
 
 
+def test_converter_refuses_to_overwrite_source_file(tmp_path):
+    source = tmp_path / "source.csv"
+    write_source(source)
+    original_bytes = source.read_bytes()
+
+    with pytest.raises(ValueError, match="input and output paths must be different"):
+        module.convert_source(source, source)
+
+    assert source.read_bytes() == original_bytes
+
+
 def test_converter_trims_source_header_whitespace(tmp_path):
     source = tmp_path / "spaced_header.csv"
     source.write_text(
