@@ -102,6 +102,18 @@ def load_predator_trajectory(path: Path) -> dict[int, dict]:
     return frames
 
 
+def validate_predator_frames(steps: list[int], predator_frames: dict[int, dict]) -> None:
+    """Reject predator tracks that omit a selected swarm frame."""
+    missing = [step for step in steps if step not in predator_frames]
+    if missing:
+        preview = ", ".join(str(step) for step in missing[:5])
+        if len(missing) > 5:
+            preview += ", ..."
+        raise ValueError(
+            f"predator trajectory is missing {len(missing)} selected step(s): {preview}"
+        )
+
+
 def ellipsoid_mesh(name: str, radii: tuple[float, float, float], segments: int = 14, rings: int = 9) -> bpy.types.Mesh:
     vertices: list[tuple[float, float, float]] = []
     faces: list[tuple[int, ...]] = []
@@ -529,6 +541,7 @@ def main() -> None:
 
     if args.predator_trajectory is not None:
         predator_data = load_predator_trajectory(args.predator_trajectory)
+        validate_predator_frames(steps, predator_data)
         predator_profile = PROFILES["mosquito"]
         predator_meshes, predator_materials = make_species_assets(predator_profile)
         for key in ("body", "abdomen", "leg"):

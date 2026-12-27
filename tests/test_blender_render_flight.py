@@ -35,3 +35,19 @@ def test_predator_trajectory_rejects_duplicate_steps(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="predator trajectory duplicates step 0"):
         module.load_predator_trajectory(path)
+
+
+def test_predator_track_must_cover_every_selected_swarm_step(monkeypatch):
+    module = load_blender_script(monkeypatch)
+
+    with pytest.raises(
+        ValueError,
+        match="predator trajectory is missing 2 selected step\\(s\\): 3, 4",
+    ):
+        module.validate_predator_frames([2, 3, 4], {2: {}})
+
+
+def test_predator_track_accepts_exact_selected_step_coverage(monkeypatch):
+    module = load_blender_script(monkeypatch)
+
+    module.validate_predator_frames([2, 3], {2: {}, 3: {}})
