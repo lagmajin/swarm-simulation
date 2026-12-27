@@ -435,3 +435,18 @@ def test_invalid_dimensions_and_boundary_raise():
 def test_flight_params_reject_nonfinite_numeric_values(kwargs, message):
     with pytest.raises(ValueError, match=message):
         FlightParams(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"n": 2.5}, "n must be an integer"),
+        ({"n": True}, "n must be an integer"),
+        ({"dimensions": 2.0}, "dimensions must be an integer"),
+        ({"species_seed": 1.5}, "species_seed must be an integer"),
+        ({"leader_seed": False}, "leader_seed must be an integer"),
+    ],
+)
+def test_integer_flight_params_reject_non_integer_values(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        FlightParams(**kwargs)

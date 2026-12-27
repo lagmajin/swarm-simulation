@@ -64,6 +64,10 @@ class FlightParams:
     leader_waypoint_speed: float = 0.2
 
     def __post_init__(self) -> None:
+        for name in ("n", "dimensions", "species_seed", "leader_seed"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+                raise ValueError(f"{name} must be an integer")
         for name, value in self.__dict__.items():
             if isinstance(value, (int, float, np.integer, np.floating)):
                 if not np.isfinite(value):
