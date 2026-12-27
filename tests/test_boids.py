@@ -348,6 +348,20 @@ def test_large_finite_pairwise_distances_do_not_overflow_metric_calculations():
     assert summary(sim)["mean_nn_distance"] == pytest.approx(np.sqrt(2) * 1e200)
 
 
+def test_mean_nearest_neighbor_distance_avoids_overflowing_sum():
+    sim = Boids(
+        BoidsParams(n=2, width=1.7e308, height=1.7e308),
+        seed=0,
+    )
+    sim.positions[:] = [[0.0, 0.0], [0.85e308, 0.85e308]]
+
+    metrics = summary(sim)
+
+    expected = np.sqrt(2.0) * 0.85e308
+    assert np.isfinite(metrics["mean_nn_distance"])
+    assert metrics["mean_nn_distance"] == pytest.approx(expected)
+
+
 @pytest.mark.parametrize("params", [1, {}, "boids", object()])
 def test_boids_constructor_rejects_invalid_params_type(params):
     with pytest.raises(ValueError, match="params must be a BoidsParams instance or None"):

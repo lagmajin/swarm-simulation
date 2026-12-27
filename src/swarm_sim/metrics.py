@@ -20,6 +20,16 @@ def _mean_speed(velocities: np.ndarray) -> float:
         return float(np.mean(scaled_speeds) * scale)
 
 
+def _stable_mean(values: np.ndarray) -> float:
+    """Average finite measurements without overflowing their intermediate sum."""
+    scale = float(np.max(np.abs(values)))
+    if scale == 0.0:
+        return 0.0
+    if not np.isfinite(scale):
+        return float(np.mean(values))
+    return float(np.mean(values / scale) * scale)
+
+
 def polarization(velocities: np.ndarray) -> float:
     """Global order parameter ``|mean unit velocity|`` in ``[0, 1]``.
 
@@ -89,6 +99,6 @@ def summary(sim: Boids) -> dict[str, float]:
         "step": float(sim.steps),
         "polarization": polarization(sim.velocities),
         "mean_speed": _mean_speed(sim.velocities),
-        "mean_nn_distance": float(nn.mean()),
+        "mean_nn_distance": _stable_mean(nn),
         "mean_neighbors": float(neighbor_counts(sim).mean()),
     }
