@@ -230,20 +230,28 @@ def _derive_velocities(data: TrajectoryData) -> None:
                 nxt = steps[index + 1]
                 span = data.times[nxt] - data.times[step]
                 if span > 0:
-                    velocity = (data.frames[nxt][agent_id][0] - position) / span
+                    with np.errstate(over="ignore", invalid="ignore"):
+                        velocity = (
+                            data.frames[nxt][agent_id][0] - position
+                        ) / span
                 else:
                     velocity = np.zeros(data.dimensions)
             elif index > 0:
                 prev = steps[index - 1]
                 span = data.times[step] - data.times[prev]
                 if span > 0:
-                    velocity = (
-                        position - data.frames[prev][agent_id][0]
-                    ) / span
+                    with np.errstate(over="ignore", invalid="ignore"):
+                        velocity = (
+                            position - data.frames[prev][agent_id][0]
+                        ) / span
                 else:
                     velocity = np.zeros(data.dimensions)
             else:
                 velocity = data.frames[step][agent_id][1]
+            if not np.all(np.isfinite(velocity)):
+                raise ValueError(
+                    f"cannot derive finite velocity for agent {agent_id} at step {step}"
+                )
             data.frames[step][agent_id] = (position, velocity)
 
 

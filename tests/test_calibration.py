@@ -65,6 +65,21 @@ def test_velocities_derived_from_positions_when_missing(tmp_path):
     assert np.linalg.norm(final_velocity) == pytest.approx(2.0, abs=0.1)
 
 
+def test_derived_velocity_rejects_overflowing_finite_position_difference(tmp_path):
+    path = tmp_path / "overflowing_displacement.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y\n"
+        "0,0.0,0,fly,-1.7e308,0\n"
+        "1,1.0,0,fly,1.7e308,0\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError, match="cannot derive finite velocity for agent 0 at step 0"
+    ):
+        load_trajectory(path)
+
+
 def test_wrap_uses_shortest_displacement_for_derived_velocity(tmp_path):
     path = tmp_path / "wrapped_crossing.csv"
     path.write_text(
