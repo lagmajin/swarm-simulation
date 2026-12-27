@@ -817,6 +817,11 @@ class FlightSimulation:
                 follower_velocities, nearest_follower_leader_velocities
             )
             waypoint_velocity = self._leader_waypoint(self.steps + 1) - self._leader_waypoint()
+            if self.params.boundary == "wrap":
+                world_size = np.asarray(self.params.world_size, dtype=float)
+                waypoint_velocity = (
+                    waypoint_velocity + world_size / 2.0
+                ) % world_size - world_size / 2.0
             if _stable_norm(waypoint_velocity) > 1e-12:
                 repeated = np.repeat(waypoint_velocity[None, :], len(follower_velocities), axis=0)
                 follower_waypoint_alignment = _alignment(follower_velocities, repeated)

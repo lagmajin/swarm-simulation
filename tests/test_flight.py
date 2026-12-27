@@ -934,6 +934,38 @@ def test_waypoint_speed_matches_radius_times_angular_speed():
     assert speed == pytest.approx(2.5, abs=0.05)
 
 
+def test_wrapped_waypoint_alignment_uses_shortest_periodic_displacement():
+    sim = FlightSimulation(
+        FlightParams(
+            n=2,
+            dimensions=2,
+            world_size=(10.0, 10.0),
+            boundary="wrap",
+            leader_enabled=True,
+            leader_fraction=0.5,
+            leader_waypoint_radius_fraction=1.0,
+            leader_waypoint_speed=2.8,
+            alignment_weight=0.0,
+            cohesion_weight=0.0,
+            separation_weight=0.0,
+            leader_follow_weight=0.0,
+            leader_velocity_weight=0.0,
+        ),
+        seed=0,
+    )
+    sim.leader_mask[:] = [True, False]
+    current_waypoint = sim._leader_waypoint(0)
+    next_waypoint = sim._leader_waypoint(1)
+    displacement = next_waypoint - current_waypoint
+    displacement = (displacement + 5.0) % 10.0 - 5.0
+    follower_velocity = displacement / np.linalg.norm(displacement)
+    sim.velocities[:] = [[1.0, 0.0], follower_velocity]
+
+    metrics = sim.metrics()
+
+    assert metrics["follower_waypoint_velocity_alignment"] == pytest.approx(1.0)
+
+
 def test_leader_waypoint_phase_stays_finite_when_intermediate_product_overflows():
     sim = FlightSimulation(
         FlightParams(
