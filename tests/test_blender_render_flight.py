@@ -456,6 +456,23 @@ def test_swarm_trajectory_rejects_unknown_recorded_role(tmp_path, monkeypatch):
         module.load_trajectory(path)
 
 
+def test_swarm_trajectory_rejects_species_change_for_agent(tmp_path, monkeypatch):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y,z,v_x,v_y,v_z\n"
+        "0,0.0,1,fly,1,2,3,4,5,6\n"
+        "1,0.1,1,mosquito,1,2,3,4,5,6\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="trajectory row 3 changes species for agent 1: 'fly' to 'mosquito'",
+    ):
+        module.load_trajectory(path)
+
+
 def test_swarm_trajectory_rejects_duplicate_agent_in_a_frame(tmp_path, monkeypatch):
     module = load_blender_script(monkeypatch)
     path = tmp_path / "trajectory.csv"

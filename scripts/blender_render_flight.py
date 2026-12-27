@@ -219,6 +219,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
     grouped: dict[int, list[dict]] = defaultdict(list)
     frame_times: dict[int, float] = {}
     frame_agent_ids: dict[int, set[int]] = defaultdict(set)
+    species_by_agent: dict[int, str] = {}
     with _open_trajectory(path, "swarm") as handle:
         reader = csv.DictReader(handle)
         reader.fieldnames = _read_csv_header(reader, path, "trajectory")
@@ -257,6 +258,17 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
                     f"trajectory row {row_number} has unknown species {species!r}; "
                     f"expected one of {sorted(PROFILES)}"
                 )
+            if (
+                species is not None
+                and agent_id in species_by_agent
+                and species_by_agent[agent_id] != species
+            ):
+                raise ValueError(
+                    f"trajectory row {row_number} changes species for agent "
+                    f"{agent_id}: {species_by_agent[agent_id]!r} to {species!r}"
+                )
+            if species is not None:
+                species_by_agent.setdefault(agent_id, species)
             role = (row.get("role") or "").strip() or None
             if role is not None and role not in VALID_ROLES:
                 raise ValueError(
