@@ -59,6 +59,12 @@ def save_animation(
     fps: int = 20,
 ) -> None:
     """Save a recorded trajectory as a GIF animation."""
+    if len(positions) == 0:
+        raise ValueError("animation requires at least one recorded frame")
+    if len(positions) != len(velocities):
+        raise ValueError("positions and velocities must contain the same frame count")
+    if isinstance(fps, bool) or not isinstance(fps, (int, np.integer)) or fps <= 0:
+        raise ValueError("fps must be a positive integer")
     fig, ax = plt.subplots(figsize=(6, 6))
 
     def update(frame: int) -> None:
