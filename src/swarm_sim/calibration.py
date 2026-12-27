@@ -71,6 +71,10 @@ class TrajectoryData:
 def load_trajectory(path: Path, assume_species: str | None = None) -> TrajectoryData:
     """Load a trajectory CSV in the schema described in the module docstring."""
     path = Path(path)
+    if assume_species is not None:
+        assume_species = assume_species.strip()
+        if not assume_species:
+            raise ValueError("assume_species must be a non-empty string")
     frames: dict[int, Frame] = defaultdict(dict)
     times: dict[int, float] = {}
     species_by_agent: dict[int, str] = {}
@@ -117,7 +121,12 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
                     f"{row.get('agent_id')!r}"
                 ) from error
             species = (row.get("species") or "").strip() if "species" in fields else ""
-            species = species or assume_species or "unknown"
+            if not species:
+                if assume_species is None:
+                    raise ValueError(
+                        f"row {row_number} has an empty species; pass assume_species"
+                    )
+                species = assume_species
             if agent_id in species_by_agent and species_by_agent[agent_id] != species:
                 raise ValueError(
                     f"agent {agent_id} has inconsistent species at step {step}: "

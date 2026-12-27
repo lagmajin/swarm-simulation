@@ -84,6 +84,26 @@ def test_assume_species_when_column_missing(tmp_path):
     assert set(data.species_by_agent.values()) == {"fly"}
 
 
+def test_assume_species_must_not_be_empty(tmp_path):
+    path = tmp_path / "circles.csv"
+    write_circle_trajectory(path, with_species=False)
+    with pytest.raises(ValueError, match="assume_species must be a non-empty string"):
+        load_trajectory(path, assume_species="  ")
+
+
+def test_empty_species_value_requires_explicit_assumption(tmp_path):
+    path = tmp_path / "empty_species.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n0,0.0,0,,1,2,0,0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="row 2 has an empty species"):
+        load_trajectory(path)
+    assert set(load_trajectory(path, assume_species="mosquito").species_by_agent.values()) == {
+        "mosquito"
+    }
+
+
 def test_nearest_neighbour_on_grid(tmp_path):
     path = tmp_path / "grid.csv"
     rows = ["step,time,agent_id,species,x,y,v_x,v_y"]
