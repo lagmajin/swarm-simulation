@@ -237,7 +237,11 @@ def load_predator_trajectory(path: Path) -> dict[int, dict]:
     return frames
 
 
-def validate_predator_frames(steps: list[int], predator_frames: dict[int, dict]) -> None:
+def validate_predator_frames(
+    steps: list[int],
+    predator_frames: dict[int, dict],
+    swarm_frames: dict[int, list[dict]] | None = None,
+) -> None:
     """Reject predator tracks that omit a selected swarm frame."""
     missing = [step for step in steps if step not in predator_frames]
     if missing:
@@ -247,6 +251,15 @@ def validate_predator_frames(steps: list[int], predator_frames: dict[int, dict])
         raise ValueError(
             f"predator trajectory is missing {len(missing)} selected step(s): {preview}"
         )
+    if swarm_frames is not None:
+        for step in steps:
+            swarm_time = swarm_frames[step][0]["time"]
+            predator_time = predator_frames[step]["time"]
+            if not math.isclose(swarm_time, predator_time, rel_tol=0.0, abs_tol=1e-9):
+                raise ValueError(
+                    f"predator trajectory step {step} has time {predator_time}; "
+                    f"swarm trajectory time is {swarm_time}"
+                )
 
 
 def ellipsoid_mesh(name: str, radii: tuple[float, float, float], segments: int = 14, rings: int = 9) -> bpy.types.Mesh:
@@ -679,7 +692,7 @@ def main() -> None:
 
     if args.predator_trajectory is not None:
         predator_data = load_predator_trajectory(args.predator_trajectory)
-        validate_predator_frames(steps, predator_data)
+        validate_predator_frames(steps, predator_data, data)
         predator_profile = PROFILES["mosquito"]
         predator_meshes, predator_materials = make_species_assets(predator_profile)
         for key in ("body", "abdomen", "leg"):

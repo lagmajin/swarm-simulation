@@ -250,3 +250,23 @@ def test_predator_track_accepts_exact_selected_step_coverage(monkeypatch):
     module = load_blender_script(monkeypatch)
 
     module.validate_predator_frames([2, 3], {2: {}, 3: {}})
+
+
+def test_predator_track_rejects_timestamp_mismatch(monkeypatch):
+    module = load_blender_script(monkeypatch)
+    predator_frames = {2: {"time": 0.25}}
+    swarm_frames = {2: [{"time": 0.5}]}
+
+    with pytest.raises(
+        ValueError,
+        match="predator trajectory step 2 has time 0.25; swarm trajectory time is 0.5",
+    ):
+        module.validate_predator_frames([2], predator_frames, swarm_frames)
+
+
+def test_predator_track_accepts_timestamp_within_frame_tolerance(monkeypatch):
+    module = load_blender_script(monkeypatch)
+    predator_frames = {2: {"time": 0.5 + 5e-10}}
+    swarm_frames = {2: [{"time": 0.5}]}
+
+    module.validate_predator_frames([2], predator_frames, swarm_frames)
