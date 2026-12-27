@@ -40,22 +40,44 @@ def test_save_animation_closes_figure_when_writer_fails(tmp_path, monkeypatch):
         def __init__(self, *_args, **_kwargs):
             pass
 
-        def save(self, *_args, **_kwargs):
+        def save(self, path, **_kwargs):
+            Path(path).write_bytes(b"partial GIF")
             raise OSError("simulated encoder failure")
 
     monkeypatch.setattr(viz, "FuncAnimation", FailingAnimation)
     initial_figures = set(viz.plt.get_fignums())
     frames = [np.zeros((2, 2))]
+    destination = tmp_path / "animation.gif"
+    destination.write_bytes(b"previous complete GIF")
 
     with pytest.raises(OSError, match="simulated encoder failure"):
         save_animation(
-            tmp_path / "animation.gif",
+            destination,
             frames,
             frames,
             BoidsParams(n=2),
         )
 
     assert set(viz.plt.get_fignums()) == initial_figures
+    assert destination.read_bytes() == b"previous complete GIF"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["animation.gif"]
+
+
+def test_save_animation_atomically_writes_valid_gif(tmp_path):
+    frames = [
+        np.asarray([[1.0, 1.0], [2.0, 2.0]]),
+        np.asarray([[1.5, 1.0], [2.5, 2.0]]),
+    ]
+    velocities = [
+        np.asarray([[1.0, 0.0], [0.0, 1.0]]),
+        np.asarray([[1.0, 0.0], [0.0, 1.0]]),
+    ]
+    destination = tmp_path / "animation.gif"
+
+    save_animation(destination, frames, velocities, BoidsParams(n=2))
+
+    assert destination.read_bytes().startswith(b"GIF")
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["animation.gif"]
 
 
 @pytest.mark.parametrize(

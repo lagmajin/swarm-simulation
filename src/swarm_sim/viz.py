@@ -113,10 +113,22 @@ def save_animation(
         _draw(ax, positions[frame], velocities[frame], params)
         ax.set_title(f"frame {frame}")
 
+    path = Path(path)
+    temporary_path: Path | None = None
     try:
         anim = FuncAnimation(fig, update, frames=len(positions), blit=False)
-        anim.save(path, writer=PillowWriter(fps=fps))
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent,
+            prefix=f".{path.stem}.",
+            suffix=path.suffix or ".gif",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+        anim.save(temporary_path, writer=PillowWriter(fps=fps))
+        os.replace(temporary_path, path)
     finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
         plt.close(fig)
 
 
