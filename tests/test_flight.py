@@ -986,6 +986,24 @@ def test_leader_waypoint_phase_stays_finite_when_intermediate_product_overflows(
     assert np.all(waypoint <= np.asarray(sim.params.world_size))
 
 
+def test_flight_mean_nearest_distance_avoids_overflowing_sum():
+    sim = FlightSimulation(
+        FlightParams(
+            n=2,
+            dimensions=2,
+            world_size=(1.7e308, 1.7e308),
+            boundary="wrap",
+        ),
+        seed=0,
+    )
+    sim.positions[:] = [[0.0, 0.0], [0.85e308, 0.85e308]]
+
+    mean_distance = sim.metrics()["mean_nearest_distance"]
+
+    assert np.isfinite(mean_distance)
+    assert mean_distance == pytest.approx(np.sqrt(2.0) * 0.85e308)
+
+
 def test_midrun_boundary_switch_to_open_lets_agents_leave():
     sim = FlightSimulation(
         FlightParams(

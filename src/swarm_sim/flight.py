@@ -23,6 +23,16 @@ def _stable_norm(values: np.ndarray, axis: int = -1) -> np.ndarray:
         return np.hypot.reduce(np.abs(values), axis=axis)
 
 
+def _stable_mean(values: np.ndarray) -> float:
+    """Average finite distances without overflowing the intermediate sum."""
+    scale = float(np.max(np.abs(values)))
+    if scale == 0.0:
+        return 0.0
+    if not np.isfinite(scale):
+        return float(np.mean(values))
+    return float(np.mean(values / scale) * scale)
+
+
 def _unit_vectors(values: np.ndarray) -> np.ndarray:
     """Normalize vectors without overflowing their Euclidean norms."""
     component_scale = np.max(np.abs(values), axis=-1, keepdims=True)
@@ -766,7 +776,7 @@ class FlightSimulation:
         if distance.shape[0] == 1:
             mean_nearest_distance = float("nan")
         else:
-            mean_nearest_distance = float(nearest.mean())
+            mean_nearest_distance = _stable_mean(nearest)
         inside = np.all((self.positions >= 0) & (self.positions <= np.asarray(self.params.world_size)), axis=1)
         if self.params.predator_enabled:
             relative = self.predator_positions[0] - self.positions
@@ -774,7 +784,7 @@ class FlightSimulation:
                 world_size = np.asarray(self.params.world_size, dtype=float)
                 relative = (relative + world_size / 2) % world_size - world_size / 2
             predator_distance = _stable_norm(relative, axis=1)
-            predator_mean = float(predator_distance.mean())
+            predator_mean = _stable_mean(predator_distance)
             predator_min = float(predator_distance.min())
             within_avoidance = float((predator_distance < self.params.avoidance_radius).mean())
         else:
@@ -790,7 +800,7 @@ class FlightSimulation:
                 ) % world_size - world_size / 2
             leader_nearest = _stable_norm(relative_to_leader, axis=-1).min(axis=1)
             follower_nearest = leader_nearest[~self.leader_mask]
-            leader_distance_mean = float(follower_nearest.mean())
+            leader_distance_mean = _stable_mean(follower_nearest)
             leader_reach_fraction = float(
                 (
                     follower_nearest
