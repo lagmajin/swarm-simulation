@@ -140,10 +140,23 @@ class FlightParams:
 
 
 def pairwise_deltas(positions: np.ndarray, world_size: tuple[float, ...], wrap: bool) -> np.ndarray:
-    """Return displacement ``j - i`` for all pairs, optionally shortest-wrap."""
+    """Return displacement ``j - i`` for all pairs, optionally shortest-wrap.
+
+    Positions must have shape ``(agents, dimensions)``. Wrapped distances
+    require one finite, positive world length per coordinate.
+    """
+    positions = np.asarray(positions)
+    if positions.ndim != 2 or positions.shape[1] == 0:
+        raise ValueError("positions must have shape (agents, dimensions)")
     delta = positions[None, :, :] - positions[:, None, :]
     if wrap:
         size = np.asarray(world_size)
+        if size.shape != (positions.shape[1],):
+            raise ValueError(
+                f"world_size must contain {positions.shape[1]} values for wrapped positions"
+            )
+        if not np.all(np.isfinite(size)) or np.any(size <= 0):
+            raise ValueError("world_size values must be finite and positive")
         delta = (delta + size / 2) % size - size / 2
     return delta
 

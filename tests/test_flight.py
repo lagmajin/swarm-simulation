@@ -24,6 +24,22 @@ def test_wrap_pairwise_delta_uses_shortest_offset_in_3d():
     np.testing.assert_allclose(delta[0, 1], [-2.0, 0.0, 0.0])
 
 
+@pytest.mark.parametrize("positions", [np.array([1.0, 2.0]), np.empty((3, 0))])
+def test_pairwise_deltas_rejects_invalid_position_shape(positions):
+    with pytest.raises(ValueError, match="positions must have shape"):
+        pairwise_deltas(positions, (10.0, 10.0), wrap=True)
+
+
+@pytest.mark.parametrize(
+    "world_size",
+    [(10.0,), (10.0, 10.0, 10.0), (10.0, 0.0), (10.0, float("nan"))],
+)
+def test_pairwise_deltas_rejects_invalid_wrap_world_size(world_size):
+    positions = np.array([[1.0, 1.0], [2.0, 2.0]])
+    with pytest.raises(ValueError, match="world_size"):
+        pairwise_deltas(positions, world_size, wrap=True)
+
+
 @pytest.mark.parametrize("dimensions", [2, 3])
 def test_reflecting_flight_stays_inside_world(dimensions):
     params = FlightParams(
