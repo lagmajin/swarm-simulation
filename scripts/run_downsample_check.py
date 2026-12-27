@@ -14,6 +14,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+from fractions import Fraction
 from numbers import Integral
 from pathlib import Path
 
@@ -35,6 +36,17 @@ def _unit_direction(vector: np.ndarray) -> np.ndarray:
         return np.zeros_like(vector)
     scaled = vector / scale
     return scaled / np.hypot.reduce(np.abs(scaled))
+
+
+def nominal_frequency(dt: float, stride: int) -> float:
+    """Return ``1 / (dt * stride)`` without overflowing the product."""
+    frequency = Fraction(1, 1) / (
+        Fraction.from_float(float(dt)) * int(stride)
+    )
+    try:
+        return float(frequency)
+    except OverflowError:
+        return float("inf")
 
 
 def summarise(data, stride: int) -> tuple[float, float, float]:
@@ -115,7 +127,7 @@ def main() -> None:
     data = load_trajectory(args.trajectory)
     for stride in strides:
         speed_median, turn_median, turn_p95 = summarise(data, stride)
-        nominal_hz = 1.0 / (data.dt * stride)
+        nominal_hz = nominal_frequency(data.dt, stride)
         print(
             f"stride={stride} ({nominal_hz:.0f} Hz nominal): "
             f"speed_median={speed_median:.3f} turn_median={turn_median:.2f} "

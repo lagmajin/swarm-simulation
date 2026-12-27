@@ -40,6 +40,13 @@ def test_downsample_check_speed_stable_turn_shrinks(tmp_path):
     assert turn_p95_1 > 0.0
 
 
+def test_nominal_frequency_avoids_overflowing_dt_stride_product():
+    frequency = module.nominal_frequency(1e308, 2)
+
+    assert frequency > 0.0
+    assert frequency == pytest.approx(5e-309, rel=1e-12, abs=0.0)
+
+
 def test_downsample_check_uses_elapsed_time_not_global_median_dt(tmp_path):
     path = tmp_path / "irregular.csv"
     rows = [
