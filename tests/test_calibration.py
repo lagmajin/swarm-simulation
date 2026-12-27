@@ -311,6 +311,20 @@ def test_neighbour_subsampling_uses_full_requested_agent_budget(tmp_path):
     assert stats["fly"]["nearest_neighbor_n"] == 4
 
 
+def test_single_frame_subsample_uses_middle_frame(tmp_path):
+    path = tmp_path / "varying_neighbour_distance.csv"
+    rows = ["step,time,agent_id,species,x,y,v_x,v_y"]
+    distances = (1.0, 3.0, 5.0)
+    for step, distance in enumerate(distances):
+        rows.append(f"{step},{step},0,fly,0,0,1,0")
+        rows.append(f"{step},{step},1,fly,{distance},0,1,0")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    stats = estimate_species_stats(load_trajectory(path), max_frames=1)
+    assert stats["fly"]["nearest_neighbor_mean"] == pytest.approx(3.0)
+    assert stats["fly"]["nearest_neighbor_n"] == 2
+
+
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [

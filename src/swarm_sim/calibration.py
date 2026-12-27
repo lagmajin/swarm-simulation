@@ -273,7 +273,12 @@ def estimate_species_stats(
     neighbour_counts: dict[str, list[float]] = defaultdict(list)
     steps = data.steps
     if max_frames and len(steps) > max_frames:
-        indices = np.linspace(0, len(steps) - 1, max_frames).round().astype(int)
+        if max_frames == 1:
+            indices = np.array([(len(steps) - 1) // 2])
+        else:
+            indices = np.linspace(
+                0, len(steps) - 1, max_frames
+            ).round().astype(int)
         selected_steps = [steps[int(index)] for index in sorted(set(indices.tolist()))]
     else:
         selected_steps = steps
