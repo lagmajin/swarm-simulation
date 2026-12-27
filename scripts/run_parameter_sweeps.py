@@ -52,23 +52,31 @@ def run_sim(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
     sim = FlightSimulation(params, seed=seed)
     history = [sim.metrics()]
     spreads: list[float] = []
-    centroid_distances: list[float] = []
-    for _ in range(steps):
+    centroid_distances: list[tuple[int, float]] = []
+    for step in range(1, steps + 1):
         sim.step()
         history.append(sim.metrics())
         spreads.append(mean_spatial_spread(sim.positions, params))
         if sim.leader_mask.any() and (~sim.leader_mask).any():
             centroid_distances.append(
-                mean_follower_waypoint_distance(
-                    sim.positions,
-                    sim.leader_mask,
-                    sim._leader_waypoint(),
-                    params,
+                (
+                    step,
+                    mean_follower_waypoint_distance(
+                        sim.positions,
+                        sim.leader_mask,
+                        sim._leader_waypoint(),
+                        params,
+                    ),
                 )
             )
-    tail = history[max(0, len(history) // 2):]
-    tail_spreads = spreads[max(0, len(spreads) // 2):]
-    tail_centroid = centroid_distances[max(0, len(centroid_distances) // 2):]
+    tail_start_step = max(0, len(history) // 2)
+    tail = history[tail_start_step:]
+    tail_spreads = spreads[max(0, tail_start_step - 1):]
+    tail_centroid = [
+        distance
+        for step, distance in centroid_distances
+        if step >= tail_start_step
+    ]
 
     def tail_mean(key: str) -> float:
         values = [row[key] for row in tail if np.isfinite(row[key])]

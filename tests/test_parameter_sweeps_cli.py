@@ -100,3 +100,53 @@ def test_parameter_sweeps_rejects_invalid_run_sizes_before_loading_config(
 
     with pytest.raises(SystemExit, match=message):
         module.main()
+
+
+def test_parameter_sweep_tail_summaries_match_metric_step_window(monkeypatch):
+    class StepSimulation:
+        def __init__(self, params, seed):
+            self.params = params
+            self.seed = seed
+            self.step_index = 0
+            self.positions = [0.0, 0.0]
+            self.leader_mask = np.asarray([True, False])
+
+        def metrics(self):
+            value = float(self.step_index)
+            return {
+                "polarization": value,
+                "mean_speed": value,
+                "mean_nearest_distance": value,
+                "leader_distance_mean": value,
+                "leader_reach_fraction": value,
+                "follower_leader_velocity_alignment": value,
+                "follower_waypoint_velocity_alignment": value,
+                "predator_distance_mean": value,
+                "predator_distance_min": value,
+                "within_avoidance_fraction": value,
+            }
+
+        def step(self):
+            self.step_index += 1
+            self.positions = [float(self.step_index)] * 2
+
+        def _leader_waypoint(self):
+            return np.zeros(2)
+
+    monkeypatch.setattr(module, "FlightSimulation", StepSimulation)
+    monkeypatch.setattr(
+        module,
+        "mean_spatial_spread",
+        lambda positions, _params: positions[0],
+    )
+    monkeypatch.setattr(
+        module,
+        "mean_follower_waypoint_distance",
+        lambda positions, _leader_mask, _waypoint, _params: positions[0],
+    )
+
+    summary = module.run_sim(params=object(), seed=0, steps=4)
+
+    assert summary["mean_speed_tail"] == pytest.approx(3.0)
+    assert summary["spread_tail"] == pytest.approx(3.0)
+    assert summary["follower_centroid_to_waypoint_tail"] == pytest.approx(3.0)
