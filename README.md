@@ -110,7 +110,7 @@ tests/                      # pytest
 research/                   # テーマ別研究メモ(boids/vicsek/捕食者/リーダー追従)
 ```
 
-### 飛翔点群の実験
+### 飛翔点群の実験と結果スキーマ
 
 2D/3Dの点群モデルは既存Boidsと分離してあります。規則は仮説として個別に設定し、初期設定では整列・凝集を無効にしています。
 
@@ -119,7 +119,43 @@ python scripts/run_flight_experiment.py --config experiments/flying_2d.json --st
 python scripts/run_flight_experiment.py --config experiments/flying_3d.json --steps 300 --seed 0
 ```
 
-出力は `results/flight/<config>/seed<SEED>/` 以下の `trajectory.csv`、`metrics.csv`、`metadata.json`。
+出力は `results/flight/<config>/seed<SEED>/` 以下です。`<config>`は設定ファイル名から
+`.json`を除いた値です。predator有効時は`predator.csv`も出力します。
+
+| ファイル | 1行の単位・列 | 欠損値 |
+| --- | --- | --- |
+| `trajectory.csv` | 記録stepごと・agentごと。`run_id,step,time,agent_id,species,role`、位置`x,y[,z]`、速度`v_x,v_y[,v_z]` | このCSVでは列自体を省略しない |
+| `metrics.csv` | 全step（step 0と最終stepを含む）ごと。`step,wall_collision_rate,velocity_persistence,predator_distance_mean,predator_distance_min,within_avoidance_fraction,leader_count,leader_distance_mean,leader_reach_fraction,follower_leader_velocity_alignment,follower_waypoint_velocity_alignment,polarization,mean_speed,mean_nearest_distance,mean_neighbors,inside_fraction` | 該当機能が無効／未定義なら`NaN`。例: predator無効時のpredator指標、leader不在時のleader指標 |
+| `predator.csv` | predator有効時のみ、全stepごと。`step,time,x,y[,z],v_x,v_y[,v_z]` | predator無効時はファイルを出力しない |
+| `metadata.json` | seed、step数、記録間隔、単位・座標系、実効パラメータ | 該当なし |
+
+`--snapshot-every K`はtrajectoryだけを間引きます。metricsとpredatorは毎stepです。
+ablation／sweepのtail集計はstep 0を含むhistoryの後半を使います。CSVの
+`*_tail_valid_samples`列は平均に使えた有限値の数で、平均のNaN除外ポリシー自体は
+変更しません。0件なら平均値はNaNです。イベント回復実験のwindowは別定義で、
+`[start, end)`の半開区間です。
+
+小規模な3D実験から簡易PNGまで（Blender不要）:
+
+```powershell
+python scripts/run_flight_experiment.py `
+  --config experiments/flying_3d_mixed.json --steps 3 --seed 4 --n 4 `
+  --snapshot-every 1 --output results/smoke-flight
+python scripts/run_flight_experiment.py `
+  --config experiments/flying_3d_predator.json --steps 3 --seed 4 --n 4 `
+  --snapshot-every 1 --output results/smoke-flight
+python scripts/render_flight_preview.py `
+  --trajectory results/smoke-flight/flying_3d_mixed/seed4/trajectory.csv `
+  --step 3 --output results/smoke-preview/mixed.png --width 320 --height 200
+python scripts/render_flight_preview.py `
+  --trajectory results/smoke-flight/flying_3d_predator/seed4/trajectory.csv `
+  --predator-trajectory results/smoke-flight/flying_3d_predator/seed4/predator.csv `
+  --step 3 --output results/smoke-preview/predator.png --width 320 --height 200
+```
+
+出力列・行数・PNGシグネチャと寸法は自動検査できます。目視確認は不要ですが、
+ソフトプレビューは形式・寸法のみを保証し、見た目や画質は評価しません。
+Blenderの高度なscene／動画レンダーは任意です。
 
 3D軌跡はBlenderで昆虫群集として描画できます（手続き生成の低ポリゴン昆虫に脚・触角・翅脈を含み、速度由来の姿勢と決定的な翅ばたきを付与。ハエ型・蚊型の種別プロファイル `src/swarm_sim/species.py` で体格・翅・脚・羽ばたきを描き分け、既定で混合表示する。質感はプロシージャルノードによる腹部の帯模様・胸部の縦縞で表現する。実測ベースの種モデルはまだありません（2026-12-27 にVan Breugelハエ実測軌跡による較正は実施済み: `research/species-calibration/`）。種別プロファイルの飛行パラメータ（速度・旋回・知覚）は点群シミュレーションにも適用され、軌跡CSVの `species` 列を通じてレンダー側へ引き継がれます。
 

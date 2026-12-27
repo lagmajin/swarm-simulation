@@ -66,5 +66,9 @@ Blender実行ファイルはこの環境にないため、Blender固有のscene�
 
 ## M4: ワークフローと仕様の文書化
 
-- [ ] 実験・集計・Blenderの手順とCSV仕様をREADMEに整理する。
-- [ ] 小規模実験から結果確認まで再現できることを確認する。
+- [x] 実験・集計・Blender任意経路の手順とCSV仕様をREADMEに整理する。
+- [x] 小規模実験から結果確認まで再現できることを確認する。
+
+検証済み: mixedとpredator有効の各3-step／4-agent実験で、metricsはstep 0〜3の4行、
+trajectoryは4 agent×4 snapshot=16行、必須列とmetadataを確認。predator.csvは有効
+条件のみ存在。両プレビューはPNGシグネチャ正常、320×200、非空。目視はしていない。
