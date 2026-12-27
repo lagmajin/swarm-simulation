@@ -190,13 +190,23 @@ def pairwise_deltas(positions: np.ndarray, world_size: tuple[float, ...], wrap: 
     Positions must have shape ``(agents, dimensions)``. Wrapped distances
     require one finite, positive world length per coordinate.
     """
-    positions = np.asarray(positions)
+    try:
+        positions = np.asarray(positions, dtype=float)
+    except (OverflowError, TypeError, ValueError) as error:
+        raise ValueError(
+            "positions must contain finite numeric coordinates"
+        ) from error
     if positions.ndim != 2 or positions.shape[1] == 0:
         raise ValueError("positions must have shape (agents, dimensions)")
     if not np.all(np.isfinite(positions)):
         raise ValueError("positions must contain only finite values")
     if wrap:
-        size = np.asarray(world_size)
+        try:
+            size = np.asarray(world_size, dtype=float)
+        except (OverflowError, TypeError, ValueError) as error:
+            raise ValueError(
+                "world_size values must be finite and positive"
+            ) from error
         if size.shape != (positions.shape[1],):
             raise ValueError(
                 f"world_size must contain {positions.shape[1]} values for wrapped positions"

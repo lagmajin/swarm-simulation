@@ -41,6 +41,15 @@ def test_pairwise_deltas_rejects_invalid_position_shape(positions):
         pairwise_deltas(positions, (10.0, 10.0), wrap=True)
 
 
+def test_pairwise_deltas_rejects_nonnumeric_positions_with_value_error():
+    positions = np.asarray([["not-a-coordinate", "0"], ["1", "2"]], dtype=object)
+
+    with pytest.raises(
+        ValueError, match="positions must contain finite numeric coordinates"
+    ):
+        pairwise_deltas(positions, (10.0, 10.0), wrap=True)
+
+
 @pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf")])
 def test_pairwise_deltas_rejects_nonfinite_positions(invalid):
     positions = np.array([[1.0, 1.0], [invalid, 2.0]])
@@ -56,6 +65,15 @@ def test_pairwise_deltas_rejects_invalid_wrap_world_size(world_size):
     positions = np.array([[1.0, 1.0], [2.0, 2.0]])
     with pytest.raises(ValueError, match="world_size"):
         pairwise_deltas(positions, world_size, wrap=True)
+
+
+def test_pairwise_deltas_rejects_nonnumeric_wrap_world_size_with_value_error():
+    positions = np.asarray([[1.0, 1.0], [2.0, 2.0]])
+
+    with pytest.raises(
+        ValueError, match="world_size values must be finite and positive"
+    ):
+        pairwise_deltas(positions, (10.0, "wide"), wrap=True)
 
 
 @pytest.mark.parametrize("dimensions", [2, 3])
