@@ -218,6 +218,20 @@ def test_load_3d_trajectory_rejects_invalid_samples(tmp_path, rows, message):
         load_3d_trajectory(trajectory)
 
 
+def test_load_3d_trajectory_accepts_zero_padded_integer_fields(tmp_path):
+    trajectory = tmp_path / "padded_ids.csv"
+    trajectory.write_text(
+        "step,agent_id,x,y,z,v_x,v_y,v_z\n"
+        "0002,0007,1,2,3,1,0,0\n",
+        encoding="utf-8",
+    )
+
+    grouped = load_3d_trajectory(trajectory)
+
+    assert list(grouped) == [2]
+    assert grouped[2][0][0] == 7
+
+
 @pytest.mark.parametrize(
     ("position", "velocity", "message"),
     [
