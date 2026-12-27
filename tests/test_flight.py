@@ -72,6 +72,15 @@ def test_pairwise_deltas_rejects_nonfinite_positions(invalid):
         pairwise_deltas(positions, (10.0, 10.0), wrap=False)
 
 
+def test_pairwise_deltas_rejects_overflowing_open_displacement():
+    positions = np.asarray([[1.7e308, 0.0], [-1.7e308, 0.0]])
+
+    with pytest.raises(
+        ValueError, match="pairwise displacement is not representable as finite values"
+    ):
+        pairwise_deltas(positions, (10.0, 10.0), wrap=False)
+
+
 @pytest.mark.parametrize(
     "world_size",
     [

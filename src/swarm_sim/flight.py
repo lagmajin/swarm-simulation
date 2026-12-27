@@ -270,19 +270,25 @@ def pairwise_deltas(positions: np.ndarray, world_size: tuple[float, ...], wrap: 
         if not np.all(np.isfinite(size)) or np.any(size <= 0):
             raise ValueError("world_size values must be finite and positive")
         wrapped = np.remainder(positions, size)
-        delta = wrapped[None, :, :] - wrapped[:, None, :]
+        with np.errstate(over="ignore", invalid="ignore"):
+            delta = wrapped[None, :, :] - wrapped[:, None, :]
         delta = np.remainder(delta, size)
         half = size / 2
         indices = np.arange(len(positions))
         tie_direction = np.where(
             indices[None, :] > indices[:, None], 1.0, -1.0
         )[:, :, None]
-        return np.where(
+        result = np.where(
             delta == half,
             half * tie_direction,
             np.where(delta > half, delta - size, delta),
         )
-    return positions[None, :, :] - positions[:, None, :]
+    else:
+        with np.errstate(over="ignore", invalid="ignore"):
+            result = positions[None, :, :] - positions[:, None, :]
+    if not np.all(np.isfinite(result)):
+        raise ValueError("pairwise displacement is not representable as finite values")
+    return result
 
 
 class FlightSimulation:
