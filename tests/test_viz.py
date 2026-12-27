@@ -194,6 +194,36 @@ def test_plot_metrics_rejects_invalid_step_order_and_value_types(
         plot_metrics(history, tmp_path / "metrics.png")
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("polarization", float("nan")),
+        ("mean_nn_distance", float("inf")),
+        ("mean_neighbors", float("-inf")),
+    ],
+)
+def test_plot_metrics_rejects_non_finite_metric_values_before_plotting(
+    tmp_path, monkeypatch, field, value
+):
+    history = [
+        {
+            "step": 0.0,
+            "polarization": 0.2,
+            "mean_nn_distance": 1.0,
+            "mean_neighbors": 2.0,
+        }
+    ]
+    history[0][field] = value
+    monkeypatch.setattr(
+        viz.plt,
+        "subplots",
+        lambda *_args, **_kwargs: pytest.fail("plot allocated before validation"),
+    )
+
+    with pytest.raises(ValueError, match=f"non-finite {field}"):
+        plot_metrics(history, tmp_path / "metrics.png")
+
+
 def test_plot_metrics_closes_figure_when_png_write_fails(tmp_path, monkeypatch):
     history = [
         {

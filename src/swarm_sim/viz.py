@@ -164,6 +164,10 @@ def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
                 raise ValueError(
                     f"metric history record {index} has a non-numeric {key}"
                 )
+            if not np.isfinite(value):
+                raise ValueError(
+                    f"metric history record {index} has a non-finite {key}"
+                )
     fig, axes = plt.subplots(len(panels), 1, figsize=(7, 7), sharex=True)
     try:
         for ax, (key, label) in zip(axes, panels):
