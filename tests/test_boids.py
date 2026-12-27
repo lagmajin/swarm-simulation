@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from swarm_sim.boids import Boids, BoidsParams, pairwise_deltas
-from swarm_sim.metrics import polarization
+from swarm_sim.metrics import polarization, summary
 
 
 def make_sim(**overrides) -> Boids:
@@ -113,3 +113,13 @@ def test_step_rejects_invalid_mutated_state_without_advancing(field, value, mess
         sim.step()
 
     assert sim.steps == 0
+
+
+def test_metrics_keep_large_finite_velocity_norms_stable():
+    sim = Boids(BoidsParams(n=2), seed=4)
+    sim.velocities[:] = [[1e200, 0.0], [0.0, 1e200]]
+
+    metrics = summary(sim)
+
+    assert metrics["polarization"] == pytest.approx(np.sqrt(0.5))
+    assert metrics["mean_speed"] == pytest.approx(1e200)

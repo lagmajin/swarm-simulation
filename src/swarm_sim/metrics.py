@@ -7,12 +7,17 @@ import numpy as np
 from .boids import Boids, pairwise_deltas
 
 
+def _stable_speed(velocities: np.ndarray) -> np.ndarray:
+    """Compute per-agent speed without overflowing while squaring components."""
+    return np.hypot.reduce(np.abs(velocities), axis=1)
+
+
 def polarization(velocities: np.ndarray) -> float:
     """Global order parameter ``|mean unit velocity|`` in ``[0, 1]``.
 
     0 means fully disordered headings, 1 means perfect alignment.
     """
-    speed = np.linalg.norm(velocities, axis=1, keepdims=True)
+    speed = _stable_speed(velocities)[:, None]
     headings = velocities / np.maximum(speed, 1e-12)
     return float(np.linalg.norm(headings.mean(axis=0)))
 
@@ -38,10 +43,17 @@ def summary(sim: Boids) -> dict[str, float]:
     """Current diagnostics of the simulation, as a flat record."""
     p = sim.params
     nn = nearest_neighbor_distances(sim.positions, p.width, p.height)
+    speeds = _stable_speed(sim.velocities)
+    speed_scale = float(np.max(speeds)) if len(speeds) else 0.0
+    mean_speed = (
+        float(np.mean(speeds / speed_scale) * speed_scale)
+        if speed_scale
+        else 0.0
+    )
     return {
         "step": float(sim.steps),
         "polarization": polarization(sim.velocities),
-        "mean_speed": float(np.linalg.norm(sim.velocities, axis=1).mean()),
+        "mean_speed": mean_speed,
         "mean_nn_distance": float(nn.mean()),
         "mean_neighbors": float(neighbor_counts(sim).mean()),
     }
