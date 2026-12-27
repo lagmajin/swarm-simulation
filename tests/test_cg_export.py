@@ -119,6 +119,17 @@ def test_write_step_obj_rejects_invalid_agent_ids(tmp_path, agents, message):
         write_step_obj(tmp_path / "bad.obj", agents)
 
 
+def test_write_step_obj_rejects_overflowed_generated_vertices(tmp_path):
+    output = tmp_path / "overflow.obj"
+    with pytest.raises(ValueError, match="generated OBJ vertices are non-finite"):
+        write_step_obj(
+            output,
+            [(0, np.array([0.0, 0.0, 0.0]), np.ones(3))],
+            radius=1e308,
+        )
+    assert not output.exists()
+
+
 @pytest.mark.parametrize(
     "row",
     [

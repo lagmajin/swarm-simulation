@@ -141,7 +141,10 @@ def write_step_obj(path: Path, agents: list[tuple[int, np.ndarray, np.ndarray]],
             raise ValueError("agent position and velocity must each have 3 components")
         if not np.all(np.isfinite(position)) or not np.all(np.isfinite(velocity)):
             raise ValueError("agent position and velocity must be finite")
-        vertices = _agent_vertices(position, velocity, radius)
+        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+            vertices = _agent_vertices(position, velocity, radius)
+        if not np.all(np.isfinite(vertices)):
+            raise ValueError("generated OBJ vertices are non-finite")
         lines.extend(f"v {x:.6f} {y:.6f} {z:.6f}" for x, y, z in vertices)
         lines.append(f"o agent_{agent_id}")
         for face in _OCTAHEDRON_FACES:
