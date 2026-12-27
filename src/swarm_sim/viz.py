@@ -73,6 +73,17 @@ def save_animation(
         raise ValueError("positions and velocities must contain the same frame count")
     if isinstance(fps, bool) or not isinstance(fps, (int, np.integer)) or fps <= 0:
         raise ValueError("fps must be a positive integer")
+    expected_shape = (params.n, 2)
+    for frame, (position, velocity) in enumerate(zip(positions, velocities)):
+        if position.shape != expected_shape or velocity.shape != expected_shape:
+            raise ValueError(
+                f"animation frame {frame} positions and velocities must have shape "
+                f"{expected_shape}"
+            )
+        if not np.all(np.isfinite(position)) or not np.all(np.isfinite(velocity)):
+            raise ValueError(
+                f"animation frame {frame} positions and velocities must be finite"
+            )
     fig, ax = plt.subplots(figsize=(6, 6))
 
     def update(frame: int) -> None:

@@ -55,6 +55,29 @@ def test_save_animation_closes_figure_when_writer_fails(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("positions", "velocities", "message"),
+    [
+        ([np.zeros((2, 2)), np.zeros((1, 2))], [np.zeros((2, 2))] * 2, "frame 1 .* shape"),
+        ([np.zeros((2, 2))] * 2, [np.zeros((2, 2)), np.asarray([[0.0, 0.0], [np.inf, 0.0]])], "frame 1 .* finite"),
+    ],
+)
+def test_save_animation_rejects_invalid_frame_before_allocating_figure(
+    tmp_path, positions, velocities, message
+):
+    initial_figures = set(viz.plt.get_fignums())
+
+    with pytest.raises(ValueError, match=message):
+        save_animation(
+            tmp_path / "animation.gif",
+            positions,
+            velocities,
+            BoidsParams(n=2),
+        )
+
+    assert set(viz.plt.get_fignums()) == initial_figures
+
+
+@pytest.mark.parametrize(
     ("history", "message"),
     [
         ([], "at least one history record"),
