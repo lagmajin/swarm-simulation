@@ -349,6 +349,19 @@ def test_remove_leaders_disables_influence_but_keeps_provenance():
     assert np.all(np.isfinite(sim.positions))
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("world_size", ("50", 50)),
+        ("target", (True, 0.0)),
+        ("wind", (0.0, "calm")),
+    ],
+)
+def test_flight_params_rejects_nonnumeric_tuple_components(field, value):
+    with pytest.raises(ValueError, match=f"{field} values must be numeric"):
+        FlightParams(**{field: value})
+
+
 def test_waypoint_speed_matches_radius_times_angular_speed():
     sim = FlightSimulation(
         FlightParams(

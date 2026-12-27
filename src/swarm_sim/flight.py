@@ -75,14 +75,13 @@ class FlightParams:
                 if not np.isfinite(value):
                     raise ValueError(f"{name} must be finite")
             elif isinstance(value, tuple):
-                if any(isinstance(component, bool) for component in value):
-                    raise ValueError(f"{name} values must be numeric, not boolean")
-                if any(
-                    isinstance(component, (int, float, np.integer, np.floating))
-                    and not np.isfinite(component)
-                    for component in value
-                ):
-                    raise ValueError(f"{name} values must be finite")
+                for component in value:
+                    if isinstance(component, bool):
+                        raise ValueError(f"{name} values must be numeric, not boolean")
+                    if not isinstance(component, (int, float, np.integer, np.floating)):
+                        raise ValueError(f"{name} values must be numeric")
+                    if not np.isfinite(component):
+                        raise ValueError(f"{name} values must be finite")
         if self.dimensions not in (2, 3):
             raise ValueError("dimensions must be 2 or 3")
         if self.n < 1:
