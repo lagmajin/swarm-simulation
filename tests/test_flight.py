@@ -138,6 +138,47 @@ def test_no_interaction_model_has_no_alignment_or_cohesion_force():
     np.testing.assert_allclose(sim.velocities, old_velocity)
 
 
+def test_altitude_target_steers_3d_flight_toward_requested_height():
+    sim = FlightSimulation(
+        FlightParams(
+            n=1,
+            dimensions=3,
+            world_size=(20.0, 20.0, 20.0),
+            boundary="open",
+            min_speed=0.0,
+            max_speed=2.0,
+            max_acceleration=2.0,
+            max_turn_rate=2.0,
+            noise=0.0,
+            separation_weight=0.0,
+            altitude_target=10.0,
+            altitude_weight=1.0,
+        ),
+        seed=2,
+    )
+    sim.positions[:] = [[10.0, 10.0, 2.0]]
+    sim.velocities[:] = [[1.0, 0.0, 0.0]]
+
+    sim.step()
+
+    assert sim.velocities[0, 2] > 0.0
+    assert sim.positions[0, 2] > 2.0
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"dimensions": 2, "altitude_target": 5.0}, "altitude_target requires a 3D"),
+        ({"altitude_weight": 0.5}, "altitude_weight requires altitude_target"),
+        ({"dimensions": 3, "altitude_target": "high"}, "altitude_target must be numeric"),
+        ({"dimensions": 3, "altitude_weight": -0.1}, "steering weights must be non-negative"),
+    ],
+)
+def test_altitude_control_rejects_invalid_configuration(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        FlightParams(**kwargs)
+
+
 def test_open_boundary_allows_agents_to_leave_observation_box():
     params = FlightParams(
         n=1,

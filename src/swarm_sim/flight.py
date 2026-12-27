@@ -42,6 +42,8 @@ class FlightParams:
     cohesion_weight: float = 0.0
     target_weight: float = 0.0
     target: tuple[float, ...] | None = None
+    altitude_target: float | None = None
+    altitude_weight: float = 0.0
     wind: tuple[float, ...] | None = None
     # "uniform" uses the scalar fields above for every agent (legacy
     # behaviour).  "mixed" assigns fly/mosquito archetypes deterministically
@@ -125,8 +127,18 @@ class FlightParams:
             if vector is not None and any(not np.isfinite(value) for value in vector):
                 raise ValueError(f"{name} values must be finite")
 
+        if self.altitude_target is not None:
+            if isinstance(self.altitude_target, bool) or not isinstance(
+                self.altitude_target, (int, float, np.integer, np.floating)
+            ):
+                raise ValueError("altitude_target must be numeric")
+            if not np.isfinite(self.altitude_target):
+                raise ValueError("altitude_target must be finite")
+            if self.dimensions != 3:
+                raise ValueError("altitude_target requires a 3D simulation")
+
         for name, value in self.__dict__.items():
-            if name in {"world_size", "target", "wind"}:
+            if name in {"world_size", "target", "altitude_target", "wind"}:
                 continue
             if name in {"boundary", "species_mode", "predator_enabled", "leader_enabled"}:
                 continue
@@ -159,9 +171,12 @@ class FlightParams:
                 self.alignment_weight,
                 self.cohesion_weight,
                 self.target_weight,
+                self.altitude_weight,
             )
         ):
             raise ValueError("steering weights must be non-negative")
+        if self.altitude_weight > 0 and self.altitude_target is None:
+            raise ValueError("altitude_weight requires altitude_target")
         if not isinstance(self.species_mode, str) or self.species_mode not in {
             "uniform",
             "mixed",
@@ -388,6 +403,14 @@ class FlightSimulation:
                 size = np.asarray(p.world_size)
                 target_delta = (target_delta + size / 2) % size - size / 2
             accel += p.target_weight * target_delta
+        if p.altitude_target is not None and p.altitude_weight:
+            altitude_delta = p.altitude_target - self.positions[:, 2]
+            if p.boundary == "wrap":
+                altitude_size = p.world_size[2]
+                altitude_delta = (
+                    altitude_delta + altitude_size / 2
+                ) % altitude_size - altitude_size / 2
+            accel[:, 2] += p.altitude_weight * altitude_delta
 
         if p.predator_enabled:
             relative = self.predator_positions[0] - self.positions

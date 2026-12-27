@@ -33,7 +33,7 @@ XY/XZ/YZ投影、時間色付き軌跡、短い個体追跡を提供する。3D�
 
 ## 実装状況
 
-3D状態・境界・規則切替・軌跡/メトリクス出力の最小エンジンは2Dと共通の `src/swarm_sim/flight.py` に実装済み。設定例は `experiments/flying_3d.json`。現段階は点群データとCSV出力までで、3D投影ビューア、視野/遮蔽、高度維持や種別生態モデルは今後の研究項目。
+3D状態・境界・規則切替・軌跡/メトリクス出力の最小エンジンは2Dと共通の `src/swarm_sim/flight.py` に実装済み。任意の `altitude_target` と `altitude_weight` による高度制御も利用できる。設定例は `experiments/flying_3d.json`。現段階は点群データとCSV出力までで、3D投影ビューア、視野/遮蔽、種別生態モデルは今後の研究項目。
 
 ```powershell
 python scripts/run_flight_experiment.py --config experiments/flying_3d.json --steps 300 --seed 0
