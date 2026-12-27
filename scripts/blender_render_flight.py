@@ -85,13 +85,16 @@ def load_predator_trajectory(path: Path) -> dict[int, dict]:
         if reader.fieldnames is None or not required.issubset(reader.fieldnames):
             raise ValueError(f"predator trajectory must contain columns: {sorted(required)}")
         for row in reader:
+            step = int(row["step"])
+            if step in frames:
+                raise ValueError(f"predator trajectory duplicates step {step}")
             position = Vector(
                 (float(row["x"]), float(row["y"]), float(row["z"]) if "z" in row else 0.0)
             )
             velocity = Vector(
                 (float(row["v_x"]), float(row["v_y"]), float(row["v_z"]) if "v_z" in row else 0.0)
             )
-            frames[int(row["step"])] = {
+            frames[step] = {
                 "time": float(row["time"]),
                 "pos": position,
                 "vel": velocity,
