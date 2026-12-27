@@ -1,0 +1,147 @@
+#!/usr/bin/env python
+"""Convert the Photonic Fence mosquito tracking CSV to our CSV schema.
+
+Source: "Original Data of Predicting Mosquito Flight Behavior Using Bayesian
+Dynamical Systems Learning" (Zenodo record 15277051, file
+``1-31-25-Anopheles.csv``).  Columns are ``id, datetime, x_cm, y_cm, z_cm,
+speed_mps, acceleration_mps2, distance_cm``; positions are in centimetres,
+datetimes are ISO-like strings, and each ``id`` is one tracked mosquito.
+
+Each ``id`` is a single mosquito, but different mosquitoes share
+datetimes, so global steps are assigned from the sorted unique datetimes.
+Velocities are derived from successive positions of the same agent (the
+source provides per-sample speed but not per-axis velocity).
+
+Example:
+    python scripts/convert_mosquito_trajectories.py \\
+        --input results/external-mosquito/1-31-25-Anopheles.csv \\
+        --output results/external-mosquito/converted_mosquito.csv
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+SOURCE_URL = "https://zenodo.org/records/15277051"
+
+REQUIRED_COLUMNS = {"id", "datetime", "x_cm", "y_cm", "z_cm"}
+
+
+def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
+    """Parse the source CSV into (time, agent_id, position-in-metres) rows."""
+    records: list[tuple[datetime, int, np.ndarray]] = []
+    agent_ids: dict[str, int] = {}
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames is None or not REQUIRED_COLUMNS.issubset(reader.fieldnames):
+            raise ValueError(
+                f"{path.name}: expected columns {sorted(REQUIRED_COLUMNS)}, "
+                f"got {sorted(reader.fieldnames or [])}"
+            )
+        for row in reader:
+            key = (row["id"] or "").strip()
+            if key not in agent_ids:
+                agent_ids[key] = len(agent_ids)
+            when = datetime.fromisoformat((row["datetime"] or "").strip())
+            position = np.array(
+                [
+                    float(row["x_cm"]) / 100.0,
+                    float(row["y_cm"]) / 100.0,
+                    float(row["z_cm"]) / 100.0,
+                ]
+            )
+            records.append((when, agent_ids[key], position))
+    return records
+
+
+def convert_source(path: Path, output: Path, species: str = "mosquito") -> dict:
+    """Convert the source CSV to the calibration schema; return provenance."""
+    records = parse_source(path)
+    if not records:
+        raise ValueError(f"{path.name}: no rows")
+
+    base_time = min(record[0] for record in records)
+    unique_times = sorted({record[0] for record in records})
+    step_of = {when: index for index, when in enumerate(unique_times)}
+
+    per_agent: dict[int, list[tuple[datetime, np.ndarray]]] = defaultdict(list)
+    for when, agent_id, position in records:
+        per_agent[agent_id].append((when, position))
+
+    # Derive per-sample velocities from successive positions of the same
+    # agent.  The last sample of each agent has no successor and keeps a
+    # zero velocity.
+    velocity_of: dict[tuple[int, int], np.ndarray] = {}
+    for agent_id, items in per_agent.items():
+        items.sort(key=lambda item: item[0])
+        for index in range(len(items) - 1):
+            span = (items[index + 1][0] - items[index][0]).total_seconds()
+            if span > 0:
+                delta = (items[index + 1][1] - items[index][1]) / span
+            else:
+                delta = np.zeros(items[0][1].shape)
+            velocity_of[(agent_id, index)] = delta
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    rows_written = 0
+    with output.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(
+            ["step", "time", "agent_id", "species", "x", "y", "z", "v_x", "v_y", "v_z"]
+        )
+        for agent_id, items in per_agent.items():
+            items.sort(key=lambda item: item[0])
+            for index, (when, position) in enumerate(items):
+                velocity = velocity_of.get((agent_id, index), np.zeros(3))
+                writer.writerow(
+                    [
+                        step_of[when],
+                        (when - base_time).total_seconds(),
+                        agent_id,
+                        species,
+                        float(position[0]),
+                        float(position[1]),
+                        float(position[2]),
+                        float(velocity[0]),
+                        float(velocity[1]),
+                        float(velocity[2]),
+                    ]
+                )
+                rows_written += 1
+
+    provenance = {
+        "source_repository": SOURCE_URL,
+        "units": {"position": "m", "velocity": "m/s", "time": "s"},
+        "species": species,
+        "rows_written": rows_written,
+        "source_file": path.name,
+    }
+    metadata_path = output.with_suffix(".metadata.json")
+    metadata_path.write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+    return provenance
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--species", default="mosquito")
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    provenance = convert_source(args.input, args.output, species=args.species)
+    print(f"converted {provenance['rows_written']} rows from {args.input}")
+    print(f"wrote {args.output}")
+
+
+if __name__ == "__main__":
+    main()

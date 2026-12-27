@@ -68,3 +68,51 @@ blender --background --python scripts/blender_render_flight.py -- `
 出力: `results/cg-external-fly/still_000000.png`、`still_001256.png`、`still_025113.png`。
 実測ヒューズの位置・速度はシミュレータの昆虫プロファイルとは異なるため、
 見た目は「実測軌跡を点群として描画」したものであり、種モデルとの対応は未検証。
+
+## 蚊実測（2026-12-27 追加）
+
+もう1つの外部データとして、Zenodo record 15277051（"Original Data of Predicting Mosquito Flight Behavior Using Bayesian Dynamical Systems Learning"）の `1-31-25-Anopheles.csv` を使用した。これは Photonic Fence による Aedes aegypti の3D追跡（3561個の個体、182615行）で、列は `id, datetime, x_cm, y_cm, z_cm, speed_mps, acceleration_mps2, distance_cm`（位置はセンチメートル）。
+
+### 変換
+
+`scripts/convert_mosquito_trajectories.py` で、各個体を `agent_id` に振り分け、座標をメートルへ変換した。速度は同個体の連続サンプル間の位置差分から導出した（ソースはサンプルごとの速さは提供するが個軸速度は提供しない）。時刻はユニークな datetime から step を割り当て、異なる個体が同時刻に記録される（nearest_neighbor は推定可能）。
+
+- 出力: `results/external-mosquito/converted_mosquito.csv`（182615行、53948 step、3561エージェント）
+- provenance: `results/external-mosquito/converted_mosquito.metadata.json`
+
+### 較正
+
+```powershell
+python scripts/calibrate_species.py --trajectory results/external-mosquito/converted_mosquito.csv
+```
+
+- 出力: `results/calibration/converted_mosquito/{species_stats.csv, profile_comparison.csv}`
+
+### 結果（mosquito）
+
+`profile_comparison.csv` の比率（estimate / profile）:
+
+| metric | profile | estimate | ratio |
+| --- | --- | --- | --- |
+| speed_median | min_speed 0.25 | 0.5366 | 2.15 |
+| speed_p95 | max_speed 1.1 | 1.2301 | 1.12 |
+| turn_rate_p95 | max_turn_rate 0.9 | 93.41 | 103.8 |
+| acceleration_p95 | max_acceleration 0.25 | 60.67 | 242.7 |
+
+- speed の推定（中央 0.537 m/s）はソースの `speed_mps` 中央値（0.545）と一致しており、速度は位置差分で妥当に再現できた。
+- turn_rate_p95（93.4）と acceleration_p95（60.7）は現在の上限（0.9 / 0.25）を大きく超える。データは時刻間隔が不規則（0.01〜0.1 s）で、位置ノイズが大きいため、これらの推定は過大評価の可能性が高い。
+- nearest_neighbor はこのデータでは推定可能（mean 約1.45）。
+
+### レンダリング
+
+変換済み軌跡を Blender で描画した静止画（`--agents 40` で先頭40個体）:
+
+```powershell
+blender --background --python scripts/blender_render_flight.py -- `
+  --trajectory results/external-mosquito/converted_mosquito.csv `
+  --output-dir results/cg-external-mosquito --agents 40 `
+  --start-step 0 --end-step 53947 --stills 0,1000,53947 --width 960 --height 540
+```
+
+出力: `results/cg-external-mosquito/still_*.png`。
+実測軌跡はシミュレータの昆虫プロファイルとは異なるため、見た目は「実測軌跡を点群として描画」したものであり、種モデルとの対応は未検証。

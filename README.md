@@ -89,6 +89,7 @@ scripts/blender_render_flight.py # Blenderで昆虫群集をレンダリング(�
 scripts/run_species_ablation.py # ハエのみ/蚊のみ/混合の種別アブレーション
 scripts/calibrate_species.py    # 実測形式CSVから種別統計を推定しプロファイルと比較
 scripts/convert_vanbreugel_trajectories.py # Van Breugelハエ実測軌跡を本スキーマへ変換
+scripts/convert_mosquito_trajectories.py # Photonic Fence蚊実測軌跡を本スキーマへ変換
 scripts/run_predator_ablation.py # 捕食者あり/なしのアブレーション
 scripts/run_leader_ablation.py   # リーダーあり/なしのアブレーション
 scripts/run_parameter_sweeps.py  # リーダー割合/知覚・捕食者回避の掃引
