@@ -142,6 +142,32 @@ def test_flight_experiment_trajectory_includes_final_step(tmp_path, monkeypatch)
     assert steps == [0, 2, 3]
 
 
+def test_disabled_predator_rerun_removes_stale_predator_output(tmp_path, monkeypatch):
+    config = tmp_path / "config.json"
+    output = tmp_path / "output"
+    args = _valid_run_args(config, output)
+    monkeypatch.setattr(module, "parse_args", lambda: args)
+
+    config.write_text(
+        json.dumps({"n": 2, "dimensions": 2, "predator_enabled": True}),
+        encoding="utf-8",
+    )
+    module.main()
+    run_dir = output / "config" / "seed0"
+    predator = run_dir / "predator.csv"
+    assert predator.exists()
+
+    config.write_text(
+        json.dumps({"n": 2, "dimensions": 2, "predator_enabled": False}),
+        encoding="utf-8",
+    )
+    module.main()
+
+    assert not predator.exists()
+    metadata = json.loads((run_dir / "metadata.json").read_text(encoding="utf-8"))
+    assert metadata["params"]["predator_enabled"] is False
+
+
 def test_flight_metadata_write_failure_preserves_previous_file(tmp_path, monkeypatch):
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"n": 2, "dimensions": 2}), encoding="utf-8")

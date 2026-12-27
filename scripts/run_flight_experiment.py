@@ -170,6 +170,8 @@ def main() -> None:
                 )
             if step < args.steps:
                 sim.step()
+    if not params.predator_enabled:
+        predator_path.unlink(missing_ok=True)
     print(f"saved trajectories and metrics to {out}")
     print(f"final: {sim.metrics()}")
 
