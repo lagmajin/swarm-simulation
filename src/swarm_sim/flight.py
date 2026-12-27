@@ -142,9 +142,13 @@ class FlightSimulation:
     """Reproducible kinematic point-agent flight simulation."""
 
     def __init__(self, params: FlightParams | None = None, seed: int | None = None) -> None:
+        if seed is not None and (
+            isinstance(seed, bool) or not isinstance(seed, (int, np.integer))
+        ):
+            raise ValueError("seed must be an integer or None")
         self.params = params or FlightParams()
         self.rng = np.random.default_rng(seed)
-        self.seed = seed
+        self.seed = int(seed) if seed is not None else None
         self.steps = 0
         self.wall_flips_last_step = 0
         self._prev_velocities: np.ndarray | None = None

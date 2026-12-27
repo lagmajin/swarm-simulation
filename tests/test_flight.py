@@ -469,3 +469,14 @@ def test_boolean_feature_switches_remain_valid():
     params = FlightParams(predator_enabled=True, leader_enabled=False)
     assert params.predator_enabled
     assert not params.leader_enabled
+
+
+@pytest.mark.parametrize("seed", [1.5, True, "7"])
+def test_simulation_rejects_non_integer_seed(seed):
+    with pytest.raises(ValueError, match="seed must be an integer or None"):
+        FlightSimulation(seed=seed)
+
+
+def test_simulation_accepts_numpy_integer_seed():
+    sim = FlightSimulation(seed=np.int64(7))
+    assert sim.seed == 7
