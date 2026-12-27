@@ -512,12 +512,10 @@ class FlightSimulation:
         norm = _stable_norm(accel, axis=1)[:, None]
         accel *= np.minimum(1.0, self.max_accelerations[:, None] / np.maximum(norm, 1e-12))
 
-        old_speed = np.maximum(_stable_norm(self.velocities, axis=1)[:, None], 1e-12)
         velocity = self.velocities + accel * p.dt
-        speed = _stable_norm(velocity, axis=1)[:, None]
         # Bound direction change to a finite turn rate, independent of speed.
-        old_heading = self.velocities / old_speed
-        new_heading = velocity / np.maximum(speed, 1e-12)
+        old_heading = _unit_vectors(self.velocities)
+        new_heading = _unit_vectors(velocity)
         cosine = np.sum(old_heading * new_heading, axis=1, keepdims=True)
         angle = np.arccos(np.clip(cosine, -1.0, 1.0))
         max_angle = self.max_turn_rates[:, None] * p.dt
@@ -527,9 +525,17 @@ class FlightSimulation:
                 max_angle / np.maximum(angle, 1e-12)
             )
             velocity = np.where(too_sharp, blended, velocity)
-        speed = np.maximum(_stable_norm(velocity, axis=1)[:, None], 1e-12)
-        velocity *= np.clip(speed, self.min_speeds[:, None], self.max_speeds[:, None]) / speed
-        self.velocities = velocity
+        speed = _stable_norm(velocity, axis=1)
+        direction = _unit_vectors(velocity)
+        stationary = speed == 0.0
+        needs_heading = stationary & (self.min_speeds > 0.0)
+        if np.any(needs_heading):
+            random_directions = self.rng.normal(
+                size=(int(needs_heading.sum()), p.dimensions)
+            )
+            direction[needs_heading] = _unit_vectors(random_directions)
+        target_speed = np.clip(speed, self.min_speeds, self.max_speeds)
+        self.velocities = direction * target_speed[:, None]
         self.positions = self.positions + (self.velocities + wind) * p.dt
         self._apply_boundary()
         if p.predator_enabled:

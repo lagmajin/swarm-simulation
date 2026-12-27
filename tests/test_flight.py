@@ -504,6 +504,49 @@ def test_flight_step_clamps_large_finite_speeds_without_zeroing_velocity():
     assert sim.steps == 1
 
 
+def test_flight_step_clamps_speed_when_finite_components_have_overflowing_norm():
+    sim = FlightSimulation(
+        FlightParams(
+            n=1,
+            dimensions=2,
+            boundary="open",
+            min_speed=0.5,
+            max_speed=2.0,
+            noise=0.0,
+            separation_weight=0.0,
+        ),
+        seed=4,
+    )
+    sim.velocities[:] = [[1.7e308, 1.7e308]]
+
+    sim.step()
+
+    speed = np.hypot.reduce(np.abs(sim.velocities[0]))
+    assert speed == pytest.approx(2.0)
+    assert np.all(sim.velocities[0] > 0.0)
+
+
+def test_flight_step_restores_minimum_speed_for_stopped_agents():
+    params = FlightParams(
+        n=1,
+        dimensions=2,
+        boundary="open",
+        min_speed=0.5,
+        max_speed=2.0,
+        noise=0.0,
+        separation_weight=0.0,
+    )
+    first, second = FlightSimulation(params, seed=9), FlightSimulation(params, seed=9)
+    first.velocities[:] = 0.0
+    second.velocities[:] = 0.0
+
+    first.step()
+    second.step()
+
+    assert np.hypot.reduce(np.abs(first.velocities[0])) == pytest.approx(0.5)
+    np.testing.assert_array_equal(first.velocities, second.velocities)
+
+
 def test_invalid_predator_params_raise():
     with pytest.raises(ValueError):
         FlightParams(predator_enabled=True, predator_speed=0.0)
