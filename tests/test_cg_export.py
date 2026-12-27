@@ -109,6 +109,21 @@ def test_load_3d_trajectory_rejects_2d_csv(tmp_path):
         load_3d_trajectory(trajectory)
 
 
+def test_load_3d_trajectory_reports_path_for_missing_file(tmp_path):
+    trajectory = tmp_path / "missing.csv"
+    with pytest.raises(ValueError, match=r"cannot read trajectory .*missing\.csv"):
+        load_3d_trajectory(trajectory)
+
+
+def test_load_3d_trajectory_reports_invalid_utf8(tmp_path):
+    trajectory = tmp_path / "invalid_utf8.csv"
+    trajectory.write_bytes(
+        b"step,agent_id,x,y,z,v_x,v_y,v_z\n\xff\n"
+    )
+    with pytest.raises(ValueError, match=r"trajectory .*invalid_utf8\.csv is not valid UTF-8"):
+        load_3d_trajectory(trajectory)
+
+
 def test_load_3d_trajectory_trims_header_whitespace(tmp_path):
     trajectory = tmp_path / "spaced_header.csv"
     trajectory.write_text(
