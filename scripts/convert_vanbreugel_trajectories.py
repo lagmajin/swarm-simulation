@@ -53,6 +53,7 @@ def read_source(path: Path) -> list[dict[str, float]]:
             "v_z": "zvel",
             "time": "time",
         }
+        seen_frames: set[int] = set()
         for row_number, row in enumerate(reader, start=2):
             record: dict[str, float] = {}
             for output_name, source_name in columns.items():
@@ -86,7 +87,13 @@ def read_source(path: Path) -> list[dict[str, float]]:
                     f"{path.name}: row {row_number} has negative frame "
                     f"{row.get('frame')!r}"
                 )
-            record["frame"] = int(frame_value)
+            frame = int(frame_value)
+            if frame in seen_frames:
+                raise ValueError(
+                    f"{path.name}: row {row_number} duplicates frame {frame}"
+                )
+            seen_frames.add(frame)
+            record["frame"] = frame
             records.append(record)
         return records
 

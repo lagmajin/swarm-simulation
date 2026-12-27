@@ -65,6 +65,19 @@ def test_source_parser_rejects_non_finite_values_and_fractional_frames(
         module.read_source(source)
 
 
+def test_source_parser_rejects_duplicate_frames_with_row_context(tmp_path):
+    source = tmp_path / "duplicate_frame.csv"
+    source.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame\n"
+        "0.0,0.0,0.2,1.0,0.1,0.0,0.0,10\n"
+        "0.1,0.0,0.2,1.0,0.1,0.0,0.01,10\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="row 3 duplicates frame 10"):
+        module.read_source(source)
+
+
 def test_conversion_rejects_output_equal_to_source_without_truncating_it(tmp_path):
     source = tmp_path / "source.csv"
     write_source(source, 10)
