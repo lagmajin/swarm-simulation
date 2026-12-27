@@ -170,7 +170,10 @@ def main() -> None:
                 "condition": condition,
                 "seed": seed,
                 "pre_polarization": window_mean(
-                    series, "polarization", args.removal_step - 50, args.removal_step
+                    series,
+                    "polarization",
+                    max(0, args.removal_step - 50),
+                    args.removal_step,
                 ),
             }
             for horizon in horizons:

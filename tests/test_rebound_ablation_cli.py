@@ -38,3 +38,20 @@ def test_rebound_ablation_rejects_invalid_horizons_before_loading_config(
     )
     with pytest.raises(SystemExit, match=expected):
         module.main()
+
+
+def test_rebound_pre_removal_window_clamps_to_available_series():
+    series = [
+        {"step": 0.0, "polarization": 0.2},
+        {"step": 1.0, "polarization": 0.4},
+        {"step": 2.0, "polarization": 0.6},
+    ]
+
+    result = module.window_mean(
+        series,
+        "polarization",
+        max(0, 2 - 50),
+        2,
+    )
+
+    assert result == pytest.approx(0.3)
