@@ -385,6 +385,7 @@ class FlightSimulation:
         Former leaders keep a distinct ``removed_leader`` role so callers can
         still track alignment toward them after removal.
         """
+        self._validate_leader_mask()
         self.agent_roles = [
             "removed_leader" if role == "leader" else role for role in self.agent_roles
         ]

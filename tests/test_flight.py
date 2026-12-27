@@ -812,6 +812,21 @@ def test_remove_leaders_disables_influence_but_keeps_provenance():
     assert np.all(np.isfinite(sim.positions))
 
 
+def test_remove_leaders_validates_mask_before_changing_roles():
+    sim = FlightSimulation(
+        FlightParams(n=3, dimensions=2, leader_enabled=True, leader_fraction=0.5),
+        seed=3,
+    )
+    original_roles = sim.agent_roles.copy()
+    sim.leader_mask = np.ones(1, dtype=bool)
+
+    with pytest.raises(ValueError, match="leader_mask must be a boolean array"):
+        sim.remove_leaders()
+
+    assert sim.agent_roles == original_roles
+    assert sim.leader_mask.shape == (1,)
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
