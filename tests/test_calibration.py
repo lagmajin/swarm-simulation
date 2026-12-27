@@ -176,6 +176,27 @@ def test_loader_reports_row_for_invalid_integer_fields(tmp_path, row, message):
 
 
 @pytest.mark.parametrize(
+    ("header", "message"),
+    [
+        (
+            "step,time,agent_id,species,x,y,x",
+            "trajectory header contains duplicate columns",
+        ),
+        (
+            "step,time,agent_id,species,x,,y",
+            "trajectory header contains an empty column name",
+        ),
+        ("", "trajectory header contains an empty column name"),
+    ],
+)
+def test_loader_rejects_malformed_headers(tmp_path, header, message):
+    path = tmp_path / "malformed_header.csv"
+    path.write_text(header + "\n0,0.0,0,fly,1,2,3\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        load_trajectory(path)
+
+
+@pytest.mark.parametrize(
     ("header", "row", "missing"),
     [
         ("step,time,agent_id,species,x,y,v_x", "0,0.0,0,fly,1,2,0", "v_y"),

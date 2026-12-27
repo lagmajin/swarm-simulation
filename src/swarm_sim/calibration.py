@@ -17,6 +17,7 @@ unless the source tracking is smoothed upstream.
 from __future__ import annotations
 
 import csv
+from collections import Counter
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -60,7 +61,15 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
     species_by_agent: dict[int, str] = {}
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
-        fields = set(reader.fieldnames or [])
+        fieldnames = reader.fieldnames or []
+        if not fieldnames or any(not name or not name.strip() for name in fieldnames):
+            raise ValueError("trajectory header contains an empty column name")
+        duplicates = sorted(
+            name for name, count in Counter(fieldnames).items() if count > 1
+        )
+        if duplicates:
+            raise ValueError(f"trajectory header contains duplicate columns: {duplicates}")
+        fields = set(fieldnames)
         base_required = {"step", "time", "agent_id", "x", "y"}
         if not base_required.issubset(fields):
             raise ValueError(f"trajectory must contain columns: {sorted(base_required)}")
