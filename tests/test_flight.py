@@ -762,6 +762,18 @@ def test_wall_collision_rate_and_velocity_persistence_metrics():
     assert metrics["velocity_persistence"] == pytest.approx(1 / 3)
 
 
+def test_velocity_persistence_preserves_extreme_finite_headings():
+    sim = FlightSimulation(FlightParams(n=2, dimensions=2), seed=4)
+    sim._prev_velocities = np.asarray(
+        [[1.7e308, 1.7e308], [1.7e308, 0.0]]
+    )
+    sim.velocities[:] = [[1.7e308, 0.0], [-1.7e308, 0.0]]
+
+    persistence = sim.metrics()["velocity_persistence"]
+
+    assert persistence == pytest.approx((math.sqrt(0.5) - 1.0) / 2.0)
+
+
 def test_wall_collision_rate_counts_agents_not_crossed_axes():
     sim = FlightSimulation(
         FlightParams(

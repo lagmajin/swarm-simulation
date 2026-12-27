@@ -17,7 +17,8 @@ from swarm_sim.species import FLY, MOSQUITO, assign_species
 
 def _stable_norm(values: np.ndarray, axis: int = -1) -> np.ndarray:
     """Compute Euclidean norms without intermediate square overflow."""
-    return np.hypot.reduce(np.abs(values), axis=axis)
+    with np.errstate(over="ignore"):
+        return np.hypot.reduce(np.abs(values), axis=axis)
 
 
 def _unit_vectors(values: np.ndarray) -> np.ndarray:
@@ -672,17 +673,13 @@ class FlightSimulation:
         if self._prev_velocities is None or len(self._prev_velocities) != len(self.velocities):
             velocity_persistence = float("nan")
         else:
-            current_norm = np.maximum(
-                _stable_norm(self.velocities, axis=1)[:, None], 1e-12
-            )
-            previous_norm = np.maximum(
-                _stable_norm(self._prev_velocities, axis=1)[:, None], 1e-12
-            )
-            cosines = np.sum(
-                (self.velocities / current_norm)
-                * (self._prev_velocities / previous_norm),
-                axis=1,
-            )
+            current_headings = _unit_vectors(self.velocities)
+            previous_headings = _unit_vectors(self._prev_velocities)
+            current_moving = _stable_norm(self.velocities, axis=1) > 1e-12
+            previous_moving = _stable_norm(self._prev_velocities, axis=1) > 1e-12
+            current_headings[~current_moving] = 0.0
+            previous_headings[~previous_moving] = 0.0
+            cosines = np.sum(current_headings * previous_headings, axis=1)
             velocity_persistence = float(np.clip(cosines, -1.0, 1.0).mean())
         return {
             "step": float(self.steps),
