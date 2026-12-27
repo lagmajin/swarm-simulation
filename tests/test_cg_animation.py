@@ -26,3 +26,35 @@ def test_flap_repeats_after_one_period():
 def test_invalid_wing_side_raises():
     with pytest.raises(ValueError):
         wing_flap_angle(0.0, 1, "middle")
+
+
+@pytest.mark.parametrize(
+    ("agent_id", "seed", "message"),
+    [
+        (-1, 0, "agent_id must be non-negative"),
+        (1.5, 0, "agent_id must be an integer"),
+        (1, -1, "seed must be non-negative"),
+        (1, True, "seed must be an integer"),
+    ],
+)
+def test_phase_rejects_invalid_identity(agent_id, seed, message):
+    with pytest.raises(ValueError, match=message):
+        deterministic_phase(agent_id, seed)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("time", float("nan"), "time must be finite"),
+        ("flap_frequency_hz", float("inf"), "flap_frequency_hz must be finite"),
+        ("amplitude", True, "amplitude must be numeric"),
+        ("base_angle", float("-inf"), "base_angle must be finite"),
+    ],
+)
+def test_wing_flap_rejects_invalid_numeric_inputs(field, value, message):
+    kwargs = {field: value}
+    with pytest.raises(ValueError, match=message):
+        if field == "time":
+            wing_flap_angle(kwargs["time"], 0, "left")
+        else:
+            wing_flap_angle(0.0, 0, "left", **kwargs)
