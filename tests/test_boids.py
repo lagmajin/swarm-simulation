@@ -2,7 +2,12 @@ import numpy as np
 import pytest
 
 from swarm_sim.boids import Boids, BoidsParams, pairwise_deltas
-from swarm_sim.metrics import nearest_neighbor_distances, polarization, summary
+from swarm_sim.metrics import (
+    nearest_neighbor_distances,
+    neighbor_counts,
+    polarization,
+    summary,
+)
 
 
 def make_sim(**overrides) -> Boids:
@@ -175,6 +180,29 @@ def test_single_agent_summary_reports_undefined_mean_nearest_distance():
     metrics = summary(Boids(BoidsParams(n=1), seed=0))
 
     assert np.isnan(metrics["mean_nn_distance"])
+
+
+def test_large_finite_pairwise_distances_do_not_overflow_metric_calculations():
+    sim = Boids(
+        BoidsParams(
+            n=2,
+            width=1e201,
+            height=1e201,
+            perception=1.5e200,
+        ),
+        seed=0,
+    )
+    sim.positions[:] = [[0.0, 0.0], [1e200, 1e200]]
+
+    distances = nearest_neighbor_distances(
+        sim.positions,
+        sim.params.width,
+        sim.params.height,
+    )
+
+    np.testing.assert_allclose(distances, [np.sqrt(2) * 1e200] * 2)
+    np.testing.assert_array_equal(neighbor_counts(sim), [1, 1])
+    assert summary(sim)["mean_nn_distance"] == pytest.approx(np.sqrt(2) * 1e200)
 
 
 @pytest.mark.parametrize("params", [1, {}, "boids", object()])

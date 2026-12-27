@@ -37,14 +37,14 @@ def nearest_neighbor_distances(
     delta = pairwise_deltas(positions, width, height)
     if delta.shape[0] == 1:
         return np.full(1, np.nan)
-    dist = np.linalg.norm(delta, axis=-1)
+    dist = np.hypot.reduce(np.abs(delta), axis=-1)
     np.fill_diagonal(dist, np.inf)
     return dist.min(axis=1)
 
 
 def neighbor_counts(sim: Boids) -> np.ndarray:
     """Number of agents within the perception radius, one per agent."""
-    dist = np.linalg.norm(sim.pairwise_deltas(), axis=-1)
+    dist = np.hypot.reduce(np.abs(sim.pairwise_deltas()), axis=-1)
     np.fill_diagonal(dist, np.inf)
     return (dist < sim.params.perception).sum(axis=1)
 
