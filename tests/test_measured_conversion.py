@@ -85,7 +85,14 @@ def test_source_parser_rejects_duplicate_frames_with_row_context(tmp_path):
     ("second_row", "message"),
     [
         ("0.1,0.0,0.2,1.0,0.1,0.0,0.01,9", "row 3 has frame 9 out of order"),
-        ("0.1,0.0,0.2,1.0,0.1,0.0,-0.01,11", "row 3 has time -0.01 out of order"),
+        (
+            "0.1,0.0,0.2,1.0,0.1,0.0,0.0,11",
+            "row 3 has time 0.0 that does not increase",
+        ),
+        (
+            "0.1,0.0,0.2,1.0,0.1,0.0,-0.01,11",
+            "row 3 has time -0.01 that does not increase",
+        ),
     ],
 )
 def test_source_parser_rejects_out_of_order_frame_or_time(

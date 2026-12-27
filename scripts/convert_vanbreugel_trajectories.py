@@ -121,10 +121,10 @@ def read_source(path: Path) -> list[dict[str, float]]:
                     f"{path.name}: row {row_number} has frame {frame} out of order "
                     f"after frame {previous_frame}"
                 )
-            if previous_time is not None and record["time"] < previous_time:
+            if previous_time is not None and record["time"] <= previous_time:
                 raise ValueError(
                     f"{path.name}: row {row_number} has time {record['time']} "
-                    f"out of order after {previous_time}"
+                    f"that does not increase after {previous_time}"
                 )
             seen_frames.add(frame)
             previous_frame = frame
