@@ -15,6 +15,11 @@ from swarm_sim.cg_animation import deterministic_phase
 from swarm_sim.species import FLY, MOSQUITO, assign_species
 
 
+def _stable_norm(values: np.ndarray, axis: int = -1) -> np.ndarray:
+    """Compute Euclidean norms without intermediate square overflow."""
+    return np.hypot.reduce(np.abs(values), axis=axis)
+
+
 @dataclass(frozen=True)
 class FlightParams:
     """Parameters for 2D or 3D point-agent flight."""
@@ -491,8 +496,15 @@ class FlightSimulation:
         # "open" intentionally leaves escaped points outside the observation box.
 
     def metrics(self) -> dict[str, float]:
-        speed = np.linalg.norm(self.velocities, axis=1)
-        aligned = np.linalg.norm(self.velocities.sum(axis=0)) / max(float(speed.sum()), 1e-12)
+        speed = _stable_norm(self.velocities, axis=1)
+        headings = self.velocities / np.maximum(speed[:, None], 1e-12)
+        aligned = float(np.linalg.norm(headings.mean(axis=0)))
+        speed_scale = float(np.max(speed)) if len(speed) else 0.0
+        mean_speed = (
+            float(np.mean(speed / speed_scale) * speed_scale)
+            if speed_scale
+            else 0.0
+        )
         delta = pairwise_deltas(self.positions, self.params.world_size, self.params.boundary == "wrap")
         distance = np.linalg.norm(delta, axis=-1)
         np.fill_diagonal(distance, np.inf)
@@ -565,10 +577,10 @@ class FlightSimulation:
             velocity_persistence = float("nan")
         else:
             current_norm = np.maximum(
-                np.linalg.norm(self.velocities, axis=1, keepdims=True), 1e-12
+                _stable_norm(self.velocities, axis=1)[:, None], 1e-12
             )
             previous_norm = np.maximum(
-                np.linalg.norm(self._prev_velocities, axis=1, keepdims=True), 1e-12
+                _stable_norm(self._prev_velocities, axis=1)[:, None], 1e-12
             )
             cosines = np.sum(
                 (self.velocities / current_norm)
@@ -589,7 +601,7 @@ class FlightSimulation:
             "follower_leader_velocity_alignment": follower_leader_alignment,
             "follower_waypoint_velocity_alignment": follower_waypoint_alignment,
             "polarization": float(aligned),
-            "mean_speed": float(speed.mean()),
+            "mean_speed": mean_speed,
             "mean_nearest_distance": mean_nearest_distance,
             "mean_neighbors": float((distance < self.perceptions[:, None]).sum(axis=1).mean()),
             "inside_fraction": float(inside.mean()),

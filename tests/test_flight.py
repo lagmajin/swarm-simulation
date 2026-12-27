@@ -273,6 +273,16 @@ def test_predator_moves_and_metrics_report_nan_when_absent():
     assert math.isnan(absent.metrics()["predator_distance_mean"])
 
 
+def test_flight_metrics_keep_large_finite_speeds_stable():
+    sim = FlightSimulation(FlightParams(n=2, dimensions=2), seed=4)
+    sim.velocities[:] = [[1e200, 0.0], [0.0, 1e200]]
+
+    metrics = sim.metrics()
+
+    assert metrics["mean_speed"] == pytest.approx(1e200)
+    assert metrics["polarization"] == pytest.approx(math.sqrt(0.5))
+
+
 def test_invalid_predator_params_raise():
     with pytest.raises(ValueError):
         FlightParams(predator_enabled=True, predator_speed=0.0)
