@@ -301,6 +301,30 @@ def test_flight_metrics_keep_large_finite_speeds_stable():
     assert metrics["polarization"] == pytest.approx(math.sqrt(0.5))
 
 
+def test_flight_step_clamps_large_finite_speeds_without_zeroing_velocity():
+    sim = FlightSimulation(
+        FlightParams(
+            n=1,
+            dimensions=2,
+            boundary="open",
+            min_speed=0.5,
+            max_speed=2.0,
+            noise=0.0,
+            separation_weight=0.0,
+        ),
+        seed=4,
+    )
+    sim.positions[:] = [[10.0, 10.0]]
+    sim.velocities[:] = [[1e200, 0.0]]
+
+    sim.step()
+
+    speed = np.hypot.reduce(np.abs(sim.velocities[0]))
+    assert speed == pytest.approx(2.0)
+    assert sim.velocities[0, 0] > 0.0
+    assert sim.steps == 1
+
+
 def test_invalid_predator_params_raise():
     with pytest.raises(ValueError):
         FlightParams(predator_enabled=True, predator_speed=0.0)

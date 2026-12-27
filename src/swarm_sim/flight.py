@@ -438,14 +438,16 @@ class FlightSimulation:
         else:
             wind = 0.0
         accel += self.rng.normal(0.0, p.noise, size=self.velocities.shape)
-        norm = np.linalg.norm(accel, axis=1, keepdims=True)
+        norm = _stable_norm(accel, axis=1)[:, None]
         accel *= np.minimum(1.0, self.max_accelerations[:, None] / np.maximum(norm, 1e-12))
 
-        old_speed = np.maximum(np.linalg.norm(self.velocities, axis=1, keepdims=True), 1e-12)
+        old_speed = np.maximum(_stable_norm(self.velocities, axis=1)[:, None], 1e-12)
         velocity = self.velocities + accel * p.dt
-        speed = np.linalg.norm(velocity, axis=1, keepdims=True)
+        speed = _stable_norm(velocity, axis=1)[:, None]
         # Bound direction change to a finite turn rate, independent of speed.
-        cosine = np.sum(self.velocities * velocity, axis=1, keepdims=True) / np.maximum(old_speed * speed, 1e-12)
+        old_heading = self.velocities / old_speed
+        new_heading = velocity / np.maximum(speed, 1e-12)
+        cosine = np.sum(old_heading * new_heading, axis=1, keepdims=True)
         angle = np.arccos(np.clip(cosine, -1.0, 1.0))
         max_angle = self.max_turn_rates[:, None] * p.dt
         too_sharp = angle > max_angle
@@ -454,7 +456,7 @@ class FlightSimulation:
                 max_angle / np.maximum(angle, 1e-12)
             )
             velocity = np.where(too_sharp, blended, velocity)
-        speed = np.maximum(np.linalg.norm(velocity, axis=1, keepdims=True), 1e-12)
+        speed = np.maximum(_stable_norm(velocity, axis=1)[:, None], 1e-12)
         velocity *= np.clip(speed, self.min_speeds[:, None], self.max_speeds[:, None]) / speed
         self.velocities = velocity
         self.positions = self.positions + (self.velocities + wind) * p.dt
