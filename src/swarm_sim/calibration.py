@@ -200,7 +200,14 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
         raise ValueError("trajectory contains no rows")
     ordered_steps = sorted(times)
     for previous_step, step in zip(ordered_steps[:-1], ordered_steps[1:]):
-        if times[step] <= times[previous_step]:
+        with np.errstate(over="ignore", invalid="ignore"):
+            elapsed = times[step] - times[previous_step]
+        if not np.isfinite(elapsed):
+            raise ValueError(
+                f"time interval between step {previous_step} and step {step} "
+                "must be finite"
+            )
+        if elapsed <= 0:
             raise ValueError(
                 f"time must increase with step: step {previous_step} at "
                 f"{times[previous_step]} followed by step {step} at {times[step]}"
