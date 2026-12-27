@@ -123,6 +123,40 @@ def test_predator_trajectory_rejects_duplicate_steps(tmp_path, monkeypatch):
     [
         (
             "load_trajectory",
+            "step,time,agent_id,x,y,z,v_x,v_y,v_z",
+            "-1,0.0,1,1,2,3,4,5,6",
+            "trajectory row 2 has negative step -1",
+        ),
+        (
+            "load_trajectory",
+            "step,time,agent_id,x,y,z,v_x,v_y,v_z",
+            "0,0.0,-1,1,2,3,4,5,6",
+            "trajectory row 2 has negative agent_id -1",
+        ),
+        (
+            "load_predator_trajectory",
+            "step,time,x,y,v_x,v_y",
+            "-1,0.0,1,2,3,4",
+            "predator trajectory row 2 has negative step -1",
+        ),
+    ],
+)
+def test_blender_trajectory_loaders_reject_negative_identifiers(
+    tmp_path, monkeypatch, loader_name, header, row, message
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    path.write_text(f"{header}\n{row}\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=re.escape(message)):
+        getattr(module, loader_name)(path)
+
+
+@pytest.mark.parametrize(
+    ("loader_name", "header", "row", "message"),
+    [
+        (
+            "load_trajectory",
             "step,time,agent_id,x,y,z,v_x,v_y,v_z,x",
             "0,0.0,1,1,2,3,4,5,6,1",
             "trajectory header contains duplicate columns: \\['x'\\]",

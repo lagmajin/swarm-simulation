@@ -157,6 +157,12 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
         for row_number, row in enumerate(reader, start=2):
             step = _integer(row, "step", row_number, "trajectory")
             agent_id = _integer(row, "agent_id", row_number, "trajectory")
+            if step < 0:
+                raise ValueError(f"trajectory row {row_number} has negative step {step}")
+            if agent_id < 0:
+                raise ValueError(
+                    f"trajectory row {row_number} has negative agent_id {agent_id}"
+                )
             if agent_id in frame_agent_ids[step]:
                 raise ValueError(
                     f"trajectory step {step} duplicates agent_id {agent_id}"
@@ -205,6 +211,10 @@ def load_predator_trajectory(path: Path) -> dict[int, dict]:
             raise ValueError(f"predator trajectory must contain columns: {sorted(required)}")
         for row_number, row in enumerate(reader, start=2):
             step = _integer(row, "step", row_number, "predator trajectory")
+            if step < 0:
+                raise ValueError(
+                    f"predator trajectory row {row_number} has negative step {step}"
+                )
             if step in frames:
                 raise ValueError(f"predator trajectory duplicates step {step}")
             position = Vector(
