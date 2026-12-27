@@ -30,6 +30,7 @@ _OCTAHEDRON_FACES = (
 
 def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.ndarray]]]:
     """Load a flight trajectory CSV grouped by step; 3D columns are required."""
+    path = Path(path)
     grouped: dict[int, list[tuple[int, np.ndarray, np.ndarray]]] = defaultdict(list)
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
@@ -115,6 +116,7 @@ def _agent_vertices(position: np.ndarray, velocity: np.ndarray, radius: float) -
 
 def write_step_obj(path: Path, agents: list[tuple[int, np.ndarray, np.ndarray]], radius: float = 0.3) -> None:
     """Write one OBJ frame with one octahedron proxy per agent."""
+    path = Path(path)
     if (
         isinstance(radius, bool)
         or not isinstance(radius, Real)
@@ -152,6 +154,8 @@ def write_step_obj(path: Path, agents: list[tuple[int, np.ndarray, np.ndarray]],
 
 def export_trajectory_obj(trajectory: Path, output_dir: Path, radius: float = 0.3) -> list[Path]:
     """Export every recorded step as ``step_{step:06d}.obj``."""
+    trajectory = Path(trajectory)
+    output_dir = Path(output_dir)
     grouped = load_3d_trajectory(trajectory)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs: list[Path] = []

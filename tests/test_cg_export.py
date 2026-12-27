@@ -20,6 +20,21 @@ def test_export_trajectory_obj_writes_steps_and_faces(tmp_path):
     assert text.count("\nf ") == 8
 
 
+def test_cg_export_public_functions_accept_string_paths(tmp_path):
+    trajectory = tmp_path / "trajectory.csv"
+    trajectory.write_text(
+        "step,agent_id,x,y,z,v_x,v_y,v_z\n0,0,1,2,3,1,0,0\n",
+        encoding="utf-8",
+    )
+    assert len(load_3d_trajectory(str(trajectory))) == 1
+    output = tmp_path / "single.obj"
+    write_step_obj(str(output), [(0, np.zeros(3), np.ones(3))])
+    assert output.is_file()
+    exported = export_trajectory_obj(str(trajectory), str(tmp_path / "from-string"))
+    assert len(exported) == 1
+    assert exported[0].is_file()
+
+
 def test_write_step_obj_handles_zero_velocity(tmp_path):
     output = tmp_path / "frame.obj"
     write_step_obj(
