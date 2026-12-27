@@ -81,6 +81,11 @@ class BoidsParams:
             raise ValueError("require 0 <= min_speed <= max_speed")
         if self.noise < 0:
             raise ValueError("noise must be non-negative")
+        if any(
+            weight < 0
+            for weight in (self.w_separation, self.w_alignment, self.w_cohesion)
+        ):
+            raise ValueError("steering weights must be non-negative")
         if self.max_force <= 0:
             raise ValueError("max_force must be positive")
         if self.dt <= 0:
