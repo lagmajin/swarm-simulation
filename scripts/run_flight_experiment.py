@@ -62,9 +62,15 @@ def main() -> None:
     params = load_params(args.config)
     if args.n is not None:
         params = replace(params, n=args.n)
-    sim = FlightSimulation(params, seed=args.seed)
     out = args.output / args.config.stem / f"seed{args.seed}"
     out.mkdir(parents=True, exist_ok=True)
+    incomplete_marker = out / ".flight-output-incomplete"
+    if incomplete_marker.exists():
+        raise RuntimeError(
+            f"incomplete flight output publication detected: {incomplete_marker}; "
+            "inspect or restore the output files before removing the marker"
+        )
+    sim = FlightSimulation(params, seed=args.seed)
 
     metadata = {
         "model": "swarm_sim.flight.FlightSimulation",
@@ -183,6 +189,14 @@ def main() -> None:
         temporary_metadata_path.write_text(
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
         )
+        # Keep the marker if publication fails or the process is interrupted.
+        # A subsequent run must not silently overwrite potentially mixed results.
+        with incomplete_marker.open("x", encoding="utf-8") as marker:
+            marker.write(
+                "Flight output publication is incomplete. Inspect or restore "
+                "metadata.json, trajectory.csv, metrics.csv and predator.csv "
+                "before removing this marker.\n"
+            )
         os.replace(temporary_trajectory_path, trajectory_path)
         os.replace(temporary_metrics_path, metrics_path)
         if temporary_predator_path is not None:
@@ -190,6 +204,7 @@ def main() -> None:
         else:
             predator_path.unlink(missing_ok=True)
         os.replace(temporary_metadata_path, metadata_path)
+        incomplete_marker.unlink()
     finally:
         for temporary_path in (
             temporary_metadata_path,

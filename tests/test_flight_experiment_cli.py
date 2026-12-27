@@ -166,6 +166,7 @@ def test_disabled_predator_rerun_removes_stale_predator_output(tmp_path, monkeyp
     assert not predator.exists()
     metadata = json.loads((run_dir / "metadata.json").read_text(encoding="utf-8"))
     assert metadata["params"]["predator_enabled"] is False
+    assert not (run_dir / ".flight-output-incomplete").exists()
 
 
 def test_flight_metadata_write_failure_preserves_previous_file(tmp_path, monkeypatch):
@@ -247,3 +248,95 @@ def test_simulation_failure_preserves_previous_run_outputs(tmp_path, monkeypatch
         for name in previous_outputs
     } == previous_outputs
     assert sorted(path.name for path in run_dir.iterdir()) == sorted(previous_outputs)
+
+
+@pytest.mark.parametrize(
+    ("predator_enabled", "failed_name"),
+    [
+        (True, "trajectory.csv"),
+        (True, "metrics.csv"),
+        (True, "predator.csv"),
+        (True, "metadata.json"),
+        (False, "trajectory.csv"),
+        (False, "metrics.csv"),
+        (False, "metadata.json"),
+    ],
+)
+def test_failed_output_publication_marks_run_incomplete(
+    tmp_path, monkeypatch, predator_enabled, failed_name
+):
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps({"n": 2, "dimensions": 2, "predator_enabled": predator_enabled}),
+        encoding="utf-8",
+    )
+    output = tmp_path / "output"
+    run_dir = output / "config" / "seed0"
+    run_dir.mkdir(parents=True)
+    for name in ("trajectory.csv", "metrics.csv", "predator.csv", "metadata.json"):
+        (run_dir / name).write_text("previous\n", encoding="utf-8")
+    monkeypatch.setattr(module, "parse_args", lambda: _valid_run_args(config, output))
+    original_replace = module.os.replace
+
+    def fail_replace(source, destination):
+        if Path(destination).name == failed_name:
+            raise OSError("simulated publication failure")
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(module.os, "replace", fail_replace)
+
+    with pytest.raises(OSError, match="simulated publication failure"):
+        module.main()
+
+    marker = run_dir / ".flight-output-incomplete"
+    assert marker.is_file()
+    assert "Inspect or restore" in marker.read_text(encoding="utf-8")
+    with pytest.raises(RuntimeError, match="incomplete flight output publication detected"):
+        module.main()
+
+
+def test_failed_stale_predator_removal_marks_run_incomplete(tmp_path, monkeypatch):
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps({"n": 2, "dimensions": 2, "predator_enabled": False}),
+        encoding="utf-8",
+    )
+    output = tmp_path / "output"
+    run_dir = output / "config" / "seed0"
+    run_dir.mkdir(parents=True)
+    predator = run_dir / "predator.csv"
+    predator.write_text("previous predator\n", encoding="utf-8")
+    monkeypatch.setattr(module, "parse_args", lambda: _valid_run_args(config, output))
+    original_unlink = Path.unlink
+
+    def fail_predator_unlink(path, *args, **kwargs):
+        if path == predator:
+            raise OSError("simulated removal failure")
+        return original_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", fail_predator_unlink)
+    with pytest.raises(OSError, match="simulated removal failure"):
+        module.main()
+
+    assert (run_dir / ".flight-output-incomplete").exists()
+    assert predator.read_text(encoding="utf-8") == "previous predator\n"
+
+
+def test_existing_incomplete_marker_blocks_before_simulation(
+    tmp_path, monkeypatch
+):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"n": 2, "dimensions": 2}), encoding="utf-8")
+    output = tmp_path / "output"
+    run_dir = output / "config" / "seed0"
+    run_dir.mkdir(parents=True)
+    (run_dir / ".flight-output-incomplete").write_text("interrupted\n", encoding="utf-8")
+    monkeypatch.setattr(module, "parse_args", lambda: _valid_run_args(config, output))
+
+    def unexpected_simulation(*_args, **_kwargs):
+        raise AssertionError("simulation must not start for an incomplete output")
+
+    monkeypatch.setattr(module, "FlightSimulation", unexpected_simulation)
+
+    with pytest.raises(RuntimeError, match="incomplete flight output publication detected"):
+        module.main()
