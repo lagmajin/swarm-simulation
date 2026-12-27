@@ -53,8 +53,8 @@ def test_downsample_check_uses_elapsed_time_not_global_median_dt(tmp_path):
     assert turn_median == pytest.approx((math.pi / 2) / 0.3)
 
 
-@pytest.mark.parametrize("stride", [0, -1])
-def test_downsample_check_rejects_nonpositive_stride(tmp_path, stride):
+@pytest.mark.parametrize("stride", [0, -1, 1.5, True])
+def test_downsample_check_rejects_invalid_stride(tmp_path, stride):
     trajectory = tmp_path / "trajectory.csv"
     write_trajectory(trajectory)
     with pytest.raises(ValueError, match="stride must be a positive integer"):

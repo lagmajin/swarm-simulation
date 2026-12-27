@@ -14,6 +14,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+from numbers import Integral
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +24,7 @@ from swarm_sim.calibration import load_trajectory
 
 def summarise(data, stride: int) -> tuple[float, float, float]:
     """Return (speed_median, turn_median, turn_p95) for the given stride."""
-    if stride <= 0:
+    if isinstance(stride, bool) or not isinstance(stride, Integral) or stride <= 0:
         raise ValueError("stride must be a positive integer")
     speeds: list[float] = []
     turns: list[float] = []
