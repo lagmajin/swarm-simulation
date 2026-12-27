@@ -111,11 +111,17 @@ def test_reflecting_flight_stays_inside_world(dimensions):
 
 
 @pytest.mark.parametrize(
-    ("unfolded_x", "expected_velocity_x"),
-    [(25.0, 2.0), (35.0, -2.0)],
+    ("unfolded_x", "expected_position_x", "expected_velocity_x"),
+    [
+        (25.0, 5.0, 2.0),
+        (35.0, 5.0, -2.0),
+        (-10.0, 10.0, -2.0),
+        (30.0, 10.0, -2.0),
+        (-30.0, 10.0, -2.0),
+    ],
 )
 def test_reflection_velocity_direction_tracks_number_of_wall_crossings(
-    unfolded_x, expected_velocity_x
+    unfolded_x, expected_position_x, expected_velocity_x
 ):
     sim = FlightSimulation(
         FlightParams(
@@ -132,7 +138,7 @@ def test_reflection_velocity_direction_tracks_number_of_wall_crossings(
 
     sim._apply_boundary()
 
-    assert sim.positions[0, 0] == pytest.approx(5.0)
+    assert sim.positions[0, 0] == pytest.approx(expected_position_x)
     assert sim.velocities[0, 0] == pytest.approx(expected_velocity_x)
 
 
