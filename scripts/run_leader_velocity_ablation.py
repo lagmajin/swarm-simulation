@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
+from swarm_sim.cli_config import load_experiment_params
 from swarm_sim.flight import FlightParams, FlightSimulation
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -91,7 +92,7 @@ def main() -> None:
         raise SystemExit("--steps must be positive")
     if args.n is not None and args.n <= 0:
         raise SystemExit("--n must be positive")
-    base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
+    base = load_experiment_params(args.config, FlightParams, "flight")
     if args.n is not None:
         base = replace(base, n=args.n)
 

@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
+from swarm_sim.cli_config import load_experiment_params
 from swarm_sim.flight import FlightParams, FlightSimulation
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -167,7 +168,7 @@ def main() -> None:
         raise SystemExit("--removal-step must be positive and less than --steps")
     if args.snapshot_every < 1:
         raise SystemExit("--snapshot-every must be positive")
-    base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
+    base = load_experiment_params(args.config, FlightParams, "flight")
     args.output.mkdir(parents=True, exist_ok=True)
 
     summary_records: list[dict[str, object]] = []

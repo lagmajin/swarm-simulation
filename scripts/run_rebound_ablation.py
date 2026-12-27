@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
+from swarm_sim.cli_config import load_experiment_params
 from swarm_sim.flight import FlightParams, FlightSimulation
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -157,7 +158,7 @@ def main() -> None:
     horizons = [int(value) for value in horizon_texts]
     if len(set(horizons)) != len(horizons):
         raise SystemExit("--horizons must not contain duplicates")
-    base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
+    base = load_experiment_params(args.config, FlightParams, "flight")
     args.output.mkdir(parents=True, exist_ok=True)
 
     summary_records: list[dict[str, object]] = []

@@ -13,6 +13,7 @@ import json
 from dataclasses import asdict, replace
 from pathlib import Path
 
+from swarm_sim.cli_config import load_experiment_params
 from swarm_sim.flight import FlightParams, FlightSimulation
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,15 +31,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_params(path: Path) -> FlightParams:
-    try:
-        config = json.loads(path.read_text(encoding="utf-8-sig"))
-        return FlightParams(**config)
-    except OSError as error:
-        raise SystemExit(f"cannot read config {path}: {error}") from error
-    except json.JSONDecodeError as error:
-        raise SystemExit(f"invalid JSON in config {path}: {error}") from error
-    except (TypeError, ValueError) as error:
-        raise SystemExit(f"invalid flight config {path}: {error}") from error
+    return load_experiment_params(path, FlightParams, "flight")
 
 
 def main() -> None:

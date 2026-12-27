@@ -9,7 +9,6 @@ python scripts/run_experiment.py --steps 500 --seed 0
 from __future__ import annotations
 
 import argparse
-import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -20,6 +19,7 @@ matplotlib.use("Agg")
 import numpy as np
 
 from swarm_sim.boids import Boids, BoidsParams
+from swarm_sim.cli_config import load_experiment_params
 from swarm_sim.metrics import summary
 from swarm_sim.viz import plot_metrics, save_animation, save_snapshot
 
@@ -46,15 +46,7 @@ def parse_args() -> argparse.Namespace:
 def load_params(path: Path) -> BoidsParams:
     if not path.exists():
         return BoidsParams()
-    try:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-        return BoidsParams(**data)
-    except OSError as error:
-        raise SystemExit(f"cannot read config {path}: {error}") from error
-    except json.JSONDecodeError as error:
-        raise SystemExit(f"invalid JSON in config {path}: {error}") from error
-    except (TypeError, ValueError) as error:
-        raise SystemExit(f"invalid boids config {path}: {error}") from error
+    return load_experiment_params(path, BoidsParams, "boids")
 
 
 def main() -> None:
