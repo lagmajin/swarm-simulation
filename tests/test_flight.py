@@ -448,6 +448,25 @@ def test_flight_metrics_reject_invalid_mutated_state(
         sim.metrics()
 
 
+@pytest.mark.parametrize(
+    "leader_mask",
+    [
+        np.asarray([True]),
+        np.asarray([1, 0], dtype=np.int64),
+    ],
+)
+@pytest.mark.parametrize("operation", ["step", "metrics"])
+def test_flight_rejects_invalid_mutated_leader_mask(leader_mask, operation):
+    sim = FlightSimulation(
+        FlightParams(n=2, dimensions=2, leader_enabled=True),
+        seed=4,
+    )
+    sim.leader_mask = leader_mask
+
+    with pytest.raises(ValueError, match="leader_mask must be a boolean array"):
+        getattr(sim, operation)()
+
+
 def test_flight_polarization_keeps_extreme_finite_velocity_directions():
     sim = FlightSimulation(
         FlightParams(n=2, dimensions=2, boundary="open"),

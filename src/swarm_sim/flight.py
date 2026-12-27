@@ -380,6 +380,17 @@ class FlightSimulation:
         ]
         self.leader_mask[:] = False
 
+    def _validate_leader_mask(self) -> None:
+        expected_shape = (self.params.n,)
+        if (
+            not isinstance(self.leader_mask, np.ndarray)
+            or self.leader_mask.shape != expected_shape
+            or self.leader_mask.dtype != np.bool_
+        ):
+            raise ValueError(
+                f"leader_mask must be a boolean array with shape {expected_shape}"
+            )
+
     def _leader_waypoint(self, step: int | None = None) -> np.ndarray:
         """Moving waypoint followed by leaders: an orbit around the centre."""
         p = self.params
@@ -419,6 +430,7 @@ class FlightSimulation:
                     finite = False
                 if not finite:
                     raise ValueError(f"{name} must contain only finite values")
+        self._validate_leader_mask()
         self.wall_flips_last_step = 0
         self._prev_velocities = self.velocities.copy()
         delta = pairwise_deltas(self.positions, p.world_size, p.boundary == "wrap")
@@ -613,6 +625,7 @@ class FlightSimulation:
                     finite = False
                 if not finite:
                     raise ValueError(f"{name} must contain only finite values")
+        self._validate_leader_mask()
 
         headings = _unit_vectors(self.velocities)
         aligned = float(_stable_norm(headings.mean(axis=0)))
