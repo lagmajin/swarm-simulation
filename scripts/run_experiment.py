@@ -46,8 +46,15 @@ def parse_args() -> argparse.Namespace:
 def load_params(path: Path) -> BoidsParams:
     if not path.exists():
         return BoidsParams()
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return BoidsParams(**data)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        return BoidsParams(**data)
+    except OSError as error:
+        raise SystemExit(f"cannot read config {path}: {error}") from error
+    except json.JSONDecodeError as error:
+        raise SystemExit(f"invalid JSON in config {path}: {error}") from error
+    except (TypeError, ValueError) as error:
+        raise SystemExit(f"invalid boids config {path}: {error}") from error
 
 
 def main() -> None:
