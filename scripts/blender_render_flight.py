@@ -208,6 +208,12 @@ def validate_agent_frame_coverage(
             )
 
 
+def selected_frame_range(steps: list[int]) -> tuple[int, int]:
+    if not steps:
+        raise ValueError("selected trajectory steps must not be empty")
+    return min(steps), max(steps)
+
+
 def load_trajectory(path: Path) -> dict[int, list[dict]]:
     grouped: dict[int, list[dict]] = defaultdict(list)
     frame_times: dict[int, float] = {}
@@ -700,8 +706,7 @@ def main() -> None:
     clear_scene()
     setup_scene(args.width, args.height, args.camera_scale)
     scene = bpy.context.scene
-    scene.frame_start = args.start_step
-    scene.frame_end = args.end_step
+    scene.frame_start, scene.frame_end = selected_frame_range(steps)
     scene.render.fps = 24
 
     agent_ids = sorted({row["id"] for step in steps for row in data[step]})[: args.agents]

@@ -128,6 +128,26 @@ def test_agent_frame_coverage_accepts_complete_selected_tracks(monkeypatch):
     module.validate_agent_frame_coverage([0, 1], frames, agent_limit=2)
 
 
+@pytest.mark.parametrize(
+    ("steps", "expected"),
+    [
+        ([4, 7, 10], (4, 10)),
+        ([9], (9, 9)),
+    ],
+)
+def test_selected_frame_range_uses_available_steps(monkeypatch, steps, expected):
+    module = load_blender_script(monkeypatch)
+
+    assert module.selected_frame_range(steps) == expected
+
+
+def test_selected_frame_range_rejects_empty_steps(monkeypatch):
+    module = load_blender_script(monkeypatch)
+
+    with pytest.raises(ValueError, match="selected trajectory steps must not be empty"):
+        module.selected_frame_range([])
+
+
 def test_predator_trajectory_rejects_duplicate_steps(tmp_path, monkeypatch):
     module = load_blender_script(monkeypatch)
     path = tmp_path / "predator.csv"
