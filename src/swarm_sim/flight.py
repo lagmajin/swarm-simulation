@@ -148,6 +148,8 @@ def pairwise_deltas(positions: np.ndarray, world_size: tuple[float, ...], wrap: 
     positions = np.asarray(positions)
     if positions.ndim != 2 or positions.shape[1] == 0:
         raise ValueError("positions must have shape (agents, dimensions)")
+    if not np.all(np.isfinite(positions)):
+        raise ValueError("positions must contain only finite values")
     delta = positions[None, :, :] - positions[:, None, :]
     if wrap:
         size = np.asarray(world_size)

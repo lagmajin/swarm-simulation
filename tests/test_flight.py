@@ -30,6 +30,13 @@ def test_pairwise_deltas_rejects_invalid_position_shape(positions):
         pairwise_deltas(positions, (10.0, 10.0), wrap=True)
 
 
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf")])
+def test_pairwise_deltas_rejects_nonfinite_positions(invalid):
+    positions = np.array([[1.0, 1.0], [invalid, 2.0]])
+    with pytest.raises(ValueError, match="positions must contain only finite values"):
+        pairwise_deltas(positions, (10.0, 10.0), wrap=False)
+
+
 @pytest.mark.parametrize(
     "world_size",
     [(10.0,), (10.0, 10.0, 10.0), (10.0, 0.0), (10.0, float("nan"))],
