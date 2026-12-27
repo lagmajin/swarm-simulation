@@ -34,7 +34,17 @@ Frame = dict[int, tuple[np.ndarray, np.ndarray]]  # agent_id -> (position, veloc
 
 def _stable_norm(values: np.ndarray, axis: int = -1) -> np.ndarray | np.float64:
     """Compute Euclidean norms without squaring large finite components."""
-    return np.hypot.reduce(np.abs(values), axis=axis)
+    with np.errstate(over="ignore"):
+        return np.hypot.reduce(np.abs(values), axis=axis)
+
+
+def _unit_direction(values: np.ndarray) -> np.ndarray:
+    """Normalize a vector without overflowing its Euclidean norm."""
+    scale = float(np.max(np.abs(values)))
+    if scale == 0.0:
+        return np.zeros_like(values)
+    scaled = values / scale
+    return scaled / _stable_norm(scaled)
 
 
 def _parse_finite_float(row: dict[str, str], field_name: str, row_number: int) -> float:
@@ -340,7 +350,10 @@ def estimate_species_stats(
                 speed = float(_stable_norm(velocity))
                 if elapsed > 0 and prior_speed > 1e-12 and speed > 1e-12:
                     cosine = float(
-                        np.dot(prior_velocity / prior_speed, velocity / speed)
+                        np.dot(
+                            _unit_direction(prior_velocity),
+                            _unit_direction(velocity),
+                        )
                     )
                     angle = float(np.arccos(np.clip(cosine, -1.0, 1.0)))
                     turn_rates[species].append(angle / elapsed)
@@ -394,10 +407,26 @@ def estimate_species_stats(
         array = np.asarray(values)
         scale = float(np.max(np.abs(array)))
         if not np.isfinite(scale):
+            ordered = np.sort(array)
+
+            def quantile(fraction: float) -> float:
+                position = (len(ordered) - 1) * fraction
+                lower = int(np.floor(position))
+                upper = int(np.ceil(position))
+                if lower == upper:
+                    return float(ordered[lower])
+                remainder = position - lower
+                if not np.isfinite(ordered[upper]):
+                    return float(ordered[upper])
+                return float(
+                    ordered[lower]
+                    + (ordered[upper] - ordered[lower]) * remainder
+                )
+
             return {
                 "mean": float(array.mean()),
-                "median": float(np.median(array)),
-                "p95": float(np.percentile(array, 95)),
+                "median": quantile(0.5),
+                "p95": quantile(0.95),
                 "n": float(len(array)),
             }
         scaled = array / scale if scale else array

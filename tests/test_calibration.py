@@ -404,6 +404,22 @@ def test_statistics_keep_finite_extreme_velocity_norms(tmp_path):
     assert stats["fly"]["acceleration_mean"] == pytest.approx(math.sqrt(2) * 1e308)
 
 
+def test_turn_rate_preserves_extreme_velocity_directions(tmp_path):
+    path = tmp_path / "overflowing_velocity_norm.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n"
+        "0,0.0,0,fly,0,0,1.7e308,1.7e308\n"
+        "1,1.0,0,fly,0,0,1.7e308,0\n",
+        encoding="utf-8",
+    )
+
+    stats = estimate_species_stats(load_trajectory(path))
+
+    assert stats["fly"]["turn_rate_mean"] == pytest.approx(math.pi / 4)
+    assert math.isinf(stats["fly"]["speed_median"])
+    assert math.isinf(stats["fly"]["speed_p95"])
+
+
 def test_neighbour_subsampling_uses_full_requested_agent_budget(tmp_path):
     path = tmp_path / "five_agents.csv"
     rows = ["step,time,agent_id,species,x,y,v_x,v_y"]
