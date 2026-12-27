@@ -100,6 +100,23 @@ def test_converter_refuses_to_overwrite_source_file(tmp_path):
     assert source.read_bytes() == original_bytes
 
 
+def test_converter_rejects_nonfinite_derived_velocity_before_writing(tmp_path):
+    source = tmp_path / "overflow_velocity.csv"
+    source.write_text(
+        "id,datetime,x_cm,y_cm,z_cm\n"
+        "a,2025-01-31 17:00:00.000000,-1e308,0,100\n"
+        "a,2025-01-31 17:00:00.000001,1e308,0,100\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "nested" / "converted.csv"
+
+    with pytest.raises(ValueError, match="non-finite derived velocity"):
+        module.convert_source(source, output)
+
+    assert not output.exists()
+    assert not output.parent.exists()
+
+
 def test_converter_trims_source_header_whitespace(tmp_path):
     source = tmp_path / "spaced_header.csv"
     source.write_text(

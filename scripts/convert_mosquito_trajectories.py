@@ -180,7 +180,13 @@ def convert_source(
         for index in range(len(items) - 1):
             span = (items[index + 1][0] - items[index][0]).total_seconds()
             if span > 0:
-                delta = (items[index + 1][1] - items[index][1]) / span
+                with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+                    delta = (items[index + 1][1] - items[index][1]) / span
+                if not np.all(np.isfinite(delta)):
+                    raise ValueError(
+                        f"agent {agent_id} has non-finite derived velocity "
+                        f"at {items[index][0].isoformat()}"
+                    )
             else:
                 delta = np.zeros(items[0][1].shape)
             velocity_of[(agent_id, index)] = delta
