@@ -118,6 +118,20 @@ def test_source_parser_accepts_utf8_bom(tmp_path):
     assert records[0]["frame"] == 10
 
 
+def test_source_parser_rejects_duplicate_header_columns(tmp_path):
+    source = tmp_path / "duplicate_header.csv"
+    source.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame,x\n"
+        "0.0,0.0,0.2,1.0,0.1,0.0,0.0,10,0.3\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError, match=r"duplicate columns \['x'\]"
+    ):
+        module.read_source(source)
+
+
 def test_conversion_rejects_output_equal_to_source_without_truncating_it(tmp_path):
     source = tmp_path / "source.csv"
     write_source(source, 10)

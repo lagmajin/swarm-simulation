@@ -47,10 +47,18 @@ def read_source(path: Path) -> list[dict[str, float]]:
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         required = {"x", "y", "z", "xvel", "yvel", "zvel", "time", "frame"}
-        if reader.fieldnames is None or not required.issubset(reader.fieldnames):
+        fieldnames = reader.fieldnames or []
+        duplicates = sorted(
+            {name for name in fieldnames if fieldnames.count(name) > 1}
+        )
+        if duplicates:
+            raise ValueError(
+                f"{path.name}: source header contains duplicate columns {duplicates}"
+            )
+        if not fieldnames or not required.issubset(fieldnames):
             raise ValueError(
                 f"{path.name}: expected columns {sorted(required)}, "
-                f"got {sorted(reader.fieldnames or [])}"
+                f"got {sorted(fieldnames)}"
             )
         records: list[dict[str, float]] = []
         columns = {
