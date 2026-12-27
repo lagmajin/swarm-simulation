@@ -21,7 +21,34 @@ OSや電源の障害後の永続性は保証しない。
 ## M2: FlightからBlenderまでの通し検証
 
 - [ ] 3D実験から静止画までを通常・predator有効で検証する。
-- [ ] Blenderが利用できない環境では、実行可能な検証と手動手順を明記する。
+- [x] Blenderが利用できない環境で実行可能な検証と手動手順を明記する。
+
+この作業環境では`blender`コマンドが見つからず、`C:\Program Files\Blender
+Foundation\Blender 5.0`にも`blender.exe`がない。Blender APIをstub化したCSV・引数・
+整合性テストはpytestで実行できるが、実際のscene生成や画像出力は未検証。
+Blenderが使えるWindows環境では、リポジトリルートで以下を実行し、両方のPNGが生成
+されることを確認する:
+
+```powershell
+python scripts/run_flight_experiment.py `
+  --config experiments/flying_3d_mixed.json --steps 3 --seed 7 --snapshot-every 1 `
+  --output results/smoke-flight
+python scripts/run_flight_experiment.py `
+  --config experiments/flying_3d_predator.json --steps 3 --seed 7 --snapshot-every 1 `
+  --output results/smoke-flight
+blender --background --python scripts/blender_render_flight.py -- `
+  --trajectory results/smoke-flight/flying_3d_mixed/seed7/trajectory.csv `
+  --output-dir results/smoke-render --agents 4 --start-step 0 --end-step 3 `
+  --width 320 --height 180 --stills 0,3
+blender --background --python scripts/blender_render_flight.py -- `
+  --trajectory results/smoke-flight/flying_3d_predator/seed7/trajectory.csv `
+  --predator-trajectory results/smoke-flight/flying_3d_predator/seed7/predator.csv `
+  --output-dir results/smoke-render-predator --agents 4 --start-step 0 --end-step 3 `
+  --width 320 --height 180 --stills 0,3
+```
+
+期待値: 各出力先に`still_000000.png`と`still_000003.png`が作られ、Blenderが
+background modeで終了コード0となる。実行後、M2の最初のチェックを完了にする。
 
 ## M3: 実験集計の意味と品質
 
