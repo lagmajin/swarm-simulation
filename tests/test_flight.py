@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from swarm_sim.flight import FlightParams, FlightSimulation, pairwise_deltas
+from swarm_sim.species import FLY, MOSQUITO
 
 
 @pytest.mark.parametrize("dimensions", [2, 3])
@@ -75,6 +76,44 @@ def test_open_boundary_allows_agents_to_leave_observation_box():
     sim.velocities[:] = [1.0, 0.0]
     sim.step()
     assert sim.metrics()["inside_fraction"] < 1.0
+
+
+def test_mixed_species_respect_per_species_speed_bounds():
+    params = FlightParams(
+        n=60,
+        dimensions=3,
+        world_size=(30.0, 30.0, 15.0),
+        species_mode="mixed",
+        mosquito_fraction=0.4,
+    )
+    sim = FlightSimulation(params, seed=5)
+    assert "fly" in sim.agent_species and "mosquito" in sim.agent_species
+    for _ in range(30):
+        sim.step()
+    speed = np.linalg.norm(sim.velocities, axis=1)
+    fly = np.array([name == "fly" for name in sim.agent_species])
+    assert np.all(speed[fly] >= FLY.min_speed - 1e-9)
+    assert np.all(speed[fly] <= FLY.max_speed + 1e-9)
+    assert np.all(speed[~fly] >= MOSQUITO.min_speed - 1e-9)
+    assert np.all(speed[~fly] <= MOSQUITO.max_speed + 1e-9)
+    # Mosquitoes are the slower archetype on average in this hypothesis.
+    assert speed[~fly].mean() < speed[fly].mean()
+
+
+@pytest.mark.parametrize("fraction, expected", [(0.0, "fly"), (1.0, "mosquito")])
+def test_species_fraction_endpoints_are_single_species(fraction, expected):
+    params = FlightParams(
+        n=12, dimensions=2, species_mode="mixed", mosquito_fraction=fraction
+    )
+    sim = FlightSimulation(params, seed=1)
+    assert set(sim.agent_species) == {expected}
+
+
+def test_invalid_species_mode_raises():
+    with pytest.raises(ValueError):
+        FlightParams(species_mode="all")
+    with pytest.raises(ValueError):
+        FlightParams(species_mode="mixed", mosquito_fraction=2.0)
 
 
 def test_invalid_dimensions_and_boundary_raise():

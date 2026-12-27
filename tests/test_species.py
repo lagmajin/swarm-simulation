@@ -12,6 +12,10 @@ def test_profiles_encode_distinct_fly_and_mosquito_archetypes():
     assert MOSQUITO.wing_chord < FLY.wing_chord
     assert MOSQUITO.leg_length > FLY.leg_length
     assert MOSQUITO.flap_frequency_hz > FLY.flap_frequency_hz
+    # Flight hypotheses: mosquito archetype is slower and turns more gently.
+    assert MOSQUITO.max_speed < FLY.max_speed
+    assert MOSQUITO.max_turn_rate < FLY.max_turn_rate
+    assert MOSQUITO.perception < FLY.perception
 
 
 def test_assignment_modes_are_deterministic():

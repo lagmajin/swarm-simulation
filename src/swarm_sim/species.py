@@ -1,9 +1,11 @@
-"""Stylised visual species profiles for CG rendering.
+"""Stylised species archetypes for flight simulation and CG rendering.
 
-These profiles describe *presentation archetypes* (a stout fly-like insect
-versus a slender mosquito-like insect), not measured entomology.  They only
-affect proportions, colours and wing motion in renderers; the flight
-simulation itself is species-agnostic unless a caller passes parameters.
+These profiles describe *hypothesis archetypes* (a stout, fast, agile
+fly-like insect versus a slender, slow mosquito-like insect), not measured
+entomology.  Visual fields affect proportions, colours and wing motion;
+flight fields (speed, acceleration, turn rate, perception) are used by the
+point-flight simulation when ``species_mode="mixed"``.  Both sets of values
+are uncalibrated starting hypotheses for experiments, not measurements.
 """
 
 from __future__ import annotations
@@ -39,6 +41,13 @@ class SpeciesProfile:
     eye_color: tuple[float, float, float]
     wing_color: tuple[float, float, float]
     wing_alpha: float
+    # Flight-simulation hypotheses (arbitrary simulation units).
+    min_speed: float
+    max_speed: float
+    max_acceleration: float
+    max_turn_rate: float
+    perception: float
+    separation_radius: float
 
     def __post_init__(self) -> None:
         positive = (
@@ -59,6 +68,18 @@ class SpeciesProfile:
             raise ValueError("wing_alpha must be in (0, 1]")
         if self.flap_frequency_hz < 0 or self.flap_amplitude < 0:
             raise ValueError("flap frequency and amplitude must be non-negative")
+        flight_positive = (
+            self.min_speed,
+            self.max_speed,
+            self.max_acceleration,
+            self.max_turn_rate,
+            self.perception,
+            self.separation_radius,
+        )
+        if any(value <= 0 for value in flight_positive):
+            raise ValueError("flight parameters must be positive")
+        if self.min_speed > self.max_speed:
+            raise ValueError("min_speed must not exceed max_speed")
 
 
 FLY = SpeciesProfile(
@@ -84,6 +105,12 @@ FLY = SpeciesProfile(
     eye_color=(0.25, 0.05, 0.03),
     wing_color=(0.45, 0.50, 0.55),
     wing_alpha=0.32,
+    min_speed=0.5,
+    max_speed=2.4,
+    max_acceleration=0.5,
+    max_turn_rate=1.6,
+    perception=7.0,
+    separation_radius=2.0,
 )
 
 MOSQUITO = SpeciesProfile(
@@ -109,6 +136,12 @@ MOSQUITO = SpeciesProfile(
     eye_color=(0.02, 0.015, 0.01),
     wing_color=(0.50, 0.55, 0.60),
     wing_alpha=0.28,
+    min_speed=0.25,
+    max_speed=1.1,
+    max_acceleration=0.25,
+    max_turn_rate=0.9,
+    perception=5.0,
+    separation_radius=1.5,
 )
 
 PROFILES: dict[str, SpeciesProfile] = {profile.name: profile for profile in (FLY, MOSQUITO)}

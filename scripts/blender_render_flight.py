@@ -66,6 +66,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
                 {
                     "time": float(row["time"]),
                     "id": int(row["agent_id"]),
+                    "species": (row.get("species") or "").strip() or None,
                     "pos": Vector((float(row["x"]), float(row["y"]), float(row["z"]))),
                     "vel": Vector((float(row["v_x"]), float(row["v_y"]), float(row["v_z"]))),
                 }
@@ -372,9 +373,17 @@ def main() -> None:
     scene.render.fps = 24
 
     agent_ids = sorted({row["id"] for step in steps for row in data[step]})[: args.agents]
+    # A species recorded in the trajectory wins; otherwise assign by mode.
+    recorded_species: dict[int, str] = {}
+    for step in steps:
+        for row in data[step]:
+            recorded = row.get("species")
+            if recorded in PROFILES and row["id"] not in recorded_species:
+                recorded_species[row["id"]] = recorded
     species_by_agent = {
-        agent_id: assign_species(
-            agent_id, args.species_mode, args.mosquito_fraction, args.seed
+        agent_id: recorded_species.get(
+            agent_id,
+            assign_species(agent_id, args.species_mode, args.mosquito_fraction, args.seed),
         )
         for agent_id in agent_ids
     }

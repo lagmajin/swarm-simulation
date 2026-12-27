@@ -86,6 +86,7 @@ scripts/run_experiment.py   # 実験ランナー
 scripts/run_flight_experiment.py # 2D/3D点群軌跡・指標エクスポート
 scripts/export_cg_points.py     # 3D軌跡をステップ別OBJプロキシへ変換
 scripts/blender_render_flight.py # Blenderで昆虫群集をレンダリング(静止画/MP4)
+scripts/run_species_ablation.py # ハエのみ/蚊のみ/混合の種別アブレーション
 experiments/default.json    # 実験パラメータ
 experiments/flying_*.json   # 2D/3D点群の初期設定
 tests/                      # pytest
@@ -103,7 +104,7 @@ python scripts/run_flight_experiment.py --config experiments/flying_3d.json --st
 
 出力は `results/flight/<config>/seed<SEED>/` 以下の `trajectory.csv`、`metrics.csv`、`metadata.json`。
 
-3D軌跡はBlenderで昆虫群集として描画できます（手続き生成の低ポリゴン昆虫に脚・触角・翅脈を含み、速度由来の姿勢と決定的な翅ばたきを付与。ハエ型・蚊型の種別プロファイル `src/swarm_sim/species.py` で体格・翅・脚・羽ばたきを描き分け、既定で混合表示する。質感の精緻化と実測ベースの種モデルはまだありません）。
+3D軌跡はBlenderで昆虫群集として描画できます（手続き生成の低ポリゴン昆虫に脚・触角・翅脈を含み、速度由来の姿勢と決定的な翅ばたきを付与。ハエ型・蚊型の種別プロファイル `src/swarm_sim/species.py` で体格・翅・脚・羽ばたきを描き分け、既定で混合表示する。質感の精緻化と実測ベースの種モデルはまだありません）。種別プロファイルの飛行パラメータ（速度・旋回・知覚）は点群シミュレーションにも適用され、軌跡CSVの `species` 列を通じてレンダー側へ引き継がれます。
 
 ```powershell
 blender --background --python scripts/blender_render_flight.py -- `

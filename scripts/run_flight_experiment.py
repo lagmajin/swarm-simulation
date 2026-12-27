@@ -56,7 +56,9 @@ def main() -> None:
         out / "metrics.csv"
     ).open("w", newline="", encoding="utf-8") as metrics_file:
         trajectory = csv.writer(trajectory_file)
-        trajectory.writerow(["run_id", "step", "time", "agent_id", *dim_names, *[f"v_{d}" for d in dim_names]])
+        trajectory.writerow(
+            ["run_id", "step", "time", "agent_id", "species", *dim_names, *[f"v_{d}" for d in dim_names]]
+        )
         metrics = csv.DictWriter(
             metrics_file,
             fieldnames=[
@@ -73,9 +75,19 @@ def main() -> None:
             metrics.writerow(sim.metrics())
             if step % args.snapshot_every == 0:
                 time = step * params.dt
-                for agent_id, (position, velocity) in enumerate(zip(sim.positions, sim.velocities)):
+                for agent_id, (position, velocity, species) in enumerate(
+                    zip(sim.positions, sim.velocities, sim.agent_species)
+                ):
                     trajectory.writerow(
-                        [f"seed{args.seed}", step, time, agent_id, *position.tolist(), *velocity.tolist()]
+                        [
+                            f"seed{args.seed}",
+                            step,
+                            time,
+                            agent_id,
+                            species,
+                            *position.tolist(),
+                            *velocity.tolist(),
+                        ]
                     )
             if step < args.steps:
                 sim.step()

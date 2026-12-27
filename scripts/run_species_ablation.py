@@ -1,0 +1,108 @@
+#!/usr/bin/env python
+"""Ablation: compare fly-only, mosquito-only and mixed-species point swarms.
+
+All conditions share the base config (world, dt, noise, weights); only the
+per-species flight parameters differ, via ``species_mode="mixed"`` with a
+mosquito fraction of 0, 1, or the configured value.  The archetype values
+are uncalibrated hypotheses, so this compares model behaviour, not species.
+
+Example:
+    python scripts/run_species_ablation.py --steps 300 --seeds 0,1,2
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from dataclasses import asdict, replace
+from pathlib import Path
+
+import numpy as np
+
+from swarm_sim.flight import FlightParams, FlightSimulation
+from swarm_sim.species import FLY, MOSQUITO
+
+ROOT = Path(__file__).resolve().parents[1]
+CONDITIONS = (("fly_only", 0.0), ("mosquito_only", 1.0), ("mixed", 0.35))
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, default=ROOT / "experiments" / "flying_3d.json")
+    parser.add_argument("--steps", type=int, default=300)
+    parser.add_argument("--seeds", type=str, default="0,1,2")
+    parser.add_argument("--n", type=int)
+    parser.add_argument("--output", type=Path, default=ROOT / "results" / "species-ablation")
+    return parser.parse_args()
+
+
+def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
+    sim = FlightSimulation(params, seed=seed)
+    history = [sim.metrics()]
+    for _ in range(steps):
+        sim.step()
+        history.append(sim.metrics())
+    tail = history[max(0, len(history) // 2):]  # second half, after transients
+    speeds = np.linalg.norm(sim.velocities, axis=1)
+    summary: dict[str, float] = {
+        "polarization_tail_mean": float(np.mean([row["polarization"] for row in tail])),
+        "mean_speed_tail_mean": float(np.mean([row["mean_speed"] for row in tail])),
+        "mean_nearest_tail_mean": float(np.mean([row["mean_nearest_distance"] for row in tail])),
+        "mean_neighbors_tail_mean": float(np.mean([row["mean_neighbors"] for row in tail])),
+        "inside_fraction_final": float(history[-1]["inside_fraction"]),
+        "fly_count": float(sim.agent_species.count("fly")),
+        "mosquito_count": float(sim.agent_species.count("mosquito")),
+    }
+    for species_name in ("fly", "mosquito"):
+        mask = np.array([name == species_name for name in sim.agent_species])
+        summary[f"{species_name}_mean_speed_final"] = (
+            float(speeds[mask].mean()) if mask.any() else float("nan")
+        )
+    return summary
+
+
+def main() -> None:
+    args = parse_args()
+    seeds = [int(value) for value in args.seeds.split(",") if value.strip()]
+    if args.steps < 0 or not seeds:
+        raise SystemExit("--steps must be non-negative and at least one seed is required")
+    base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
+    if args.n is not None:
+        base = replace(base, n=args.n)
+
+    records: list[dict[str, object]] = []
+    metadata: dict[str, object] = {
+        "base_params": asdict(base),
+        "steps": args.steps,
+        "seeds": seeds,
+        "conditions": {name: fraction for name, fraction in CONDITIONS},
+        "species_flight_params": {
+            "fly": asdict(FLY),
+            "mosquito": asdict(MOSQUITO),
+        },
+        "note": "Archetype flight values are uncalibrated hypotheses, not measurements.",
+    }
+    for condition, fraction in CONDITIONS:
+        params = replace(
+            base, species_mode="mixed", mosquito_fraction=fraction, species_seed=0
+        )
+        for seed in seeds:
+            summary = run_condition(params, seed=seed, steps=args.steps)
+            records.append({"condition": condition, "seed": seed, **summary})
+            print(condition, f"seed={seed}", summary)
+
+    args.output.mkdir(parents=True, exist_ok=True)
+    (args.output / "metadata.json").write_text(
+        json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+    )
+    fieldnames = list(records[0])
+    with (args.output / "summary.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(records)
+    print(f"saved ablation summary to {args.output}")
+
+
+if __name__ == "__main__":
+    main()
