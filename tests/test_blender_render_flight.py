@@ -490,3 +490,43 @@ def test_predator_track_accepts_timestamp_within_frame_tolerance(monkeypatch):
     swarm_frames = {2: [{"time": 0.5}]}
 
     module.validate_predator_frames([2], predator_frames, swarm_frames)
+
+
+def test_predator_preflight_is_optional(monkeypatch):
+    module = load_blender_script(monkeypatch)
+
+    assert module.load_selected_predator_frames(None, [0], {0: [{"time": 0.0}]}) is None
+
+
+def test_predator_preflight_loads_and_validates_before_render_setup(
+    tmp_path, monkeypatch
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "predator.csv"
+    path.write_text(
+        "step,time,x,y,v_x,v_y\n"
+        "0,0.0,1,2,3,4\n",
+        encoding="utf-8",
+    )
+
+    frames = module.load_selected_predator_frames(
+        path, [0], {0: [{"time": 0.0}]}
+    )
+
+    assert frames is not None
+    assert frames[0]["time"] == pytest.approx(0.0)
+
+
+def test_predator_preflight_rejects_misaligned_input(tmp_path, monkeypatch):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "predator.csv"
+    path.write_text(
+        "step,time,x,y,v_x,v_y\n"
+        "0,1.0,1,2,3,4\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="swarm trajectory time is 0.0"):
+        module.load_selected_predator_frames(
+            path, [0], {0: [{"time": 0.0}]}
+        )

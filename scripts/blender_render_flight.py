@@ -352,6 +352,18 @@ def validate_predator_frames(
                 )
 
 
+def load_selected_predator_frames(
+    path: Path | None,
+    steps: list[int],
+    swarm_frames: dict[int, list[dict]],
+) -> dict[int, dict] | None:
+    if path is None:
+        return None
+    predator_frames = load_predator_trajectory(path)
+    validate_predator_frames(steps, predator_frames, swarm_frames)
+    return predator_frames
+
+
 def ellipsoid_mesh(name: str, radii: tuple[float, float, float], segments: int = 14, rings: int = 9) -> bpy.types.Mesh:
     vertices: list[tuple[float, float, float]] = []
     faces: list[tuple[int, ...]] = []
@@ -702,6 +714,9 @@ def main() -> None:
         raise SystemExit("no trajectory steps in requested range")
     validate_still_steps(still_steps, steps)
     validate_agent_frame_coverage(steps, data, args.agents)
+    predator_data = load_selected_predator_frames(
+        args.predator_trajectory, steps, data
+    )
 
     clear_scene()
     setup_scene(args.width, args.height, args.camera_scale)
@@ -780,9 +795,7 @@ def main() -> None:
                 )
                 wing.keyframe_insert(data_path="rotation_euler", frame=frame)
 
-    if args.predator_trajectory is not None:
-        predator_data = load_predator_trajectory(args.predator_trajectory)
-        validate_predator_frames(steps, predator_data, data)
+    if predator_data is not None:
         predator_profile = PROFILES["mosquito"]
         predator_meshes, predator_materials = make_species_assets(predator_profile)
         for key in ("body", "abdomen", "leg"):
