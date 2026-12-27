@@ -138,7 +138,7 @@ class Boids:
         ):
             raise ValueError("positions and velocities must be finite")
         delta = self.pairwise_deltas()
-        dist = np.linalg.norm(delta, axis=-1)
+        dist = np.hypot.reduce(np.abs(delta), axis=-1)
         np.fill_diagonal(dist, np.inf)  # an agent is not its own neighbour
 
         neighbours = dist < p.perception
@@ -167,7 +167,7 @@ class Boids:
 
         # Cap the steering force (Reynolds): keeps separation from blowing up
         # in dense clusters and lets alignment build coherent flocks.
-        norm = np.linalg.norm(accel, axis=1, keepdims=True)
+        norm = np.hypot.reduce(np.abs(accel), axis=1, keepdims=True)
         accel *= np.minimum(1.0, p.max_force / np.maximum(norm, 1e-12))
 
         noise = p.noise * self.rng.normal(size=self.velocities.shape)
@@ -179,5 +179,8 @@ class Boids:
 
     def _limit_speed(self) -> None:
         p = self.params
-        speed = np.maximum(np.linalg.norm(self.velocities, axis=1, keepdims=True), 1e-12)
+        speed = np.maximum(
+            np.hypot.reduce(np.abs(self.velocities), axis=1, keepdims=True),
+            1e-12,
+        )
         self.velocities *= np.clip(speed, p.min_speed, p.max_speed) / speed

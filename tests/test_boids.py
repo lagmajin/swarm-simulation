@@ -134,6 +134,22 @@ def test_metrics_keep_large_finite_velocity_norms_stable():
     assert metrics["mean_speed"] == pytest.approx(1e200)
 
 
+def test_step_clamps_large_finite_speeds_without_losing_direction():
+    sim = Boids(
+        BoidsParams(n=2, noise=0.0, min_speed=1.0, max_speed=2.0),
+        seed=4,
+    )
+    sim.positions[:] = [[10.0, 10.0], [90.0, 90.0]]
+    sim.velocities[:] = [[1e200, 1e200], [0.0, -1e200]]
+
+    sim.step()
+
+    speeds = np.hypot.reduce(np.abs(sim.velocities), axis=1)
+    np.testing.assert_allclose(speeds, [2.0, 2.0])
+    np.testing.assert_allclose(sim.velocities[0] / sim.velocities[0, 0], [1.0, 1.0])
+    assert sim.velocities[1, 1] < 0.0
+
+
 @pytest.mark.parametrize(
     ("velocities", "message"),
     [
