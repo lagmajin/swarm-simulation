@@ -23,6 +23,8 @@ def load_experiment_params(path: Path | str, params_cls: type[T], label: str) ->
         text = path.read_text(encoding="utf-8-sig")
     except OSError as error:
         raise SystemExit(f"cannot read config {path}: {error}") from error
+    except UnicodeDecodeError as error:
+        raise SystemExit(f"config {path} is not valid UTF-8") from error
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:
