@@ -515,6 +515,20 @@ def test_flight_params_rejects_non_string_modes(field, value, message):
 
 
 @pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("world_size", np.asarray(50.0)),
+        ("world_size", np.asarray([[50.0, 50.0]])),
+        ("target", np.asarray(1.0)),
+        ("wind", np.asarray([[0.0, 0.0]])),
+    ],
+)
+def test_flight_params_rejects_non_vector_numpy_shapes(field, value):
+    with pytest.raises(ValueError, match=f"{field} must be a one-dimensional sequence"):
+        FlightParams(**{field: value})
+
+
+@pytest.mark.parametrize(
     ("kwargs", "message"),
     [
         ({"dt": float("nan")}, "dt must be finite"),

@@ -79,6 +79,8 @@ class FlightParams:
             object.__setattr__(self, "world_size", (50.0,) * self.dimensions)
         if not isinstance(self.world_size, (tuple, list, np.ndarray)):
             raise ValueError("world_size must be a sequence of numeric values")
+        if isinstance(self.world_size, np.ndarray) and self.world_size.ndim != 1:
+            raise ValueError("world_size must be a one-dimensional sequence")
         if not isinstance(self.world_size, tuple):
             object.__setattr__(self, "world_size", tuple(self.world_size))
         if len(self.world_size) != self.dimensions:
@@ -98,6 +100,8 @@ class FlightParams:
             vector = getattr(self, name)
             if vector is not None and not isinstance(vector, (tuple, list, np.ndarray)):
                 raise ValueError(f"{name} must be a sequence of numeric values")
+            if isinstance(vector, np.ndarray) and vector.ndim != 1:
+                raise ValueError(f"{name} must be a one-dimensional sequence")
             if vector is not None and not isinstance(vector, tuple):
                 object.__setattr__(self, name, tuple(vector))
                 vector = getattr(self, name)
