@@ -96,3 +96,31 @@ def test_regular_dt_no_match_fails_without_writing_empty_csv(tmp_path):
     with pytest.raises(ValueError, match="no agents"):
         module.convert_source(source, output, regular_dt=0.02)
     assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    ("samples", "message"),
+    [
+        (
+            [
+                " ,2025-01-31 17:00:00.000000,0,0,100,1,0,0",
+            ],
+            "row 2 has an empty id",
+        ),
+        (
+            [
+                "a,2025-01-31 17:00:00.000000,0,0,100,1,0,0",
+                "a,2025-01-31 17:00:00.000000,1,0,100,1,0,0",
+            ],
+            "row 3 duplicates id",
+        ),
+    ],
+)
+def test_converter_rejects_empty_or_duplicate_source_identity(tmp_path, samples, message):
+    source = tmp_path / "bad_source.csv"
+    header = "id,datetime,x_cm,y_cm,z_cm,speed_mps,acceleration_mps2,distance_cm\n"
+    source.write_text(header + "\n".join(samples) + "\n", encoding="utf-8")
+    output = tmp_path / "converted.csv"
+    with pytest.raises(ValueError, match=message):
+        module.convert_source(source, output)
+    assert not output.exists()

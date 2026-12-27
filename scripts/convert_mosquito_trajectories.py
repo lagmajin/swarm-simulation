@@ -45,6 +45,7 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
     """Parse the source CSV into (time, agent_id, position-in-metres) rows."""
     records: list[tuple[datetime, int, np.ndarray]] = []
     agent_ids: dict[str, int] = {}
+    seen_samples: set[tuple[str, datetime]] = set()
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
         if reader.fieldnames is None or not REQUIRED_COLUMNS.issubset(reader.fieldnames):
@@ -52,11 +53,20 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
                 f"{path.name}: expected columns {sorted(REQUIRED_COLUMNS)}, "
                 f"got {sorted(reader.fieldnames or [])}"
             )
-        for row in reader:
+        for row_number, row in enumerate(reader, start=2):
             key = (row["id"] or "").strip()
+            if not key:
+                raise ValueError(f"{path.name}: row {row_number} has an empty id")
+            when = datetime.fromisoformat((row["datetime"] or "").strip())
+            sample_key = (key, when)
+            if sample_key in seen_samples:
+                raise ValueError(
+                    f"{path.name}: row {row_number} duplicates id {key!r} "
+                    f"at {when.isoformat()}"
+                )
+            seen_samples.add(sample_key)
             if key not in agent_ids:
                 agent_ids[key] = len(agent_ids)
-            when = datetime.fromisoformat((row["datetime"] or "").strip())
             position = np.array(
                 [
                     float(row["x_cm"]) / 100.0,
