@@ -648,6 +648,39 @@ def test_leader_velocity_term_pulls_follower_velocity_toward_leader():
         FlightParams(leader_enabled=True, leader_velocity_weight=-1.0)
 
 
+def test_wrapped_leader_waypoint_uses_shortest_periodic_direction():
+    sim = FlightSimulation(
+        FlightParams(
+            n=1,
+            dimensions=2,
+            world_size=(20.0, 20.0),
+            boundary="wrap",
+            min_speed=0.0,
+            max_speed=2.0,
+            max_acceleration=10.0,
+            max_turn_rate=100.0,
+            dt=1.0,
+            noise=0.0,
+            separation_weight=0.0,
+            alignment_weight=0.0,
+            cohesion_weight=0.0,
+            leader_enabled=True,
+            leader_fraction=1.0,
+            leader_waypoint_radius_fraction=0.75,
+            leader_waypoint_speed=0.0,
+            leader_waypoint_weight=1.0,
+        ),
+        seed=4,
+    )
+    sim.positions[:] = [[7.0, 10.0]]
+    sim.velocities[:] = [[1.0, 0.0]]
+
+    sim.step()
+
+    # The waypoint x=25 wraps to x=5, so the shortest direction is negative.
+    assert sim.velocities[0, 0] < 0.0
+
+
 def test_remove_leaders_disables_influence_but_keeps_provenance():
     sim = FlightSimulation(
         FlightParams(n=20, dimensions=2, leader_enabled=True, leader_fraction=0.25),

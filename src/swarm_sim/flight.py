@@ -496,9 +496,11 @@ class FlightSimulation:
                     * (nearest_leader_velocity - self.velocities)
                 )
                 accel += np.where(self.leader_mask[:, None], 0.0, velocity_term)
-            waypoint_term = p.leader_waypoint_weight * (
-                self._leader_waypoint() - self.positions
-            )
+            waypoint_delta = self._leader_waypoint() - self.positions
+            if p.boundary == "wrap":
+                size = np.asarray(p.world_size, dtype=float)
+                waypoint_delta = (waypoint_delta + size / 2) % size - size / 2
+            waypoint_term = p.leader_waypoint_weight * waypoint_delta
             accel += np.where(self.leader_mask[:, None], waypoint_term, 0.0)
 
         if p.wind is not None:
