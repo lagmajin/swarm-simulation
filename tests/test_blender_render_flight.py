@@ -153,6 +153,49 @@ def test_blender_trajectory_loaders_reject_negative_identifiers(
 
 
 @pytest.mark.parametrize(
+    ("loader_name", "header", "row", "source"),
+    [
+        (
+            "load_trajectory",
+            "step,time,agent_id,x,y,z,v_x,v_y,v_z",
+            "0,0.0,1,1,2,3,4,5",
+            "trajectory",
+        ),
+        (
+            "load_trajectory",
+            "step,time,agent_id,x,y,z,v_x,v_y,v_z",
+            "0,0.0,1,1,2,3,4,5,6,extra",
+            "trajectory",
+        ),
+        (
+            "load_predator_trajectory",
+            "step,time,x,y,v_x,v_y",
+            "0,0.0,1,2,3",
+            "predator trajectory",
+        ),
+        (
+            "load_predator_trajectory",
+            "step,time,x,y,v_x,v_y",
+            "0,0.0,1,2,3,4,extra",
+            "predator trajectory",
+        ),
+    ],
+)
+def test_blender_trajectory_loaders_reject_wrong_row_width(
+    tmp_path, monkeypatch, loader_name, header, row, source
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    path.write_text(f"{header}\n{row}\n", encoding="utf-8")
+
+    with pytest.raises(
+        ValueError,
+        match=re.escape(f"{source} row 2 has a different number of values than the header"),
+    ):
+        getattr(module, loader_name)(path)
+
+
+@pytest.mark.parametrize(
     ("loader_name", "header", "row", "message"),
     [
         (

@@ -117,6 +117,13 @@ def _integer(row: dict, field: str, row_number: int, source: str) -> int:
         ) from error
 
 
+def _validate_csv_row(row: dict, row_number: int, source: str) -> None:
+    if None in row or any(value is None for value in row.values()):
+        raise ValueError(
+            f"{source} row {row_number} has a different number of values than the header"
+        )
+
+
 def _validate_csv_header(fieldnames: list[str] | None, source: str) -> list[str]:
     if fieldnames is None:
         raise ValueError(f"{source} trajectory is missing a header")
@@ -155,6 +162,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
         if not required.issubset(reader.fieldnames):
             raise ValueError(f"trajectory must contain columns: {sorted(required)}")
         for row_number, row in enumerate(reader, start=2):
+            _validate_csv_row(row, row_number, "trajectory")
             step = _integer(row, "step", row_number, "trajectory")
             agent_id = _integer(row, "agent_id", row_number, "trajectory")
             if step < 0:
@@ -210,6 +218,7 @@ def load_predator_trajectory(path: Path) -> dict[int, dict]:
         if not required.issubset(reader.fieldnames):
             raise ValueError(f"predator trajectory must contain columns: {sorted(required)}")
         for row_number, row in enumerate(reader, start=2):
+            _validate_csv_row(row, row_number, "predator trajectory")
             step = _integer(row, "step", row_number, "predator trajectory")
             if step < 0:
                 raise ValueError(
