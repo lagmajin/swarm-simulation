@@ -73,6 +73,29 @@ def test_load_3d_trajectory_rejects_2d_csv(tmp_path):
         load_3d_trajectory(trajectory)
 
 
+def test_load_3d_trajectory_trims_header_whitespace(tmp_path):
+    trajectory = tmp_path / "spaced_header.csv"
+    trajectory.write_text(
+        " step , agent_id , x , y , z , v_x , v_y , v_z \n"
+        "0,3,1,2,3,1,0,0\n",
+        encoding="utf-8",
+    )
+    grouped = load_3d_trajectory(trajectory)
+    assert list(grouped) == [0]
+    assert grouped[0][0][0] == 3
+
+
+def test_load_3d_trajectory_rejects_headers_duplicate_after_trimming(tmp_path):
+    trajectory = tmp_path / "trimmed_duplicate.csv"
+    trajectory.write_text(
+        "step, step ,agent_id,x,y,z,v_x,v_y,v_z\n"
+        "0,0,3,1,2,3,1,0,0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="header contains duplicate columns"):
+        load_3d_trajectory(trajectory)
+
+
 @pytest.mark.parametrize("radius", [0.0, -0.1, float("nan"), float("inf"), True])
 def test_write_step_obj_rejects_invalid_radius(tmp_path, radius):
     with pytest.raises(ValueError, match="radius must be finite and positive"):

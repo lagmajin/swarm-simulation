@@ -35,12 +35,18 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
         required = {"step", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
-        fieldnames = reader.fieldnames or []
-        if not fieldnames or any(not name or not name.strip() for name in fieldnames):
+        raw_fieldnames = reader.fieldnames or []
+        if not raw_fieldnames or any(
+            not name or not name.strip() for name in raw_fieldnames
+        ):
             raise ValueError("trajectory header contains an empty column name")
-        duplicates = sorted(name for name, count in Counter(fieldnames).items() if count > 1)
+        fieldnames = [name.strip() for name in raw_fieldnames]
+        duplicates = sorted(
+            name for name, count in Counter(fieldnames).items() if count > 1
+        )
         if duplicates:
             raise ValueError(f"trajectory header contains duplicate columns: {duplicates}")
+        reader.fieldnames = fieldnames
         missing = required - set(fieldnames)
         if missing:
             raise ValueError(f"trajectory must contain columns: {sorted(missing)}")
