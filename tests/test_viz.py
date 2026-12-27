@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from swarm_sim.boids import BoidsParams
+from swarm_sim.boids import Boids, BoidsParams
 from swarm_sim import viz
 from swarm_sim.viz import plot_metrics, save_animation
 
@@ -76,3 +76,33 @@ def test_save_animation_closes_figure_when_writer_fails(tmp_path, monkeypatch):
 def test_plot_metrics_rejects_empty_or_incomplete_history(tmp_path, history, message):
     with pytest.raises(ValueError, match=message):
         plot_metrics(history, tmp_path / "metrics.png")
+
+
+def test_save_snapshot_closes_figure_when_png_write_fails(tmp_path, monkeypatch):
+    sim = Boids(BoidsParams(n=2), seed=1)
+    initial_figures = set(viz.plt.get_fignums())
+
+    def fail_savefig(*_args, **_kwargs):
+        raise OSError("simulated PNG write failure")
+
+    monkeypatch.setattr(viz.plt.Figure, "savefig", fail_savefig)
+
+    with pytest.raises(OSError, match="simulated PNG write failure"):
+        viz.save_snapshot(tmp_path / "snapshot.png", sim)
+
+    assert set(viz.plt.get_fignums()) == initial_figures
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("positions", np.zeros((1, 2)), "must have shape"),
+        ("velocities", np.asarray([[np.nan, 0.0], [0.0, 0.0]]), "must be finite"),
+    ],
+)
+def test_save_snapshot_rejects_invalid_simulation_state(field, value, message):
+    sim = Boids(BoidsParams(n=2), seed=1)
+    setattr(sim, field, value)
+
+    with pytest.raises(ValueError, match=message):
+        viz.save_snapshot(Path("unused.png"), sim)

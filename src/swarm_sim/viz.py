@@ -43,12 +43,19 @@ def _draw(
 
 def save_snapshot(path: Path, sim: Boids) -> None:
     """Save the current state of the flock as a PNG."""
+    expected_shape = (sim.params.n, 2)
+    if sim.positions.shape != expected_shape or sim.velocities.shape != expected_shape:
+        raise ValueError(f"simulation positions and velocities must have shape {expected_shape}")
+    if not np.all(np.isfinite(sim.positions)) or not np.all(np.isfinite(sim.velocities)):
+        raise ValueError("simulation positions and velocities must be finite")
     fig, ax = plt.subplots(figsize=(6, 6))
-    _draw(ax, sim.positions, sim.velocities, sim.params)
-    ax.set_title(f"t = {sim.steps}")
-    fig.tight_layout()
-    fig.savefig(path, dpi=150)
-    plt.close(fig)
+    try:
+        _draw(ax, sim.positions, sim.velocities, sim.params)
+        ax.set_title(f"t = {sim.steps}")
+        fig.tight_layout()
+        fig.savefig(path, dpi=150)
+    finally:
+        plt.close(fig)
 
 
 def save_animation(
