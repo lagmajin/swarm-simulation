@@ -221,6 +221,27 @@ def test_blender_trajectory_loaders_accept_utf8_bom(
 
 
 @pytest.mark.parametrize(
+    ("loader_name", "header"),
+    [
+        ("load_trajectory", b"step,time,agent_id,x,y,z,v_x,v_y,v_z\n"),
+        ("load_predator_trajectory", b"step,time,x,y,v_x,v_y\n"),
+    ],
+)
+def test_blender_trajectory_loaders_report_invalid_utf8(
+    tmp_path, monkeypatch, loader_name, header
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "invalid-utf8.csv"
+    path.write_bytes(header + b"\xff\n")
+
+    with pytest.raises(
+        ValueError,
+        match=re.escape(f"{'predator trajectory' if loader_name.startswith('load_predator') else 'trajectory'} {path} is not valid UTF-8"),
+    ):
+        getattr(module, loader_name)(path)
+
+
+@pytest.mark.parametrize(
     ("loader_name", "header", "row", "message"),
     [
         (
