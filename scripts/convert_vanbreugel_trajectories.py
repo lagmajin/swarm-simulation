@@ -118,6 +118,7 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
     resolved_output = output.resolve()
     if any(Path(path).resolve() == resolved_output for path in paths):
         raise ValueError("output path must be different from every source CSV")
+    source_files = [(Path(path), read_source(Path(path))) for path in paths]
     rows_written = 0
     step_offset = 0
     file_info: list[dict[str, object]] = []
@@ -126,8 +127,7 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
         writer.writerow(
             ["step", "time", "agent_id", "species", "x", "y", "z", "v_x", "v_y", "v_z"]
         )
-        for agent_id, path in enumerate(paths):
-            source_rows = read_source(path)
+        for agent_id, (path, source_rows) in enumerate(source_files):
             if not source_rows:
                 continue
             frames = np.array([row["frame"] for row in source_rows], dtype=float)

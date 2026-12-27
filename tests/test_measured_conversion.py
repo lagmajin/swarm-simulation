@@ -124,3 +124,21 @@ def test_conversion_rejects_output_equal_to_source_without_truncating_it(tmp_pat
         module.convert_files([source], source)
 
     assert source.read_bytes() == original
+
+
+def test_conversion_validates_all_sources_before_truncating_existing_output(tmp_path):
+    valid = tmp_path / "valid.csv"
+    write_source(valid, 10)
+    invalid = tmp_path / "invalid.csv"
+    invalid.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame\n"
+        "0.0,0.0,0.2,1.0,0.1,0.0,nan,10\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "converted.csv"
+    output.write_text("previous complete conversion\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="invalid.csv: row 2 has non-finite time"):
+        module.convert_files([valid, invalid], output)
+
+    assert output.read_text(encoding="utf-8") == "previous complete conversion\n"
