@@ -124,6 +124,14 @@ def write_step_obj(path: Path, agents: list[tuple[int, np.ndarray, np.ndarray]],
         or radius <= 0
     ):
         raise ValueError("radius must be finite and positive")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_step_obj_text(agents, radius), encoding="utf-8")
+
+
+def _step_obj_text(
+    agents: list[tuple[int, np.ndarray, np.ndarray]], radius: float
+) -> str:
+    """Build and validate one OBJ frame before touching its destination."""
     lines: list[str] = []
     vertex_offset = 1
     seen_agent_ids: set[int] = set()
@@ -151,8 +159,7 @@ def write_step_obj(path: Path, agents: list[tuple[int, np.ndarray, np.ndarray]],
             indices = " ".join(str(vertex_offset + index) for index in face)
             lines.append(f"f {indices}")
         vertex_offset += len(vertices)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return "\n".join(lines) + "\n"
 
 
 def export_trajectory_obj(trajectory: Path, output_dir: Path, radius: float = 0.3) -> list[Path]:
@@ -160,10 +167,18 @@ def export_trajectory_obj(trajectory: Path, output_dir: Path, radius: float = 0.
     trajectory = Path(trajectory)
     output_dir = Path(output_dir)
     grouped = load_3d_trajectory(trajectory)
+    if (
+        isinstance(radius, bool)
+        or not isinstance(radius, Real)
+        or not math.isfinite(radius)
+        or radius <= 0
+    ):
+        raise ValueError("radius must be finite and positive")
+    outputs = [
+        (output_dir / f"step_{step:06d}.obj", _step_obj_text(agents, radius))
+        for step, agents in sorted(grouped.items())
+    ]
     output_dir.mkdir(parents=True, exist_ok=True)
-    outputs: list[Path] = []
-    for step, agents in sorted(grouped.items()):
-        output = output_dir / f"step_{step:06d}.obj"
-        write_step_obj(output, agents, radius=radius)
-        outputs.append(output)
-    return outputs
+    for output, text in outputs:
+        output.write_text(text, encoding="utf-8")
+    return [output for output, _ in outputs]

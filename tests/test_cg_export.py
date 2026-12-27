@@ -130,6 +130,20 @@ def test_write_step_obj_rejects_overflowed_generated_vertices(tmp_path):
     assert not output.exists()
 
 
+def test_export_trajectory_obj_validates_all_frames_before_writing(tmp_path):
+    trajectory = tmp_path / "late_overflow.csv"
+    trajectory.write_text(
+        "step,agent_id,x,y,z,v_x,v_y,v_z\n"
+        "0,0,0,0,0,1,0,0\n"
+        "1,0,1e308,0,0,1,0,0\n",
+        encoding="utf-8",
+    )
+    output_dir = tmp_path / "frames"
+    with pytest.raises(ValueError, match="generated OBJ vertices are non-finite"):
+        export_trajectory_obj(trajectory, output_dir, radius=1e308)
+    assert not output_dir.exists()
+
+
 @pytest.mark.parametrize(
     "row",
     [
