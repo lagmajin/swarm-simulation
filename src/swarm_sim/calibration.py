@@ -96,7 +96,11 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
     frames: dict[int, Frame] = defaultdict(dict)
     times: dict[int, float] = {}
     species_by_agent: dict[int, str] = {}
-    with path.open(newline="", encoding="utf-8-sig") as handle:
+    try:
+        handle = path.open(newline="", encoding="utf-8-sig")
+    except OSError as error:
+        raise ValueError(f"cannot read trajectory {path}: {error}") from error
+    with handle:
         reader = csv.DictReader(handle)
         try:
             fieldnames = reader.fieldnames or []

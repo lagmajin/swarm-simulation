@@ -134,6 +134,15 @@ def test_loader_trims_whitespace_around_csv_header_names(tmp_path):
     np.testing.assert_allclose(data.frames[0][0][0], [1.0, 2.0])
 
 
+def test_loader_reports_missing_trajectory_path(tmp_path):
+    path = tmp_path / "missing_trajectory.csv"
+
+    with pytest.raises(
+        ValueError, match=r"cannot read trajectory .*missing_trajectory\.csv"
+    ):
+        load_trajectory(path)
+
+
 @pytest.mark.parametrize(
     "content",
     [
