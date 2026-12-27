@@ -366,6 +366,32 @@ def test_predator_moves_and_metrics_report_nan_when_absent():
     assert math.isnan(absent.metrics()["predator_distance_mean"])
 
 
+def test_predator_speed_clamp_preserves_heading_after_norm_overflow():
+    sim = FlightSimulation(
+        FlightParams(
+            n=1,
+            dimensions=2,
+            boundary="open",
+            predator_enabled=True,
+            predator_speed=2.0,
+            predator_max_acceleration=0.5,
+            noise=0.0,
+            separation_weight=0.0,
+        ),
+        seed=4,
+    )
+    sim.positions[:] = [[15.0, 15.0]]
+    sim.predator_positions[:] = [[10.0, 10.0]]
+    sim.predator_velocities[:] = [[1.7e308, 1.7e308]]
+
+    sim._step_predator()
+
+    speed = np.hypot.reduce(np.abs(sim.predator_velocities[0]))
+    assert speed == pytest.approx(2.0)
+    assert np.all(sim.predator_velocities[0] > 0.0)
+    assert np.all(sim.predator_positions[0] > [10.0, 10.0])
+
+
 def test_flight_metrics_keep_large_finite_speeds_stable():
     sim = FlightSimulation(FlightParams(n=2, dimensions=2), seed=4)
     sim.velocities[:] = [[1e200, 0.0], [0.0, 1e200]]

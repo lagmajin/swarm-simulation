@@ -543,14 +543,19 @@ class FlightSimulation:
             relative = (relative + size / 2) % size - size / 2
         nearest = int(np.argmin(_stable_norm(relative, axis=1)))
         direction = relative[nearest]
-        norm = max(float(_stable_norm(direction)), 1e-12)
-        desired = (direction / norm) * p.predator_speed
+        desired = _unit_vectors(direction[None, :])[0] * p.predator_speed
         steering = desired - self.predator_velocities[0]
-        steering_norm = max(float(_stable_norm(steering)), 1e-12)
-        accel = steering * min(1.0, p.predator_max_acceleration / steering_norm)
+        steering_norm = float(_stable_norm(steering))
+        if steering_norm > p.predator_max_acceleration:
+            accel = (
+                _unit_vectors(steering[None, :])[0] * p.predator_max_acceleration
+            )
+        else:
+            accel = steering
         velocity = self.predator_velocities[0] + accel * p.dt
-        speed = max(float(_stable_norm(velocity)), 1e-12)
-        velocity *= min(1.0, p.predator_speed / speed)
+        speed = float(_stable_norm(velocity))
+        if speed > p.predator_speed:
+            velocity = _unit_vectors(velocity[None, :])[0] * p.predator_speed
         self.predator_velocities = velocity.reshape(1, -1)
         self.predator_positions = self.predator_positions + self.predator_velocities * p.dt
         self._apply_boundary_to(self.predator_positions, self.predator_velocities)
