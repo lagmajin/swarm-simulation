@@ -286,6 +286,11 @@ def test_save_snapshot_preserves_existing_png_on_partial_write_failure(
     [
         ("positions", np.zeros((1, 2)), "must have shape"),
         ("velocities", np.asarray([[np.nan, 0.0], [0.0, 0.0]]), "must be finite"),
+        (
+            "positions",
+            np.asarray([["invalid", 0.0], [0.0, 0.0]], dtype=object),
+            "must be finite",
+        ),
     ],
 )
 def test_save_snapshot_rejects_invalid_simulation_state(field, value, message):
@@ -294,6 +299,21 @@ def test_save_snapshot_rejects_invalid_simulation_state(field, value, message):
 
     with pytest.raises(ValueError, match=message):
         viz.save_snapshot(Path("unused.png"), sim)
+
+
+def test_save_animation_rejects_object_state_with_value_error(tmp_path):
+    positions = [np.asarray([["invalid", 0.0], [0.0, 0.0]], dtype=object)]
+    velocities = [np.zeros((2, 2))]
+
+    with pytest.raises(
+        ValueError, match="frame 0 positions and velocities must be finite"
+    ):
+        save_animation(
+            tmp_path / "invalid.gif",
+            positions,
+            velocities,
+            BoidsParams(n=2),
+        )
 
 
 def test_save_snapshot_with_zero_velocities_emits_no_quiver_runtime_warning(tmp_path):

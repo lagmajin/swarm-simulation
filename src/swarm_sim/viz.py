@@ -15,6 +15,13 @@ from matplotlib.animation import FuncAnimation, PillowWriter
 from .boids import Boids, BoidsParams
 
 
+def _contains_only_finite(values: np.ndarray) -> bool:
+    try:
+        return bool(np.all(np.isfinite(values)))
+    except (TypeError, ValueError):
+        return False
+
+
 def _savefig_atomic(fig: plt.Figure, path: Path, dpi: int) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -70,7 +77,9 @@ def save_snapshot(path: Path, sim: Boids) -> None:
     expected_shape = (sim.params.n, 2)
     if sim.positions.shape != expected_shape or sim.velocities.shape != expected_shape:
         raise ValueError(f"simulation positions and velocities must have shape {expected_shape}")
-    if not np.all(np.isfinite(sim.positions)) or not np.all(np.isfinite(sim.velocities)):
+    if not _contains_only_finite(sim.positions) or not _contains_only_finite(
+        sim.velocities
+    ):
         raise ValueError("simulation positions and velocities must be finite")
     fig, ax = plt.subplots(figsize=(6, 6))
     try:
@@ -103,7 +112,7 @@ def save_animation(
                 f"animation frame {frame} positions and velocities must have shape "
                 f"{expected_shape}"
             )
-        if not np.all(np.isfinite(position)) or not np.all(np.isfinite(velocity)):
+        if not _contains_only_finite(position) or not _contains_only_finite(velocity):
             raise ValueError(
                 f"animation frame {frame} positions and velocities must be finite"
             )
