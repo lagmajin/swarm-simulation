@@ -233,6 +233,39 @@ def _derive_velocities(data: TrajectoryData) -> None:
             data.frames[step][agent_id] = (position, velocity)
 
 
+def _wrapped_derived_velocities(
+    data: TrajectoryData, world_size: tuple[float, ...] | list[float] | np.ndarray
+) -> dict[tuple[int, int], np.ndarray]:
+    """Derive periodic velocities from shortest frame-to-frame displacements."""
+    size = np.asarray(world_size, dtype=float)
+    per_agent: dict[int, list[int]] = defaultdict(list)
+    for step in data.steps:
+        for agent_id in data.frames[step]:
+            per_agent[agent_id].append(step)
+
+    velocities: dict[tuple[int, int], np.ndarray] = {}
+    for agent_id, steps in per_agent.items():
+        steps.sort()
+        for index, step in enumerate(steps):
+            if index + 1 < len(steps):
+                other_step = steps[index + 1]
+                start_step, end_step = step, other_step
+            elif index > 0:
+                other_step = steps[index - 1]
+                start_step, end_step = other_step, step
+            else:
+                continue
+
+            start = data.frames[start_step][agent_id][0]
+            end = data.frames[end_step][agent_id][0]
+            displacement = pairwise_deltas(
+                np.asarray([start, end]), size, wrap=True
+            )[0, 1]
+            elapsed = data.times[end_step] - data.times[start_step]
+            velocities[(step, agent_id)] = displacement / elapsed
+    return velocities
+
+
 def estimate_species_stats(
     data: TrajectoryData,
     max_frames: int = 0,
@@ -243,7 +276,8 @@ def estimate_species_stats(
     """Estimate speed, turn-rate, acceleration and neighbour statistics.
 
     ``max_frames`` and ``max_agents_nn`` use zero to mean no subsampling;
-    negative values are invalid.
+    negative values are invalid. When velocities were derived from positions,
+    ``wrap=True`` also uses shortest periodic displacements for those velocities.
     """
     for name, value in (
         ("max_frames", max_frames),
@@ -279,9 +313,19 @@ def estimate_species_stats(
     turn_rates: dict[str, list[float]] = defaultdict(list)
     accelerations: dict[str, list[float]] = defaultdict(list)
     previous: dict[int, tuple[float, np.ndarray]] = {}
+    wrapped_velocities = (
+        _wrapped_derived_velocities(data, world_size)
+        if wrap and data.velocity_derived
+        else {}
+    )
 
     for step in data.steps:
-        for agent_id, (_position, velocity) in sorted(data.frames[step].items()):
+        for agent_id, (_position, stored_velocity) in sorted(
+            data.frames[step].items()
+        ):
+            velocity = wrapped_velocities.get(
+                (step, agent_id), stored_velocity
+            )
             species = data.species_by_agent[agent_id]
             speeds[species].append(float(_stable_norm(velocity)))
             prior = previous.get(agent_id)

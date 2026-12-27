@@ -65,6 +65,26 @@ def test_velocities_derived_from_positions_when_missing(tmp_path):
     assert np.linalg.norm(final_velocity) == pytest.approx(2.0, abs=0.1)
 
 
+def test_wrap_uses_shortest_displacement_for_derived_velocity(tmp_path):
+    path = tmp_path / "wrapped_crossing.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y\n"
+        "0,0.0,0,fly,9,5\n"
+        "1,0.5,0,fly,1,5\n",
+        encoding="utf-8",
+    )
+    data = load_trajectory(path)
+
+    straight_stats = estimate_species_stats(data)
+    wrapped_stats = estimate_species_stats(
+        data, wrap=True, world_size=(10.0, 10.0)
+    )
+
+    assert straight_stats["fly"]["speed_mean"] == pytest.approx(16.0)
+    assert wrapped_stats["fly"]["speed_mean"] == pytest.approx(4.0)
+    assert wrapped_stats["fly"]["acceleration_mean"] == pytest.approx(0.0)
+
+
 def test_single_sample_velocity_derivation_stays_zero(tmp_path):
     path = tmp_path / "single.csv"
     path.write_text(
