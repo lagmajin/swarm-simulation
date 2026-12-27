@@ -282,8 +282,10 @@ def estimate_species_stats(
         frame = data.frames[step]
         agent_ids = sorted(frame)
         if max_agents_nn and len(agent_ids) > max_agents_nn:
-            stride = int(np.ceil(len(agent_ids) / max_agents_nn))
-            agent_ids = agent_ids[::stride]
+            indices = np.linspace(
+                0, len(agent_ids) - 1, num=max_agents_nn
+            ).round().astype(int)
+            agent_ids = [agent_ids[int(index)] for index in indices]
         if len(agent_ids) < 2:
             continue
         positions = np.array([frame[agent_id][0] for agent_id in agent_ids])

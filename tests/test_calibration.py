@@ -300,6 +300,17 @@ def test_rate_estimates_use_each_agents_actual_elapsed_time(tmp_path):
     assert stats["fly"]["acceleration_mean"] == pytest.approx(math.sqrt(2) / 0.3)
 
 
+def test_neighbour_subsampling_uses_full_requested_agent_budget(tmp_path):
+    path = tmp_path / "five_agents.csv"
+    rows = ["step,time,agent_id,species,x,y,v_x,v_y"]
+    for agent_id in range(5):
+        rows.append(f"0,0.0,{agent_id},fly,{agent_id},0,1,0")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    stats = estimate_species_stats(load_trajectory(path), max_agents_nn=4)
+    assert stats["fly"]["nearest_neighbor_n"] == 4
+
+
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
