@@ -8,7 +8,9 @@ is not an insect model and contains no wing animation.
 from __future__ import annotations
 
 import csv
+import math
 from collections import defaultdict
+from numbers import Real
 from pathlib import Path
 
 import numpy as np
@@ -33,11 +35,41 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
         required = {"step", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
         if reader.fieldnames is None or not required.issubset(reader.fieldnames):
             raise ValueError(f"trajectory must contain columns: {sorted(required)}")
-        for row in reader:
-            position = np.array([float(row["x"]), float(row["y"]), float(row["z"])])
-            velocity = np.array([float(row["v_x"]), float(row["v_y"]), float(row["v_z"])])
-            step = int(row["step"])
-            grouped[step].append((int(row["agent_id"]), position, velocity))
+        seen: set[tuple[int, int]] = set()
+        for row_number, row in enumerate(reader, start=2):
+            try:
+                step = int(row["step"])
+                agent_id = int(row["agent_id"])
+            except (TypeError, ValueError) as error:
+                raise ValueError(
+                    f"row {row_number} has invalid integer step or agent_id"
+                ) from error
+            if step < 0 or agent_id < 0:
+                raise ValueError(
+                    f"row {row_number} has negative step or agent_id"
+                )
+            key = (step, agent_id)
+            if key in seen:
+                raise ValueError(
+                    f"row {row_number} duplicates agent {agent_id} at step {step}"
+                )
+            seen.add(key)
+            try:
+                position = np.array(
+                    [float(row["x"]), float(row["y"]), float(row["z"])]
+                )
+                velocity = np.array(
+                    [float(row["v_x"]), float(row["v_y"]), float(row["v_z"])]
+                )
+            except (TypeError, ValueError) as error:
+                raise ValueError(
+                    f"row {row_number} has invalid position or velocity"
+                ) from error
+            if not np.all(np.isfinite(position)) or not np.all(np.isfinite(velocity)):
+                raise ValueError(
+                    f"row {row_number} has non-finite position or velocity"
+                )
+            grouped[step].append((agent_id, position, velocity))
     if not grouped:
         raise ValueError("trajectory contains no rows")
     for agents in grouped.values():
@@ -71,9 +103,22 @@ def _agent_vertices(position: np.ndarray, velocity: np.ndarray, radius: float) -
 
 def write_step_obj(path: Path, agents: list[tuple[int, np.ndarray, np.ndarray]], radius: float = 0.3) -> None:
     """Write one OBJ frame with one octahedron proxy per agent."""
+    if (
+        isinstance(radius, bool)
+        or not isinstance(radius, Real)
+        or not math.isfinite(radius)
+        or radius <= 0
+    ):
+        raise ValueError("radius must be finite and positive")
     lines: list[str] = []
     vertex_offset = 1
     for agent_id, position, velocity in agents:
+        position = np.asarray(position, dtype=float)
+        velocity = np.asarray(velocity, dtype=float)
+        if position.shape != (3,) or velocity.shape != (3,):
+            raise ValueError("agent position and velocity must each have 3 components")
+        if not np.all(np.isfinite(position)) or not np.all(np.isfinite(velocity)):
+            raise ValueError("agent position and velocity must be finite")
         vertices = _agent_vertices(position, velocity, radius)
         lines.extend(f"v {x:.6f} {y:.6f} {z:.6f}" for x, y, z in vertices)
         lines.append(f"o agent_{agent_id}")

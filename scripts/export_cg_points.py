@@ -8,6 +8,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 
 from swarm_sim.cg_export import export_trajectory_obj
@@ -23,8 +24,8 @@ def main() -> None:
     )
     parser.add_argument("--radius", type=float, default=0.3)
     args = parser.parse_args()
-    if args.radius <= 0:
-        raise SystemExit("--radius must be positive")
+    if not math.isfinite(args.radius) or args.radius <= 0:
+        raise SystemExit("--radius must be finite and positive")
     outputs = export_trajectory_obj(args.trajectory, args.output, radius=args.radius)
     print(f"exported {len(outputs)} OBJ frames to {args.output}")
 

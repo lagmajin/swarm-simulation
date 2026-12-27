@@ -37,3 +37,48 @@ def test_load_3d_trajectory_rejects_2d_csv(tmp_path):
     )
     with pytest.raises(ValueError, match="must contain columns"):
         load_3d_trajectory(trajectory)
+
+
+@pytest.mark.parametrize("radius", [0.0, -0.1, float("nan"), float("inf"), True])
+def test_write_step_obj_rejects_invalid_radius(tmp_path, radius):
+    with pytest.raises(ValueError, match="radius must be finite and positive"):
+        write_step_obj(tmp_path / "bad.obj", [], radius=radius)
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        (
+            "0,0,1,2,3,1,0,0\n0,0,2,3,4,0,1,0",
+            "duplicates agent 0 at step 0",
+        ),
+        (
+            "0,0,nan,2,3,1,0,0",
+            "non-finite position or velocity",
+        ),
+        (
+            "-1,0,1,2,3,1,0,0",
+            "negative step or agent_id",
+        ),
+    ],
+)
+def test_load_3d_trajectory_rejects_invalid_samples(tmp_path, rows, message):
+    trajectory = tmp_path / "invalid.csv"
+    trajectory.write_text(
+        "step,agent_id,x,y,z,v_x,v_y,v_z\n" + rows + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=message):
+        load_3d_trajectory(trajectory)
+
+
+@pytest.mark.parametrize(
+    ("position", "velocity", "message"),
+    [
+        (np.array([0.0, 1.0]), np.zeros(3), "must each have 3 components"),
+        (np.array([0.0, float("nan"), 1.0]), np.zeros(3), "must be finite"),
+    ],
+)
+def test_write_step_obj_rejects_invalid_agent_vectors(tmp_path, position, velocity, message):
+    with pytest.raises(ValueError, match=message):
+        write_step_obj(tmp_path / "bad.obj", [(0, position, velocity)])
