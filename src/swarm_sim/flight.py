@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from swarm_sim.cg_animation import deterministic_phase
 from swarm_sim.species import FLY, MOSQUITO, assign_species
 
 
@@ -49,6 +50,16 @@ class FlightParams:
     predator_max_acceleration: float = 0.6
     avoidance_weight: float = 1.0
     avoidance_radius: float = 10.0
+    # Optional leaders: a deterministic subset ignores follower attraction
+    # and steers toward a moving waypoint; followers within their perception
+    # radius steer toward their nearest leader.
+    leader_enabled: bool = False
+    leader_fraction: float = 0.05
+    leader_seed: int = 7
+    leader_follow_weight: float = 0.6
+    leader_waypoint_weight: float = 0.3
+    leader_waypoint_radius_fraction: float = 0.25
+    leader_waypoint_speed: float = 0.2
 
     def __post_init__(self) -> None:
         if self.dimensions not in (2, 3):
@@ -81,6 +92,14 @@ class FlightParams:
             raise ValueError("predator speed and acceleration must be positive")
         if self.avoidance_radius <= 0 or self.avoidance_weight < 0:
             raise ValueError("avoidance radius must be positive and weight non-negative")
+        if not 0.0 <= self.leader_fraction <= 1.0:
+            raise ValueError("leader_fraction must be in [0, 1]")
+        if self.leader_follow_weight < 0 or self.leader_waypoint_weight < 0:
+            raise ValueError("leader weights must be non-negative")
+        if not 0.0 < self.leader_waypoint_radius_fraction <= 1.0:
+            raise ValueError("leader_waypoint_radius_fraction must be in (0, 1]")
+        if self.leader_waypoint_speed < 0:
+            raise ValueError("leader_waypoint_speed must be non-negative")
 
 
 def pairwise_deltas(positions: np.ndarray, world_size: tuple[float, ...], wrap: bool) -> np.ndarray:
@@ -109,6 +128,7 @@ class FlightSimulation:
         self.velocities = directions * speeds
         self.agent_ids = np.arange(p.n, dtype=np.int64)
         self._init_species_parameters()
+        self._init_leader_parameters()
         if p.predator_enabled:
             start = 0.15 * np.asarray(p.world_size, dtype=float)
             centre = 0.5 * np.asarray(p.world_size, dtype=float)
@@ -151,6 +171,37 @@ class FlightSimulation:
             self.perceptions = np.full(p.n, p.perception)
             self.separation_radii = np.full(p.n, p.separation_radius)
 
+    def _init_leader_parameters(self) -> None:
+        p = self.params
+        if p.leader_enabled:
+            phases = np.array(
+                [
+                    deterministic_phase(i, p.leader_seed) / (2.0 * np.pi)
+                    for i in range(p.n)
+                ]
+            )
+            self.leader_mask = phases < p.leader_fraction
+            self.agent_roles = [
+                "leader" if is_leader else "follower" for is_leader in self.leader_mask
+            ]
+        else:
+            self.leader_mask = np.zeros(p.n, dtype=bool)
+            self.agent_roles = ["none"] * p.n
+
+    def _leader_waypoint(self) -> np.ndarray:
+        """Moving waypoint followed by leaders: an orbit around the centre."""
+        p = self.params
+        size = np.asarray(p.world_size, dtype=float)
+        centre = size / 2.0
+        radius = p.leader_waypoint_radius_fraction * min(size[0], size[1])
+        angle = p.leader_waypoint_speed * (self.steps * p.dt)
+        waypoint = centre.copy()
+        waypoint[0] = centre[0] + radius * np.cos(angle)
+        waypoint[1] = centre[1] + radius * np.sin(angle)
+        if p.dimensions == 3:
+            waypoint[2] = centre[2] + 0.15 * size[2] * np.sin(0.7 * angle)
+        return waypoint
+
     def step(self) -> None:
         p = self.params
         delta = pairwise_deltas(self.positions, p.world_size, p.boundary == "wrap")
@@ -187,6 +238,33 @@ class FlightSimulation:
             distance_to_predator = np.maximum(np.linalg.norm(relative, axis=1, keepdims=True), 1e-12)
             falloff = np.clip(1.0 - distance_to_predator / p.avoidance_radius, 0.0, None)
             accel += p.avoidance_weight * falloff * (-relative / distance_to_predator)
+
+        if p.leader_enabled and self.leader_mask.any():
+            leader_positions = self.positions[self.leader_mask]
+            relative_to_leader = leader_positions[None, :, :] - self.positions[:, None, :]
+            if p.boundary == "wrap":
+                size = np.asarray(p.world_size, dtype=float)
+                relative_to_leader = (
+                    relative_to_leader + size / 2
+                ) % size - size / 2
+            dist_to_leader = np.linalg.norm(relative_to_leader, axis=-1)
+            nearest_index = np.argmin(dist_to_leader, axis=1, keepdims=True)
+            nearest_delta = np.take_along_axis(
+                relative_to_leader, nearest_index[:, :, None], axis=1
+            )[:, 0, :]
+            nearest_distance = np.take_along_axis(
+                dist_to_leader, nearest_index, axis=1
+            )[:, 0]
+            unit = nearest_delta / np.maximum(nearest_distance[:, None], 1e-12)
+            falloff = np.clip(
+                1.0 - nearest_distance / self.perceptions, 0.0, None
+            )[:, None]
+            follower_term = p.leader_follow_weight * falloff * unit
+            accel += np.where(self.leader_mask[:, None], 0.0, follower_term)
+            waypoint_term = p.leader_waypoint_weight * (
+                self._leader_waypoint() - self.positions
+            )
+            accel += np.where(self.leader_mask[:, None], waypoint_term, 0.0)
 
         if p.wind is not None:
             # Wind is a ground-frame drift; steering is based on commanded velocity.
@@ -278,11 +356,34 @@ class FlightSimulation:
             within_avoidance = float((predator_distance < self.params.avoidance_radius).mean())
         else:
             predator_mean = predator_min = within_avoidance = float("nan")
+        leader_count = float(self.leader_mask.sum())
+        if self.params.leader_enabled and self.leader_mask.any() and (~self.leader_mask).any():
+            leader_positions = self.positions[self.leader_mask]
+            relative_to_leader = leader_positions[None, :, :] - self.positions[:, None, :]
+            if self.params.boundary == "wrap":
+                world_size = np.asarray(self.params.world_size, dtype=float)
+                relative_to_leader = (
+                    relative_to_leader + world_size / 2
+                ) % world_size - world_size / 2
+            leader_nearest = np.linalg.norm(relative_to_leader, axis=-1).min(axis=1)
+            follower_nearest = leader_nearest[~self.leader_mask]
+            leader_distance_mean = float(follower_nearest.mean())
+            leader_reach_fraction = float(
+                (
+                    follower_nearest
+                    < self.perceptions[~self.leader_mask]
+                ).mean()
+            )
+        else:
+            leader_distance_mean = leader_reach_fraction = float("nan")
         return {
             "step": float(self.steps),
             "predator_distance_mean": predator_mean,
             "predator_distance_min": predator_min,
             "within_avoidance_fraction": within_avoidance,
+            "leader_count": leader_count,
+            "leader_distance_mean": leader_distance_mean,
+            "leader_reach_fraction": leader_reach_fraction,
             "polarization": float(aligned),
             "mean_speed": float(speed.mean()),
             "mean_nearest_distance": float(nearest.mean()),

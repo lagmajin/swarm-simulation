@@ -68,7 +68,16 @@ def main() -> None:
     ).open("w", newline="", encoding="utf-8") as metrics_file:
         trajectory = csv.writer(trajectory_file)
         trajectory.writerow(
-            ["run_id", "step", "time", "agent_id", "species", *dim_names, *[f"v_{d}" for d in dim_names]]
+            [
+                "run_id",
+                "step",
+                "time",
+                "agent_id",
+                "species",
+                "role",
+                *dim_names,
+                *[f"v_{d}" for d in dim_names],
+            ]
         )
         metrics = csv.DictWriter(
             metrics_file,
@@ -77,6 +86,9 @@ def main() -> None:
                 "predator_distance_mean",
                 "predator_distance_min",
                 "within_avoidance_fraction",
+                "leader_count",
+                "leader_distance_mean",
+                "leader_reach_fraction",
                 "polarization",
                 "mean_speed",
                 "mean_nearest_distance",
@@ -89,8 +101,8 @@ def main() -> None:
             metrics.writerow(sim.metrics())
             if step % args.snapshot_every == 0:
                 time = step * params.dt
-                for agent_id, (position, velocity, species) in enumerate(
-                    zip(sim.positions, sim.velocities, sim.agent_species)
+                for agent_id, (position, velocity, species, role) in enumerate(
+                    zip(sim.positions, sim.velocities, sim.agent_species, sim.agent_roles)
                 ):
                     trajectory.writerow(
                         [
@@ -99,6 +111,7 @@ def main() -> None:
                             time,
                             agent_id,
                             species,
+                            role,
                             *position.tolist(),
                             *velocity.tolist(),
                         ]

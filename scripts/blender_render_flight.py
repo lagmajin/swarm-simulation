@@ -68,6 +68,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
                     "time": float(row["time"]),
                     "id": int(row["agent_id"]),
                     "species": (row.get("species") or "").strip() or None,
+                    "role": (row.get("role") or "").strip() or None,
                     "pos": Vector((float(row["x"]), float(row["y"]), float(row["z"]))),
                     "vel": Vector((float(row["v_x"]), float(row["v_y"]), float(row["v_z"]))),
                 }
@@ -455,11 +456,15 @@ def main() -> None:
     agent_ids = sorted({row["id"] for step in steps for row in data[step]})[: args.agents]
     # A species recorded in the trajectory wins; otherwise assign by mode.
     recorded_species: dict[int, str] = {}
+    recorded_roles: dict[int, str] = {}
     for step in steps:
         for row in data[step]:
             recorded = row.get("species")
             if recorded in PROFILES and row["id"] not in recorded_species:
                 recorded_species[row["id"]] = recorded
+            role = row.get("role")
+            if role and row["id"] not in recorded_roles:
+                recorded_roles[row["id"]] = role
     species_by_agent = {
         agent_id: recorded_species.get(
             agent_id,
@@ -480,6 +485,11 @@ def main() -> None:
         )
         for agent_id in agent_ids
     }
+    # Leaders are drawn larger so their role is readable in a crowd; this is
+    # a presentation cue, not a simulated size difference.
+    for agent_id, (parent, _wing_l, _wing_r) in insects.items():
+        if recorded_roles.get(agent_id) == "leader":
+            parent.scale = tuple(scale * 1.35 for scale in parent.scale)
 
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
     for step in steps:

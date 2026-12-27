@@ -180,6 +180,93 @@ def test_invalid_predator_params_raise():
         FlightParams(predator_enabled=True, avoidance_weight=-1.0)
 
 
+def _leader_test_sims():
+    common = dict(
+        n=2,
+        dimensions=2,
+        world_size=(20.0, 20.0),
+        boundary="open",
+        min_speed=0.5,
+        max_speed=2.0,
+        noise=0.0,
+        separation_weight=0.0,
+        dt=0.5,
+        leader_follow_weight=2.0,
+    )
+    sims = []
+    for enabled in (False, True):
+        sim = FlightSimulation(
+            FlightParams(leader_enabled=enabled, leader_fraction=0.5, **common),
+            seed=11,
+        )
+        sim.positions[:] = [[15.0, 10.0], [10.0, 10.0]]
+        sim.velocities[:] = [[0.0, 1.0], [-1.0, 0.0]]
+        if enabled:
+            sim.leader_mask = np.array([True, False])
+            sim.agent_roles = ["leader", "follower"]
+        sims.append(sim)
+    return sims
+
+
+def test_leader_attraction_pulls_follower_toward_leader():
+    absent, present = _leader_test_sims()
+    absent.step()
+    present.step()
+    # Follower (agent 1) starts moving away from the leader at +x; the
+    # leader-following term should increase its x-velocity relative to absent.
+    assert present.velocities[1, 0] > absent.velocities[1, 0]
+
+
+def test_leader_assignment_endpoints_and_metrics():
+    none_sim = FlightSimulation(
+        FlightParams(n=20, dimensions=2, leader_enabled=True, leader_fraction=0.0),
+        seed=2,
+    )
+    assert not none_sim.leader_mask.any()
+    assert math.isnan(none_sim.metrics()["leader_distance_mean"])
+
+    all_sim = FlightSimulation(
+        FlightParams(n=20, dimensions=2, leader_enabled=True, leader_fraction=1.0),
+        seed=2,
+    )
+    assert all_sim.leader_mask.all()
+    assert all_sim.metrics()["leader_count"] == 20.0
+
+    disabled = FlightSimulation(FlightParams(n=20, dimensions=2), seed=2)
+    assert disabled.metrics()["leader_count"] == 0.0
+    assert disabled.agent_roles == ["none"] * 20
+
+
+def test_leader_metrics_do_not_corrupt_nearest_neighbor():
+    sim = FlightSimulation(
+        FlightParams(
+            n=30,
+            dimensions=2,
+            leader_enabled=True,
+            leader_fraction=0.2,
+        ),
+        seed=9,
+    )
+    for _ in range(5):
+        sim.step()
+    delta = pairwise_deltas(sim.positions, sim.params.world_size, wrap=False)
+    distance = np.linalg.norm(delta, axis=-1)
+    np.fill_diagonal(distance, np.inf)
+    expected = float(distance.min(axis=1).mean())
+    assert sim.metrics()["mean_nearest_distance"] == pytest.approx(expected)
+
+
+def test_invalid_leader_params_raise():
+    with pytest.raises(ValueError):
+        FlightParams(leader_enabled=True, leader_fraction=1.5)
+    with pytest.raises(ValueError):
+        FlightParams(leader_enabled=True, leader_follow_weight=-0.1)
+    with pytest.raises(ValueError):
+        FlightParams(leader_enabled=True, leader_waypoint_radius_fraction=0.0)
+    with pytest.raises(ValueError):
+        FlightParams(leader_enabled=True, leader_waypoint_speed=-1.0)
+
+
 def test_invalid_dimensions_and_boundary_raise():
     with pytest.raises(ValueError):
         FlightParams(dimensions=4)
