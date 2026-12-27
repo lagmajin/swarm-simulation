@@ -46,17 +46,26 @@ def _predator_position(path: Path, step: int, dimensions: int) -> np.ndarray:
             )
 
         found: np.ndarray | None = None
+        seen_steps: set[int] = set()
         for row_number, row in enumerate(reader, start=2):
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(
+                    f"predator trajectory row {row_number} has a different "
+                    "number of values than the header"
+                )
             try:
                 row_step = int(row["step"])
             except (KeyError, TypeError, ValueError) as error:
                 raise ValueError(
                     f"predator trajectory row {row_number} has invalid step"
                 ) from error
-            if row_step != step:
-                continue
-            if found is not None:
-                raise ValueError(f"predator trajectory duplicates step {step}")
+            if row_step < 0:
+                raise ValueError(
+                    f"predator trajectory row {row_number} has negative step"
+                )
+            if row_step in seen_steps:
+                raise ValueError(f"predator trajectory duplicates step {row_step}")
+            seen_steps.add(row_step)
             try:
                 position = np.asarray(
                     [float(row[axis]) for axis in (("x", "y", "z") if has_z else ("x", "y"))],
@@ -68,9 +77,10 @@ def _predator_position(path: Path, step: int, dimensions: int) -> np.ndarray:
                 ) from error
             if not np.all(np.isfinite(position)):
                 raise ValueError(
-                    f"predator trajectory step {step} position must be finite"
+                    f"predator trajectory step {row_step} position must be finite"
                 )
-            found = position
+            if row_step == step:
+                found = position
     if found is None:
         raise ValueError(f"predator trajectory has no sample at step {step}")
     return found

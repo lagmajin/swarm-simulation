@@ -114,6 +114,37 @@ def test_render_flight_preview_rejects_dimension_mismatch(tmp_path):
         )
 
 
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        (
+            "step,time,x,y,z,v_x,v_y,v_z\n0,0,3,3,3,0,0,0\n1,1,nan,3,3,0,0,0\n",
+            "step 1 position must be finite",
+        ),
+        (
+            "step,time,x,y,z,v_x,v_y,v_z\n0,0,3,3,3,0,0,0\n1,1,3,3\n",
+            "row 3 has a different number of values",
+        ),
+        (
+            "step,time,x,y,z,v_x,v_y,v_z\n0,0,3,3,3,0,0,0\n1,1,3,3,3,0,0,0\n1,2,4,4,4,0,0,0\n",
+            "duplicates step 1",
+        ),
+    ],
+)
+def test_preview_rejects_invalid_predator_rows_even_outside_requested_step(
+    tmp_path, rows, message
+):
+    trajectory = tmp_path / "trajectory.csv"
+    predator = tmp_path / "predator.csv"
+    write_trajectory(trajectory)
+    predator.write_text(rows, encoding="utf-8")
+
+    with pytest.raises(ValueError, match=message):
+        render_flight_preview(
+            trajectory, tmp_path / "preview.png", step=0, predator_path=predator
+        )
+
+
 def test_render_flight_preview_rejects_missing_step(tmp_path):
     trajectory = tmp_path / "trajectory.csv"
     write_trajectory(trajectory)
