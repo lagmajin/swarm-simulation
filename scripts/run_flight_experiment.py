@@ -52,6 +52,17 @@ def main() -> None:
     }
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     dim_names = ("x", "y", "z")[: params.dimensions]
+    predator_file = (
+        (out / "predator.csv").open("w", newline="", encoding="utf-8")
+        if params.predator_enabled
+        else None
+    )
+    predator_writer = None
+    if predator_file is not None:
+        predator_writer = csv.writer(predator_file)
+        predator_writer.writerow(
+            ["step", "time", *dim_names, *[f"v_{d}" for d in dim_names]]
+        )
     with (out / "trajectory.csv").open("w", newline="", encoding="utf-8") as trajectory_file, (
         out / "metrics.csv"
     ).open("w", newline="", encoding="utf-8") as metrics_file:
@@ -63,6 +74,9 @@ def main() -> None:
             metrics_file,
             fieldnames=[
                 "step",
+                "predator_distance_mean",
+                "predator_distance_min",
+                "within_avoidance_fraction",
                 "polarization",
                 "mean_speed",
                 "mean_nearest_distance",
@@ -89,8 +103,19 @@ def main() -> None:
                             *velocity.tolist(),
                         ]
                     )
+            if predator_writer is not None:
+                predator_writer.writerow(
+                    [
+                        step,
+                        step * params.dt,
+                        *sim.predator_positions[0].tolist(),
+                        *sim.predator_velocities[0].tolist(),
+                    ]
+                )
             if step < args.steps:
                 sim.step()
+    if predator_file is not None:
+        predator_file.close()
     print(f"saved trajectories and metrics to {out}")
     print(f"final: {sim.metrics()}")
 

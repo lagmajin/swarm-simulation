@@ -42,6 +42,13 @@ class FlightParams:
     species_mode: str = "uniform"
     mosquito_fraction: float = 0.35
     species_seed: int = 0
+    # Optional predator: pursues the nearest prey; prey within
+    # ``avoidance_radius`` receive an away-from-predator steering term.
+    predator_enabled: bool = False
+    predator_speed: float = 2.2
+    predator_max_acceleration: float = 0.6
+    avoidance_weight: float = 1.0
+    avoidance_radius: float = 10.0
 
     def __post_init__(self) -> None:
         if self.dimensions not in (2, 3):
@@ -70,6 +77,10 @@ class FlightParams:
             raise ValueError("species_mode must be 'uniform' or 'mixed'")
         if not 0.0 <= self.mosquito_fraction <= 1.0:
             raise ValueError("mosquito_fraction must be in [0, 1]")
+        if self.predator_speed <= 0 or self.predator_max_acceleration <= 0:
+            raise ValueError("predator speed and acceleration must be positive")
+        if self.avoidance_radius <= 0 or self.avoidance_weight < 0:
+            raise ValueError("avoidance radius must be positive and weight non-negative")
 
 
 def pairwise_deltas(positions: np.ndarray, world_size: tuple[float, ...], wrap: bool) -> np.ndarray:
@@ -98,6 +109,16 @@ class FlightSimulation:
         self.velocities = directions * speeds
         self.agent_ids = np.arange(p.n, dtype=np.int64)
         self._init_species_parameters()
+        if p.predator_enabled:
+            start = 0.15 * np.asarray(p.world_size, dtype=float)
+            centre = 0.5 * np.asarray(p.world_size, dtype=float)
+            heading = centre - start
+            heading /= max(np.linalg.norm(heading), 1e-12)
+            self.predator_positions = start.reshape(1, -1)
+            self.predator_velocities = (heading * (0.8 * p.predator_speed)).reshape(1, -1)
+        else:
+            self.predator_positions = np.empty((0, p.dimensions))
+            self.predator_velocities = np.empty((0, p.dimensions))
 
     def _init_species_parameters(self) -> None:
         p = self.params
@@ -158,6 +179,15 @@ class FlightSimulation:
                 target_delta = (target_delta + size / 2) % size - size / 2
             accel += p.target_weight * target_delta
 
+        if p.predator_enabled:
+            relative = self.predator_positions[0] - self.positions
+            if p.boundary == "wrap":
+                size = np.asarray(p.world_size, dtype=float)
+                relative = (relative + size / 2) % size - size / 2
+            distance_to_predator = np.maximum(np.linalg.norm(relative, axis=1, keepdims=True), 1e-12)
+            falloff = np.clip(1.0 - distance_to_predator / p.avoidance_radius, 0.0, None)
+            accel += p.avoidance_weight * falloff * (-relative / distance_to_predator)
+
         if p.wind is not None:
             # Wind is a ground-frame drift; steering is based on commanded velocity.
             wind = np.asarray(p.wind)
@@ -185,20 +215,48 @@ class FlightSimulation:
         self.velocities = velocity
         self.positions = self.positions + (self.velocities + wind) * p.dt
         self._apply_boundary()
+        if p.predator_enabled:
+            self._step_predator()
         self.steps += 1
 
+    def _step_predator(self) -> None:
+        """Move the predator toward its nearest prey (greedy pursuit)."""
+        p = self.params
+        relative = self.positions - self.predator_positions
+        if p.boundary == "wrap":
+            size = np.asarray(p.world_size, dtype=float)
+            relative = (relative + size / 2) % size - size / 2
+        nearest = int(np.argmin(np.linalg.norm(relative, axis=1)))
+        direction = relative[nearest]
+        norm = max(np.linalg.norm(direction), 1e-12)
+        desired = (direction / norm) * p.predator_speed
+        steering = desired - self.predator_velocities[0]
+        steering_norm = max(np.linalg.norm(steering), 1e-12)
+        accel = steering * min(1.0, p.predator_max_acceleration / steering_norm)
+        velocity = self.predator_velocities[0] + accel * p.dt
+        speed = max(np.linalg.norm(velocity), 1e-12)
+        velocity *= min(1.0, p.predator_speed / speed)
+        self.predator_velocities = velocity.reshape(1, -1)
+        self.predator_positions = self.predator_positions + self.predator_velocities * p.dt
+        self._apply_boundary_to(self.predator_positions, self.predator_velocities)
+
     def _apply_boundary(self) -> None:
+        self._apply_boundary_to(self.positions, self.velocities)
+
+    def _apply_boundary_to(self, positions: np.ndarray, velocities: np.ndarray) -> None:
+        if len(positions) == 0:
+            return
         p = self.params
         size = np.asarray(p.world_size)
         if p.boundary == "wrap":
-            self.positions %= size
+            positions %= size
         elif p.boundary == "reflect":
             # Repeated reflection handles a step that crosses more than one wall.
-            folded = np.mod(self.positions, 2 * size)
+            folded = np.mod(positions, 2 * size)
             reflected = np.where(folded <= size, folded, 2 * size - folded)
-            crossed = (self.positions < 0) | (self.positions > size)
-            self.velocities[crossed] *= -1
-            self.positions = reflected
+            crossed = (positions < 0) | (positions > size)
+            velocities[crossed] *= -1
+            positions[:] = reflected
         # "open" intentionally leaves escaped points outside the observation box.
 
     def metrics(self) -> dict[str, float]:
@@ -209,8 +267,22 @@ class FlightSimulation:
         np.fill_diagonal(distance, np.inf)
         nearest = distance.min(axis=1)
         inside = np.all((self.positions >= 0) & (self.positions <= np.asarray(self.params.world_size)), axis=1)
+        if self.params.predator_enabled:
+            relative = self.predator_positions[0] - self.positions
+            if self.params.boundary == "wrap":
+                world_size = np.asarray(self.params.world_size, dtype=float)
+                relative = (relative + world_size / 2) % world_size - world_size / 2
+            predator_distance = np.linalg.norm(relative, axis=1)
+            predator_mean = float(predator_distance.mean())
+            predator_min = float(predator_distance.min())
+            within_avoidance = float((predator_distance < self.params.avoidance_radius).mean())
+        else:
+            predator_mean = predator_min = within_avoidance = float("nan")
         return {
             "step": float(self.steps),
+            "predator_distance_mean": predator_mean,
+            "predator_distance_min": predator_min,
+            "within_avoidance_fraction": within_avoidance,
             "polarization": float(aligned),
             "mean_speed": float(speed.mean()),
             "mean_nearest_distance": float(nearest.mean()),

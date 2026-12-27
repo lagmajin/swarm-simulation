@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 import pytest
 
@@ -114,6 +116,68 @@ def test_invalid_species_mode_raises():
         FlightParams(species_mode="all")
     with pytest.raises(ValueError):
         FlightParams(species_mode="mixed", mosquito_fraction=2.0)
+
+
+def _predator_test_sims():
+    common = dict(
+        n=1,
+        dimensions=2,
+        world_size=(20.0, 20.0),
+        boundary="open",
+        min_speed=0.5,
+        max_speed=2.0,
+        noise=0.0,
+        separation_weight=0.0,
+        dt=0.5,
+        avoidance_radius=10.0,
+    )
+    sims = []
+    for enabled in (False, True):
+        sim = FlightSimulation(
+            FlightParams(predator_enabled=enabled, **common), seed=3
+        )
+        sim.positions[:] = [10.0, 10.0]
+        sim.velocities[:] = [1.0, 0.0]
+        if enabled:
+            sim.predator_positions[:] = [11.0, 10.0]
+            sim.predator_velocities[:] = [0.0, 0.0]
+        sims.append(sim)
+    return sims
+
+
+def test_predator_avoidance_slows_prey_fleeing_toward_it():
+    absent, present = _predator_test_sims()
+    absent.step()
+    present.step()
+    assert present.velocities[0, 0] < absent.velocities[0, 0]
+    metrics = present.metrics()
+    assert metrics["predator_distance_min"] < 10.0
+    assert metrics["within_avoidance_fraction"] == pytest.approx(1.0)
+
+
+def test_predator_moves_and_metrics_report_nan_when_absent():
+    sim = FlightSimulation(
+        FlightParams(n=10, dimensions=2, predator_enabled=True), seed=4
+    )
+    start = sim.predator_positions.copy()
+    for _ in range(10):
+        sim.step()
+    assert np.all(np.isfinite(sim.predator_positions))
+    assert not np.allclose(sim.predator_positions, start)
+    speed = np.linalg.norm(sim.predator_velocities, axis=1)
+    assert np.all(speed <= sim.params.predator_speed + 1e-9)
+
+    absent = FlightSimulation(FlightParams(n=10, dimensions=2), seed=4)
+    assert math.isnan(absent.metrics()["predator_distance_mean"])
+
+
+def test_invalid_predator_params_raise():
+    with pytest.raises(ValueError):
+        FlightParams(predator_enabled=True, predator_speed=0.0)
+    with pytest.raises(ValueError):
+        FlightParams(predator_enabled=True, avoidance_radius=0.0)
+    with pytest.raises(ValueError):
+        FlightParams(predator_enabled=True, avoidance_weight=-1.0)
 
 
 def test_invalid_dimensions_and_boundary_raise():

@@ -46,6 +46,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--height", type=int, default=540)
     parser.add_argument("--flap-hz", type=float, default=None, help="override species flap frequencies when set")
     parser.add_argument("--species-mode", choices=("mixed", "fly", "mosquito"), default="mixed")
+    parser.add_argument("--predator-trajectory", type=Path, default=None, help="optional predator.csv from run_flight_experiment.py")
     parser.add_argument("--mosquito-fraction", type=float, default=0.35)
     parser.add_argument("--camera-scale", type=float, default=1.0, help="multiply the default camera distance (smaller = closer)")
     parser.add_argument("--seed", type=int, default=0)
@@ -72,6 +73,29 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
                 }
             )
     return dict(grouped)
+
+
+def load_predator_trajectory(path: Path) -> dict[int, dict]:
+    """Load predator.csv written by run_flight_experiment.py."""
+    frames: dict[int, dict] = {}
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        required = {"step", "time", "x", "y", "v_x", "v_y"}
+        if reader.fieldnames is None or not required.issubset(reader.fieldnames):
+            raise ValueError(f"predator trajectory must contain columns: {sorted(required)}")
+        for row in reader:
+            position = Vector(
+                (float(row["x"]), float(row["y"]), float(row["z"]) if "z" in row else 0.0)
+            )
+            velocity = Vector(
+                (float(row["v_x"]), float(row["v_y"]), float(row["v_z"]) if "v_z" in row else 0.0)
+            )
+            frames[int(row["step"])] = {
+                "time": float(row["time"]),
+                "pos": position,
+                "vel": velocity,
+            }
+    return frames
 
 
 def ellipsoid_mesh(name: str, radii: tuple[float, float, float], segments: int = 14, rings: int = 9) -> bpy.types.Mesh:
@@ -489,6 +513,48 @@ def main() -> None:
                     math.radians(-12 if side == "left" else 12),
                 )
                 wing.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+    if args.predator_trajectory is not None:
+        predator_data = load_predator_trajectory(args.predator_trajectory)
+        predator_profile = PROFILES["mosquito"]
+        predator_meshes, predator_materials = make_species_assets(predator_profile)
+        for key in ("body", "abdomen", "leg"):
+            principled = predator_materials[key].node_tree.nodes["Principled BSDF"]
+            # Banded body/abdomen materials feed Base Color from a ramp, so
+            # recolour both the principled default and the ramp endpoints.
+            principled.inputs["Base Color"].default_value = (0.16, 0.02, 0.02, 1.0)
+            for node in predator_materials[key].node_tree.nodes:
+                if node.type == "VALTORGB":
+                    for element in node.color_ramp.elements:
+                        element.color = (0.10, 0.015, 0.015, 1.0)
+        predator_parent, predator_wing_l, predator_wing_r = build_insect(
+            9999,
+            predator_meshes,
+            predator_materials,
+            bpy.context.collection,
+            predator_profile,
+        )
+        predator_parent.scale = tuple(scale * 2.6 for scale in predator_parent.scale)
+        for step in steps:
+            row = predator_data.get(step)
+            if row is None:
+                continue
+            predator_parent.location = (row["pos"] - CENTER) * SCALE
+            if row["vel"].length > 1e-9:
+                predator_parent.rotation_quaternion = row["vel"].to_track_quat("X", "Z")
+            predator_parent.keyframe_insert(data_path="location", frame=step)
+            predator_parent.keyframe_insert(data_path="rotation_quaternion", frame=step)
+            for wing, side in ((predator_wing_l, "left"), (predator_wing_r, "right")):
+                wing.rotation_euler = (
+                    wing_flap_angle(
+                        row["time"], 9999, side,
+                        flap_frequency_hz=14.0, amplitude=0.7, base_angle=0.1,
+                        seed=args.seed,
+                    ),
+                    0.0,
+                    math.radians(-12 if side == "left" else 12),
+                )
+                wing.keyframe_insert(data_path="rotation_euler", frame=step)
 
     args.output_dir = args.output_dir.resolve()
     args.output_dir.mkdir(parents=True, exist_ok=True)

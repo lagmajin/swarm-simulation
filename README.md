@@ -88,6 +88,7 @@ scripts/export_cg_points.py     # 3D軌跡をステップ別OBJプロキシへ�
 scripts/blender_render_flight.py # Blenderで昆虫群集をレンダリング(静止画/MP4)
 scripts/run_species_ablation.py # ハエのみ/蚊のみ/混合の種別アブレーション
 scripts/calibrate_species.py    # 実測形式CSVから種別統計を推定しプロファイルと比較
+scripts/run_predator_ablation.py # 捕食者あり/なしのアブレーション
 experiments/default.json    # 実験パラメータ
 experiments/flying_*.json   # 2D/3D点群の初期設定
 tests/                      # pytest
