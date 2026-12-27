@@ -30,6 +30,7 @@ import argparse
 import csv
 import json
 import math
+import math
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -57,7 +58,13 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
             key = (row["id"] or "").strip()
             if not key:
                 raise ValueError(f"{path.name}: row {row_number} has an empty id")
-            when = datetime.fromisoformat((row["datetime"] or "").strip())
+            try:
+                when = datetime.fromisoformat((row["datetime"] or "").strip())
+            except ValueError as error:
+                raise ValueError(
+                    f"{path.name}: row {row_number} has invalid datetime "
+                    f"{row.get('datetime')!r}"
+                ) from error
             sample_key = (key, when)
             if sample_key in seen_samples:
                 raise ValueError(
@@ -67,13 +74,22 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
             seen_samples.add(sample_key)
             if key not in agent_ids:
                 agent_ids[key] = len(agent_ids)
-            position = np.array(
-                [
-                    float(row["x_cm"]) / 100.0,
-                    float(row["y_cm"]) / 100.0,
-                    float(row["z_cm"]) / 100.0,
-                ]
-            )
+            coordinates = []
+            for column in ("x_cm", "y_cm", "z_cm"):
+                try:
+                    value = float(row[column])
+                except (TypeError, ValueError) as error:
+                    raise ValueError(
+                        f"{path.name}: row {row_number} has invalid {column} "
+                        f"{row.get(column)!r}"
+                    ) from error
+                if not math.isfinite(value):
+                    raise ValueError(
+                        f"{path.name}: row {row_number} has non-finite {column} "
+                        f"{row.get(column)!r}"
+                    )
+                coordinates.append(value / 100.0)
+            position = np.array(coordinates)
             records.append((when, agent_ids[key], position))
     return records
 

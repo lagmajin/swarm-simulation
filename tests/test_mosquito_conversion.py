@@ -124,3 +124,28 @@ def test_converter_rejects_empty_or_duplicate_source_identity(tmp_path, samples,
     with pytest.raises(ValueError, match=message):
         module.convert_source(source, output)
     assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        (
+            "a,not-a-date,0,0,100,1,0,0",
+            "row 2 has invalid datetime",
+        ),
+        (
+            "a,2025-01-31 17:00:00.000000,not-a-number,0,100,1,0,0",
+            "row 2 has invalid x_cm",
+        ),
+        (
+            "a,2025-01-31 17:00:00.000000,nan,0,100,1,0,0",
+            "row 2 has non-finite x_cm",
+        ),
+    ],
+)
+def test_converter_reports_source_row_for_invalid_measurements(tmp_path, row, message):
+    source = tmp_path / "bad_measurement.csv"
+    header = "id,datetime,x_cm,y_cm,z_cm,speed_mps,acceleration_mps2,distance_cm\n"
+    source.write_text(header + row + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        module.convert_source(source, tmp_path / "out.csv")
