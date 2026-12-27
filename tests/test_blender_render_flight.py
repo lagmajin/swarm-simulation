@@ -148,6 +148,25 @@ def test_selected_frame_range_rejects_empty_steps(monkeypatch):
         module.selected_frame_range([])
 
 
+def test_prepare_output_dir_creates_requested_directory(tmp_path, monkeypatch):
+    module = load_blender_script(monkeypatch)
+    output = tmp_path / "nested" / "renders"
+
+    prepared = module.prepare_output_dir(output)
+
+    assert prepared == output.resolve()
+    assert prepared.is_dir()
+
+
+def test_prepare_output_dir_rejects_path_occupied_by_file(tmp_path, monkeypatch):
+    module = load_blender_script(monkeypatch)
+    output = tmp_path / "render-output"
+    output.write_text("not a directory", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="cannot prepare output directory"):
+        module.prepare_output_dir(output)
+
+
 def test_predator_trajectory_rejects_duplicate_steps(tmp_path, monkeypatch):
     module = load_blender_script(monkeypatch)
     path = tmp_path / "predator.csv"

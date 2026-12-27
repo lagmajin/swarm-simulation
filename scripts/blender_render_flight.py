@@ -215,6 +215,17 @@ def selected_frame_range(steps: list[int]) -> tuple[int, int]:
     return min(steps), max(steps)
 
 
+def prepare_output_dir(path: Path) -> Path:
+    output_dir = path.resolve()
+    try:
+        output_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise SystemExit(f"cannot prepare output directory {output_dir}: {error}") from error
+    if not output_dir.is_dir():
+        raise SystemExit(f"output path is not a directory: {output_dir}")
+    return output_dir
+
+
 def load_trajectory(path: Path) -> dict[int, list[dict]]:
     grouped: dict[int, list[dict]] = defaultdict(list)
     frame_times: dict[int, float] = {}
@@ -756,6 +767,7 @@ def main() -> None:
     predator_data = load_selected_predator_frames(
         args.predator_trajectory, steps, data
     )
+    args.output_dir = prepare_output_dir(args.output_dir)
 
     clear_scene()
     setup_scene(args.width, args.height, args.camera_scale)
@@ -875,8 +887,6 @@ def main() -> None:
                 )
                 wing.keyframe_insert(data_path="rotation_euler", frame=step)
 
-    args.output_dir = args.output_dir.resolve()
-    args.output_dir.mkdir(parents=True, exist_ok=True)
     if still_steps is not None:
         for step in still_steps:
             scene.frame_set(step)
