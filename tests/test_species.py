@@ -56,3 +56,19 @@ def test_invalid_species_arguments_raise():
 def test_assignment_rejects_invalid_numeric_inputs(kwargs, message):
     with pytest.raises(ValueError, match=message):
         assign_species(**{"agent_id": 0, **kwargs})
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("body_scale", float("nan"), "body_scale must be finite"),
+        ("max_speed", float("inf"), "max_speed must be finite"),
+        ("thorax_radii", (0.2, float("nan"), 0.1), "thorax_radii values must be finite"),
+        ("wing_color", (0.2, 1.2, 0.4), "wing_color must contain three channels"),
+        ("body_color", (0.2, -0.1, 0.4), "body_color must contain three channels"),
+        ("name", " ", "species name must be a non-empty string"),
+    ],
+)
+def test_species_profile_rejects_invalid_numeric_and_color_values(field, value, message):
+    with pytest.raises(ValueError, match=message):
+        SpeciesProfile(**{**FLY.__dict__, field: value})

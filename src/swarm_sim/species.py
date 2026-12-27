@@ -11,6 +11,7 @@ are uncalibrated starting hypotheses for experiments, not measurements.
 from __future__ import annotations
 
 from dataclasses import dataclass
+
 import numpy as np
 
 from swarm_sim.cg_animation import deterministic_phase
@@ -57,6 +58,44 @@ class SpeciesProfile:
     separation_radius: float
 
     def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("species name must be a non-empty string")
+        color_fields = (
+            "body_color",
+            "abdomen_color",
+            "eye_color",
+            "wing_color",
+            "abdomen_band_color",
+            "thorax_stripe_color",
+        )
+        for name, value in self.__dict__.items():
+            if name == "name":
+                continue
+            if isinstance(value, bool):
+                raise ValueError(f"{name} must be numeric, not boolean")
+            if isinstance(value, (int, float, np.integer, np.floating)):
+                if not np.isfinite(value):
+                    raise ValueError(f"{name} must be finite")
+            elif isinstance(value, (tuple, list)):
+                if any(
+                    isinstance(component, bool)
+                    or not isinstance(
+                        component, (int, float, np.integer, np.floating)
+                    )
+                    for component in value
+                ):
+                    raise ValueError(f"{name} must contain only numeric values")
+                if not np.all(np.isfinite(value)):
+                    raise ValueError(f"{name} values must be finite")
+            else:
+                raise ValueError(f"{name} must be numeric")
+        for name in color_fields:
+            color = getattr(self, name)
+            if not isinstance(color, (tuple, list)) or len(color) != 3 or any(
+                not 0.0 <= component <= 1.0 for component in color
+            ):
+                raise ValueError(f"{name} must contain three channels in [0, 1]")
+
         positive = (
             self.body_scale,
             self.abdomen_length,
