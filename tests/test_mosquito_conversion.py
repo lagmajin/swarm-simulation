@@ -212,6 +212,19 @@ def test_regular_dt_filter_keeps_only_uniform_agents(tmp_path):
     assert set(data.species_by_agent) == {0}
 
 
+def test_regular_dt_tolerance_scales_down_for_submillisecond_intervals(tmp_path):
+    source = tmp_path / "microsecond.csv"
+    source.write_text(
+        "id,datetime,x_cm,y_cm,z_cm\n"
+        "a,2025-01-31T17:00:00.000000,0,0,100\n"
+        "a,2025-01-31T17:00:00.000001,1,0,100\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="no agents have at least two consecutive"):
+        module.convert_source(source, tmp_path / "converted.csv", regular_dt=1.5e-6)
+
+
 @pytest.mark.parametrize(
     "regular_dt",
     [0.0, -0.01, float("nan"), float("inf"), True, "0.01"],

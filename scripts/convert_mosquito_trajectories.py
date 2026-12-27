@@ -207,11 +207,16 @@ def convert_source(
         per_agent[agent_id].append((when, position))
 
     if regular_dt is not None:
+        interval_tolerance = min(1e-6, regular_dt * 1e-4)
         filtered: dict[int, list[tuple[datetime, np.ndarray]]] = {}
         for agent_id, items in per_agent.items():
             items = sorted(items, key=lambda item: item[0])
             if all(
-                abs((items[index + 1][0] - items[index][0]).total_seconds() - regular_dt) < 1e-6
+                abs(
+                    (items[index + 1][0] - items[index][0]).total_seconds()
+                    - regular_dt
+                )
+                < interval_tolerance
                 for index in range(len(items) - 1)
             ) and len(items) >= 2:
                 filtered[agent_id] = items
