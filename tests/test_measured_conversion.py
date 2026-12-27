@@ -229,6 +229,21 @@ def test_conversion_rejects_output_equal_to_source_without_truncating_it(tmp_pat
     assert source.read_bytes() == original
 
 
+def test_conversion_rejects_metadata_path_equal_to_source_without_overwriting_it(
+    tmp_path,
+):
+    source = tmp_path / "result.metadata.json"
+    write_source(source, 10)
+    original = source.read_bytes()
+    output = tmp_path / "result.csv"
+
+    with pytest.raises(ValueError, match="metadata output path must be different"):
+        module.convert_files([source], output)
+
+    assert source.read_bytes() == original
+    assert not output.exists()
+
+
 def test_conversion_validates_all_sources_before_truncating_existing_output(tmp_path):
     valid = tmp_path / "valid.csv"
     write_source(valid, 10)

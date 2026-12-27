@@ -147,8 +147,12 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
     species = species.strip()
     output = Path(output)
     resolved_output = output.resolve()
+    metadata_path = output.with_suffix(".metadata.json")
+    resolved_metadata = metadata_path.resolve()
     if any(Path(path).resolve() == resolved_output for path in paths):
         raise ValueError("output path must be different from every source CSV")
+    if any(Path(path).resolve() == resolved_metadata for path in paths):
+        raise ValueError("metadata output path must be different from every source CSV")
     source_files = [(Path(path), read_source(Path(path))) for path in paths]
     if not source_files or not any(source_rows for _path, source_rows in source_files):
         raise ValueError("at least one source trajectory row is required")
@@ -212,7 +216,6 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
         "files": file_info,
         "rows_written": rows_written,
     }
-    metadata_path = output.with_suffix(".metadata.json")
     metadata_path.write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
     return provenance
 
