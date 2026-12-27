@@ -70,6 +70,7 @@ def test_invalid_params_raise():
         ({"width": float("nan")}, "width must be finite"),
         ({"height": float("inf")}, "height must be finite"),
         ({"noise": float("-inf")}, "noise must be finite"),
+        ({"noise": -0.1}, "noise must be non-negative"),
         ({"dt": "fast"}, "dt must be numeric"),
         ({"w_alignment": True}, "w_alignment must be numeric"),
     ],

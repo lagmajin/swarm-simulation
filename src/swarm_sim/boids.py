@@ -79,6 +79,8 @@ class BoidsParams:
             raise ValueError("separation_radius must be positive")
         if not 0.0 <= self.min_speed <= self.max_speed:
             raise ValueError("require 0 <= min_speed <= max_speed")
+        if self.noise < 0:
+            raise ValueError("noise must be non-negative")
         if self.max_force <= 0:
             raise ValueError("max_force must be positive")
         if self.dt <= 0:
