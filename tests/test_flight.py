@@ -592,6 +592,15 @@ def test_flight_params_reject_nonfinite_numeric_values(kwargs, message):
 
 
 @pytest.mark.parametrize(
+    ("field", "value"),
+    [("noise", "quiet"), ("mosquito_fraction", "0.5"), ("dt", None)],
+)
+def test_flight_params_rejects_nonnumeric_scalar_values(field, value):
+    with pytest.raises(ValueError, match=f"{field} must be numeric"):
+        FlightParams(**{field: value})
+
+
+@pytest.mark.parametrize(
     ("kwargs", "message"),
     [
         ({"n": 2.5}, "n must be an integer"),

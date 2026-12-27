@@ -120,11 +120,14 @@ class FlightParams:
         for name, value in self.__dict__.items():
             if name in {"world_size", "target", "wind"}:
                 continue
+            if name in {"boundary", "species_mode", "predator_enabled", "leader_enabled"}:
+                continue
             if isinstance(value, bool) and name not in {"predator_enabled", "leader_enabled"}:
                 raise ValueError(f"{name} must be numeric, not boolean")
-            if isinstance(value, (int, float, np.integer, np.floating)):
-                if not np.isfinite(value):
-                    raise ValueError(f"{name} must be finite")
+            if not isinstance(value, (int, float, np.integer, np.floating)):
+                raise ValueError(f"{name} must be numeric")
+            if not np.isfinite(value):
+                raise ValueError(f"{name} must be finite")
         if not isinstance(self.boundary, str) or self.boundary not in {
             "reflect",
             "wrap",
