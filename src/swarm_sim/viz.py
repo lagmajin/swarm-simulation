@@ -72,9 +72,11 @@ def save_animation(
         _draw(ax, positions[frame], velocities[frame], params)
         ax.set_title(f"frame {frame}")
 
-    anim = FuncAnimation(fig, update, frames=len(positions), blit=False)
-    anim.save(path, writer=PillowWriter(fps=fps))
-    plt.close(fig)
+    try:
+        anim = FuncAnimation(fig, update, frames=len(positions), blit=False)
+        anim.save(path, writer=PillowWriter(fps=fps))
+    finally:
+        plt.close(fig)
 
 
 def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:

@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from swarm_sim.boids import BoidsParams
+from swarm_sim import viz
 from swarm_sim.viz import save_animation
 
 
@@ -28,3 +29,26 @@ def test_save_animation_rejects_invalid_inputs(
             BoidsParams(n=2),
             fps=fps,
         )
+
+
+def test_save_animation_closes_figure_when_writer_fails(tmp_path, monkeypatch):
+    class FailingAnimation:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def save(self, *_args, **_kwargs):
+            raise OSError("simulated encoder failure")
+
+    monkeypatch.setattr(viz, "FuncAnimation", FailingAnimation)
+    initial_figures = set(viz.plt.get_fignums())
+    frames = [np.zeros((2, 2))]
+
+    with pytest.raises(OSError, match="simulated encoder failure"):
+        save_animation(
+            tmp_path / "animation.gif",
+            frames,
+            frames,
+            BoidsParams(n=2),
+        )
+
+    assert set(viz.plt.get_fignums()) == initial_figures
