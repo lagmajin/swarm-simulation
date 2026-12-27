@@ -139,6 +139,27 @@ def test_swarm_trajectory_rejects_invalid_numeric_values(
         module.load_trajectory(path)
 
 
+@pytest.mark.parametrize(
+    ("field", "message"),
+    [
+        ("step", "trajectory row 2 has invalid integer step 'bad'"),
+        ("agent_id", "trajectory row 2 has invalid integer agent_id 'bad'"),
+    ],
+)
+def test_swarm_trajectory_reports_invalid_integer_fields(
+    tmp_path, monkeypatch, field, message
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    fields = ["step", "time", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"]
+    values = ["0", "0.0", "1", "1", "2", "3", "4", "5", "6"]
+    values[fields.index(field)] = "bad"
+    path.write_text(",".join(fields) + "\n" + ",".join(values) + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=re.escape(message)):
+        module.load_trajectory(path)
+
+
 def test_swarm_trajectory_rejects_inconsistent_times_within_a_frame(
     tmp_path, monkeypatch
 ):

@@ -106,6 +106,16 @@ def _finite_float(row: dict, field: str, row_number: int, source: str) -> float:
     return value
 
 
+def _integer(row: dict, field: str, row_number: int, source: str) -> int:
+    raw_value = row.get(field)
+    try:
+        return int(raw_value)
+    except (OverflowError, TypeError, ValueError) as error:
+        raise ValueError(
+            f"{source} row {row_number} has invalid integer {field} {raw_value!r}"
+        ) from error
+
+
 def validate_still_steps(still_steps: list[int] | None, selected_steps: list[int]) -> None:
     if still_steps is None:
         return
@@ -127,8 +137,8 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
         if reader.fieldnames is None or not required.issubset(reader.fieldnames):
             raise ValueError(f"trajectory must contain columns: {sorted(required)}")
         for row_number, row in enumerate(reader, start=2):
-            step = int(row["step"])
-            agent_id = int(row["agent_id"])
+            step = _integer(row, "step", row_number, "trajectory")
+            agent_id = _integer(row, "agent_id", row_number, "trajectory")
             if agent_id in frame_agent_ids[step]:
                 raise ValueError(
                     f"trajectory step {step} duplicates agent_id {agent_id}"
@@ -175,13 +185,7 @@ def load_predator_trajectory(path: Path) -> dict[int, dict]:
         if reader.fieldnames is None or not required.issubset(reader.fieldnames):
             raise ValueError(f"predator trajectory must contain columns: {sorted(required)}")
         for row_number, row in enumerate(reader, start=2):
-            try:
-                step = int(row["step"])
-            except (KeyError, TypeError, ValueError) as error:
-                raise ValueError(
-                    f"predator trajectory row {row_number} has invalid integer step "
-                    f"{row.get('step')!r}"
-                ) from error
+            step = _integer(row, "step", row_number, "predator trajectory")
             if step in frames:
                 raise ValueError(f"predator trajectory duplicates step {step}")
             position = Vector(
