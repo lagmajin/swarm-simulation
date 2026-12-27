@@ -238,9 +238,18 @@ def estimate_species_stats(
     ):
         if isinstance(value, bool) or not isinstance(value, Integral) or value < 0:
             raise ValueError(f"{name} must be a non-negative integer")
+    if not isinstance(wrap, (bool, np.bool_)):
+        raise ValueError("wrap must be a boolean")
     if wrap and world_size is None:
         raise ValueError("world_size is required when wrap is enabled")
     if wrap:
+        if not isinstance(world_size, (tuple, list, np.ndarray)) or (
+            isinstance(world_size, np.ndarray) and world_size.ndim != 1
+        ):
+            raise ValueError(
+                f"world_size must be a one-dimensional sequence with "
+                f"{data.dimensions} values"
+            )
         if len(world_size) != data.dimensions:
             raise ValueError(
                 f"world_size must have {data.dimensions} values for this trajectory"
