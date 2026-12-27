@@ -36,6 +36,26 @@ def test_save_animation_rejects_invalid_inputs(
         )
 
 
+def test_save_animation_rejects_non_gif_suffix_before_figure_creation(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        viz.plt,
+        "subplots",
+        lambda *_args, **_kwargs: pytest.fail(
+            "figure allocated before suffix validation"
+        ),
+    )
+
+    with pytest.raises(ValueError, match="must use a .gif suffix"):
+        save_animation(
+            tmp_path / "animation.png",
+            [np.zeros((2, 2))],
+            [np.zeros((2, 2))],
+            BoidsParams(n=2),
+        )
+
+
 def test_save_animation_closes_figure_when_writer_fails(tmp_path, monkeypatch):
     class FailingAnimation:
         def __init__(self, *_args, **_kwargs):

@@ -114,6 +114,9 @@ def save_animation(
         raise ValueError("positions and velocities must contain the same frame count")
     if isinstance(fps, bool) or not isinstance(fps, (int, np.integer)) or fps <= 0:
         raise ValueError("fps must be a positive integer")
+    path = Path(path)
+    if path.suffix and path.suffix.lower() != ".gif":
+        raise ValueError("animation output path must use a .gif suffix")
     expected_shape = (params.n, 2)
     for frame, (position, velocity) in enumerate(zip(positions, velocities)):
         if position.shape != expected_shape or velocity.shape != expected_shape:
@@ -132,7 +135,6 @@ def save_animation(
         _draw(ax, positions[frame], velocities[frame], params)
         ax.set_title(f"frame {frame}")
 
-    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
     try:
@@ -140,7 +142,7 @@ def save_animation(
         with tempfile.NamedTemporaryFile(
             dir=path.parent,
             prefix=f".{path.stem}.",
-            suffix=path.suffix or ".gif",
+            suffix=".gif",
             delete=False,
         ) as handle:
             temporary_path = Path(handle.name)
