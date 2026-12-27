@@ -303,8 +303,12 @@ def test_rate_estimates_use_each_agents_actual_elapsed_time(tmp_path):
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"max_frames": -1}, "max_frames"),
-        ({"max_agents_nn": -1}, "max_agents_nn"),
+        ({"max_frames": -1}, "max_frames must be a non-negative integer"),
+        ({"max_frames": 1.5}, "max_frames must be a non-negative integer"),
+        ({"max_frames": True}, "max_frames must be a non-negative integer"),
+        ({"max_agents_nn": -1}, "max_agents_nn must be a non-negative integer"),
+        ({"max_agents_nn": 2.5}, "max_agents_nn must be a non-negative integer"),
+        ({"max_agents_nn": False}, "max_agents_nn must be a non-negative integer"),
         ({"wrap": True, "world_size": (10.0,)}, "world_size must have 2 values"),
         ({"wrap": True, "world_size": (10.0, 0.0)}, "finite and positive"),
         ({"wrap": True, "world_size": (10.0, float("inf"))}, "finite and positive"),

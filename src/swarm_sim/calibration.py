@@ -20,6 +20,7 @@ import csv
 from collections import Counter
 from collections import defaultdict
 from dataclasses import dataclass, field
+from numbers import Integral
 from pathlib import Path
 
 import numpy as np
@@ -222,10 +223,12 @@ def estimate_species_stats(
     ``max_frames`` and ``max_agents_nn`` use zero to mean no subsampling;
     negative values are invalid.
     """
-    if max_frames < 0:
-        raise ValueError("max_frames must be zero or positive")
-    if max_agents_nn < 0:
-        raise ValueError("max_agents_nn must be zero or positive")
+    for name, value in (
+        ("max_frames", max_frames),
+        ("max_agents_nn", max_agents_nn),
+    ):
+        if isinstance(value, bool) or not isinstance(value, Integral) or value < 0:
+            raise ValueError(f"{name} must be a non-negative integer")
     if wrap and world_size is not None:
         if len(world_size) != data.dimensions:
             raise ValueError(
