@@ -23,6 +23,8 @@ from swarm_sim.calibration import load_trajectory
 
 def summarise(data, stride: int) -> tuple[float, float, float]:
     """Return (speed_median, turn_median, turn_p95) for the given stride."""
+    if stride <= 0:
+        raise ValueError("stride must be a positive integer")
     speeds: list[float] = []
     turns: list[float] = []
     for agent_id in data.species_by_agent:
@@ -70,7 +72,14 @@ def main() -> None:
     args = parse_args()
     data = load_trajectory(args.trajectory)
     for stride_text in args.strides.split(","):
-        stride = int(stride_text)
+        try:
+            stride = int(stride_text)
+        except ValueError as error:
+            raise SystemExit(
+                f"invalid stride {stride_text!r}: expected a positive integer"
+            ) from error
+        if stride <= 0:
+            raise SystemExit(f"invalid stride {stride}: expected a positive integer")
         speed_median, turn_median, turn_p95 = summarise(data, stride)
         print(
             f"stride={stride} ({100 / stride:.0f} Hz): "

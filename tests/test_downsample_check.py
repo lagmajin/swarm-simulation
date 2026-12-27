@@ -50,3 +50,11 @@ def test_downsample_check_uses_elapsed_time_not_global_median_dt(tmp_path):
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
     _speed, turn_median, _turn_p95 = module.summarise(load_trajectory(path), 1)
     assert turn_median == pytest.approx((math.pi / 2) / 0.3)
+
+
+@pytest.mark.parametrize("stride", [0, -1])
+def test_downsample_check_rejects_nonpositive_stride(tmp_path, stride):
+    trajectory = tmp_path / "trajectory.csv"
+    write_trajectory(trajectory)
+    with pytest.raises(ValueError, match="stride must be a positive integer"):
+        module.summarise(load_trajectory(trajectory), stride)
