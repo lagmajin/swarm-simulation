@@ -72,6 +72,38 @@ def test_blender_cli_accepts_valid_render_options(monkeypatch):
     module.validate_args(valid_args())
 
 
+@pytest.mark.parametrize("value", ["", " ", "1,,2", "1,nope", "-1"])
+def test_blender_stills_rejects_malformed_step_lists(monkeypatch, value):
+    module = load_blender_script(monkeypatch)
+
+    with pytest.raises(
+        SystemExit,
+        match="--stills must be a comma-separated list of non-negative steps",
+    ):
+        module.parse_still_steps(value)
+
+
+def test_blender_stills_rejects_duplicate_steps(monkeypatch):
+    module = load_blender_script(monkeypatch)
+
+    with pytest.raises(SystemExit, match="--stills must not contain duplicates"):
+        module.parse_still_steps("2,3,2")
+
+
+def test_blender_stills_must_exist_in_selected_trajectory_range(monkeypatch):
+    module = load_blender_script(monkeypatch)
+
+    with pytest.raises(SystemExit, match="outside the selected trajectory range"):
+        module.validate_still_steps([2, 4], [2, 3])
+
+
+def test_blender_stills_accept_valid_selected_steps(monkeypatch):
+    module = load_blender_script(monkeypatch)
+
+    still_steps = module.parse_still_steps("3, 5")
+    module.validate_still_steps(still_steps, [2, 3, 5])
+
+
 def test_predator_trajectory_rejects_duplicate_steps(tmp_path, monkeypatch):
     module = load_blender_script(monkeypatch)
     path = tmp_path / "predator.csv"

@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -76,6 +77,29 @@ def validate_args(args: argparse.Namespace) -> None:
         0.0 <= args.mosquito_fraction <= 1.0
     ):
         raise SystemExit("--mosquito-fraction must be finite and in [0, 1]")
+
+
+def parse_still_steps(value: str | None) -> list[int] | None:
+    if value is None:
+        return None
+    entries = [entry.strip() for entry in value.split(",")]
+    if any(not entry or re.fullmatch(r"[0-9]+", entry) is None for entry in entries):
+        raise SystemExit("--stills must be a comma-separated list of non-negative steps")
+    steps = [int(entry) for entry in entries]
+    if len(set(steps)) != len(steps):
+        raise SystemExit("--stills must not contain duplicates")
+    return steps
+
+
+def validate_still_steps(still_steps: list[int] | None, selected_steps: list[int]) -> None:
+    if still_steps is None:
+        return
+    selected = set(selected_steps)
+    missing = [step for step in still_steps if step not in selected]
+    if missing:
+        raise SystemExit(
+            f"--stills contains steps outside the selected trajectory range: {missing}"
+        )
 
 
 def load_trajectory(path: Path) -> dict[int, list[dict]]:
@@ -480,10 +504,12 @@ def setup_scene(width: int, height: int, camera_scale: float = 1.0) -> None:
 def main() -> None:
     args = parse_args()
     validate_args(args)
+    still_steps = parse_still_steps(args.stills)
     data = load_trajectory(args.trajectory)
     steps = [s for s in sorted(data) if args.start_step <= s <= args.end_step]
     if not steps:
         raise SystemExit("no trajectory steps in requested range")
+    validate_still_steps(still_steps, steps)
 
     clear_scene()
     setup_scene(args.width, args.height, args.camera_scale)
@@ -608,8 +634,7 @@ def main() -> None:
 
     args.output_dir = args.output_dir.resolve()
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    if args.stills:
-        still_steps = [int(value) for value in args.stills.split(",") if value.strip()]
+    if still_steps is not None:
         for step in still_steps:
             scene.frame_set(step)
             scene.render.filepath = str(args.output_dir / f"still_{step:06d}.png")
