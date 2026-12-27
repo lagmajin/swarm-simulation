@@ -190,6 +190,21 @@ def test_step_clamps_large_finite_speeds_without_losing_direction():
     assert sim.velocities[1, 1] < 0.0
 
 
+def test_step_clamps_speed_when_finite_components_have_overflowing_norm():
+    sim = Boids(
+        BoidsParams(n=1, noise=0.0, min_speed=1.0, max_speed=2.0),
+        seed=4,
+    )
+    sim.velocities[:] = [[1.7e308, 1.7e308]]
+
+    sim.step()
+
+    speed = np.hypot.reduce(np.abs(sim.velocities[0]))
+    assert speed == pytest.approx(2.0)
+    assert sim.velocities[0, 0] > 0.0
+    assert sim.velocities[0, 1] > 0.0
+
+
 def test_step_restores_minimum_speed_for_stationary_and_tiny_agents():
     params = BoidsParams(
         n=2,
