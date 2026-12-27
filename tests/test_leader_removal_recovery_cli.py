@@ -36,6 +36,24 @@ def test_recovery_run_condition_always_snapshots_final_step():
     assert [snapshot[0] for snapshot in snapshots] == [0, 2, 3]
 
 
+def test_recovery_cli_rejects_duplicate_seeds_before_loading_config(monkeypatch):
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds="0,1,0",
+            steps=10,
+            removal_step=5,
+            snapshot_every=1,
+            config=Path("missing.json"),
+            output=Path("unused"),
+        ),
+    )
+
+    with pytest.raises(SystemExit, match="--seeds must not contain duplicates"):
+        module.main()
+
+
 def test_former_leader_alignment_uses_wrapped_nearest_leader():
     sim = SimpleNamespace(
         positions=np.asarray([[0.1, 5.0], [9.9, 5.0], [5.0, 5.0]]),
