@@ -145,6 +145,7 @@ def test_pairwise_deltas_rejects_invalid_inputs(positions, width, height, messag
     [
         ("positions", np.zeros((1, 2)), "must have shape"),
         ("velocities", np.zeros((1, 2)), "must have shape"),
+        ("positions", [[0.0, 0.0], [1.0, 1.0]], "must have shape"),
         ("positions", np.asarray([[np.inf, 0.0], [0.0, 0.0]]), "must be finite"),
         ("velocities", np.asarray([[np.nan, 0.0], [0.0, 0.0]]), "must be finite"),
         (
@@ -270,6 +271,14 @@ def test_summary_rejects_invalid_simulation_state(field, value, message):
     setattr(sim, field, value)
 
     with pytest.raises(ValueError, match=message):
+        summary(sim)
+
+
+def test_summary_rejects_list_state_with_value_error():
+    sim = Boids(BoidsParams(n=2), seed=4)
+    sim.velocities = [[1.0, 0.0], [0.0, 1.0]]
+
+    with pytest.raises(ValueError, match="positions and velocities must have shape"):
         summary(sim)
 
 

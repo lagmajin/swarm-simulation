@@ -149,7 +149,12 @@ class Boids:
         """Advance the simulation by one time step."""
         p = self.params
         expected_shape = (p.n, 2)
-        if self.positions.shape != expected_shape or self.velocities.shape != expected_shape:
+        if (
+            not isinstance(self.positions, np.ndarray)
+            or not isinstance(self.velocities, np.ndarray)
+            or self.positions.shape != expected_shape
+            or self.velocities.shape != expected_shape
+        ):
             raise ValueError(f"positions and velocities must have shape {expected_shape}")
         if not _contains_only_finite(self.positions) or not _contains_only_finite(
             self.velocities
