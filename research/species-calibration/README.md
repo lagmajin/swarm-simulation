@@ -1,0 +1,70 @@
+# 種別プロファイルの実測較正（2026-12-27）
+
+種別プロファイル（速度・旋回・加速度の上限）を実測軌跡データで推定し、現在の仮説と比較した記録。
+
+## データ（外部）
+
+Van Breugel lab `drosophila_body_orientation_predictor` の example trajectories を使用した。
+元データは SplitFlowOptoTracking の free-flight *Drosophila melanogaster* 軌跡（laminar / varwind 条件）であり、列は `x,y,z`（メートル）、`xvel,yvel,zvel`（m/s）、`time`（秒）、`frame`（100 Hz）。
+
+- 取得元: <https://github.com/vanbreugel-lab/drosophila_body_orientation_predictor>
+- ファイル: 18個（1ファイル = 1個の単独飛行スニペット、`experiments.csv` / `README.txt` は Zenodo 由来のメタデータ）
+
+## 変換
+
+`scripts/convert_vanbreugel_trajectories.py` で、各ファイルを本リポジトリの軌跡CSVスキーマ
+（`step,time,agent_id,species,x,y,z,v_x,v_y,v_z`）へ変換した。
+
+- 出力: `results/external-vanbreugel/converted_fly.csv`（8131行、18エージェント）
+- provenance: `results/external-vanbreugel/converted_fly.metadata.json`
+
+変換の注意: 各ファイルは単独飛行スニペットのため、エージェント間で同時刻のフレームが存在せず、
+最近傍距離（nearest-neighbor）統計は推定できない（`nan`）。
+
+## 較正
+
+`scripts/calibrate_species.py` で推定:
+
+```powershell
+python scripts/calibrate_species.py --trajectory results/external-vanbreugel/converted_fly.csv
+```
+
+- 出力: `results/calibration/converted_fly/species_stats.csv`、`profile_comparison.csv`
+
+## 結果（fly のみ）
+
+`profile_comparison.csv` の比率（estimate / profile）:
+
+| metric | profile | estimate | ratio |
+| --- | --- | --- | --- |
+| speed_median | min_speed 0.5 | 0.2569 | 0.51 |
+| speed_p95 | max_speed 2.4 | 0.4681 | 0.20 |
+| turn_rate_p95 | max_turn_rate 1.6 | 18.11 | 11.3 |
+| acceleration_p95 | max_acceleration 0.5 | 4.67 | 9.3 |
+
+- speed の推定（中央 0.257 m/s）は現在の profile の下限 0.5 の約半分。
+- turn_rate_p95（18.1）と acceleration_p95（4.67）は現在の上限（1.6 / 0.5）を大きく超える。
+- nearest_neighbor はこのデータでは `nan`（同時刻フレームなし）。
+
+`results/downsample_check.py` による間引き検証（1/5/10/20）:
+
+- speed_median は 0.257 で安定（間引きでほぼ不変）
+- turn_p95 は間引きで減少（18.11 → 16.94 for stride=10）、旋回率は間引きで過小評価される
+
+したがって、実測データは現在の種別プロファイルの上限を支持しない。
+プロファイルは仮説のままで、較正は未反映（プロファイル更新は今後の課題）。
+
+## レンダリング
+
+変換済み軌跡を Blender で描画した静止画:
+
+```powershell
+blender --background --python scripts/blender_render_flight.py -- `
+  --trajectory results/external-vanbreugel/converted_fly.csv `
+  --output-dir results/cg-external-fly --agents 18 `
+  --start-step 0 --end-step 25113 --stills 0,1256,25113 --width 960 --height 540
+```
+
+出力: `results/cg-external-fly/still_000000.png`、`still_001256.png`、`still_025113.png`。
+実測ヒューズの位置・速度はシミュレータの昆虫プロファイルとは異なるため、
+見た目は「実測軌跡を点群として描画」したものであり、種モデルとの対応は未検証。

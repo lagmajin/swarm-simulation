@@ -11,6 +11,7 @@
 | [flying-2d-points/](flying-2d-points/) | 飛翔昆虫の2D点群モデル | 仕様案 |
 | [flying-3d-points/](flying-3d-points/) | 飛翔昆虫の3D点群モデル | 仕様案 |
 | [flying-3d-cg/](flying-3d-cg/) | 点群軌跡からの本格3DCG可視化 | 仕様案 |
+| [species-calibration/](species-calibration/) | 種別プロファイルの実測較正 | 実装済み（Van Breugelハエ実測） |
 | [_template/](_template/) | 新テーマ作成用の雛形 | — |
 
 ## 使い方

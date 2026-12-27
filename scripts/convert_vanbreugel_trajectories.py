@@ -1,0 +1,144 @@
+#!/usr/bin/env python
+"""Convert Van Breugel-lab example Drosophila trajectories to our CSV schema.
+
+Source: example trajectories in
+https://github.com/vanbreugel-lab/drosophila_body_orientation_predictor
+(columns x,y,z in metres; xvel,yvel,zvel in m/s; time in s; frame index),
+themselves extracted from the SplitFlowOptoTracking datasets (free-flight
+Drosophila melanogaster in laminar/varwind airflow; see that repository).
+
+Each source file is one single-fly flight snippet.  Files are converted to
+distinct agent ids with non-overlapping global step ranges, so calibration
+statistics aggregate speed/turn-rate over snippets without inventing
+simultaneous multi-fly frames (nearest-neighbour distances are therefore
+not estimable from this data).
+
+Example:
+    python scripts/convert_vanbreugel_trajectories.py \
+        --input-dir results/external-vanbreugel \
+        --output results/external-vanbreugel/converted_fly.csv
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+
+SOURCE_URL = (
+    "https://github.com/vanbreugel-lab/drosophila_body_orientation_predictor"
+)
+STEP_GAP = 1000
+
+
+def read_source(path: Path) -> list[dict[str, float]]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        required = {"x", "y", "z", "xvel", "yvel", "zvel", "time", "frame"}
+        if reader.fieldnames is None or not required.issubset(reader.fieldnames):
+            raise ValueError(
+                f"{path.name}: expected columns {sorted(required)}, "
+                f"got {sorted(reader.fieldnames or [])}"
+            )
+        return [
+            {
+                "x": float(row["x"]),
+                "y": float(row["y"]),
+                "z": float(row["z"]),
+                "v_x": float(row["xvel"]),
+                "v_y": float(row["yvel"]),
+                "v_z": float(row["zvel"]),
+                "time": float(row["time"]),
+                "frame": int(float(row["frame"])),
+            }
+            for row in reader
+        ]
+
+
+def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict:
+    """Convert source files to the calibration schema; return provenance."""
+    rows_written = 0
+    step_offset = 0
+    file_info: list[dict[str, object]] = []
+    with output.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(
+            ["step", "time", "agent_id", "species", "x", "y", "z", "v_x", "v_y", "v_z"]
+        )
+        for agent_id, path in enumerate(paths):
+            source_rows = read_source(path)
+            if not source_rows:
+                continue
+            frames = np.array([row["frame"] for row in source_rows], dtype=float)
+            times = np.array([row["time"] for row in source_rows], dtype=float)
+            diffs = np.diff(times)
+            positive = diffs[diffs > 0]
+            dt = float(np.median(positive)) if len(positive) else 0.01
+            first_frame = int(frames.min())
+            local_steps = (frames - first_frame).astype(int)
+            time_offset = step_offset * dt
+            base_time = float(times[np.argmin(frames)])
+            for row, local_step in zip(source_rows, local_steps):
+                writer.writerow(
+                    [
+                        int(local_step + step_offset),
+                        (row["time"] - base_time) + time_offset,
+                        agent_id,
+                        species,
+                        row["x"],
+                        row["y"],
+                        row["z"],
+                        row["v_x"],
+                        row["v_y"],
+                        row["v_z"],
+                    ]
+                )
+                rows_written += 1
+            file_info.append(
+                {
+                    "file": path.name,
+                    "agent_id": agent_id,
+                    "rows": len(source_rows),
+                    "dt": dt,
+                    "global_step_start": int(step_offset),
+                    "global_step_end": int(step_offset + local_steps.max()),
+                }
+            )
+            step_offset += int(local_steps.max()) + STEP_GAP
+    provenance = {
+        "source_repository": SOURCE_URL,
+        "units": {"position": "m", "velocity": "m/s", "time": "s"},
+        "species": species,
+        "files": file_info,
+        "rows_written": rows_written,
+    }
+    metadata_path = output.with_suffix(".metadata.json")
+    metadata_path.write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+    return provenance
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--species", default="fly")
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    paths = sorted(args.input_dir.glob("*.csv"))
+    paths = [p for p in paths if not p.name.startswith("converted")]
+    if not paths:
+        raise SystemExit(f"no source CSV files in {args.input_dir}")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    provenance = convert_files(paths, args.output, species=args.species)
+    print(f"converted {provenance['rows_written']} rows from {len(paths)} files")
+    print(f"wrote {args.output}")
+
+
+if __name__ == "__main__":
+    main()

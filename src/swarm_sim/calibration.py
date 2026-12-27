@@ -54,6 +54,7 @@ class TrajectoryData:
 
 def load_trajectory(path: Path, assume_species: str | None = None) -> TrajectoryData:
     """Load a trajectory CSV in the schema described in the module docstring."""
+    path = Path(path)
     frames: dict[int, Frame] = defaultdict(dict)
     times: dict[int, float] = {}
     species_by_agent: dict[int, str] = {}

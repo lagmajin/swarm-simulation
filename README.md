@@ -88,6 +88,7 @@ scripts/export_cg_points.py     # 3D軌跡をステップ別OBJプロキシへ�
 scripts/blender_render_flight.py # Blenderで昆虫群集をレンダリング(静止画/MP4)
 scripts/run_species_ablation.py # ハエのみ/蚊のみ/混合の種別アブレーション
 scripts/calibrate_species.py    # 実測形式CSVから種別統計を推定しプロファイルと比較
+scripts/convert_vanbreugel_trajectories.py # Van Breugelハエ実測軌跡を本スキーマへ変換
 scripts/run_predator_ablation.py # 捕食者あり/なしのアブレーション
 scripts/run_leader_ablation.py   # リーダーあり/なしのアブレーション
 scripts/run_parameter_sweeps.py  # リーダー割合/知覚・捕食者回避の掃引
@@ -113,7 +114,7 @@ python scripts/run_flight_experiment.py --config experiments/flying_3d.json --st
 
 出力は `results/flight/<config>/seed<SEED>/` 以下の `trajectory.csv`、`metrics.csv`、`metadata.json`。
 
-3D軌跡はBlenderで昆虫群集として描画できます（手続き生成の低ポリゴン昆虫に脚・触角・翅脈を含み、速度由来の姿勢と決定的な翅ばたきを付与。ハエ型・蚊型の種別プロファイル `src/swarm_sim/species.py` で体格・翅・脚・羽ばたきを描き分け、既定で混合表示する。質感はプロシージャルノードによる腹部の帯模様・胸部の縦縞で表現し、実測ベースの種モデルはまだありません）。種別プロファイルの飛行パラメータ（速度・旋回・知覚）は点群シミュレーションにも適用され、軌跡CSVの `species` 列を通じてレンダー側へ引き継がれます。
+3D軌跡はBlenderで昆虫群集として描画できます（手続き生成の低ポリゴン昆虫に脚・触角・翅脈を含み、速度由来の姿勢と決定的な翅ばたきを付与。ハエ型・蚊型の種別プロファイル `src/swarm_sim/species.py` で体格・翅・脚・羽ばたきを描き分け、既定で混合表示する。質感はプロシージャルノードによる腹部の帯模様・胸部の縦縞で表現する。実測ベースの種モデルはまだありません（2026-12-27 にVan Breugelハエ実測軌跡による較正は実施済み: `research/species-calibration/`）。種別プロファイルの飛行パラメータ（速度・旋回・知覚）は点群シミュレーションにも適用され、軌跡CSVの `species` 列を通じてレンダー側へ引き継がれます。
 
 ```powershell
 blender --background --python scripts/blender_render_flight.py -- `
