@@ -89,6 +89,32 @@ def test_conversion_output_is_stable_when_source_rows_are_reordered(tmp_path):
     assert first_output.read_bytes() == second_output.read_bytes()
 
 
+def test_converter_trims_source_header_whitespace(tmp_path):
+    source = tmp_path / "spaced_header.csv"
+    source.write_text(
+        " id , datetime , x_cm , y_cm , z_cm \n"
+        "a,2025-01-31 17:00:00.000000,0,0,100\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "converted.csv"
+
+    provenance = module.convert_source(source, output)
+
+    assert provenance["rows_written"] == 1
+    assert load_trajectory(output).species_by_agent == {0: "mosquito"}
+
+
+def test_converter_rejects_source_header_duplicates_after_trimming(tmp_path):
+    source = tmp_path / "duplicate_header.csv"
+    source.write_text(
+        "id, id ,datetime,x_cm,y_cm,z_cm\n"
+        "a,a,2025-01-31 17:00:00.000000,0,0,100\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="source header contains duplicate columns"):
+        module.convert_source(source, tmp_path / "converted.csv")
+
+
 def test_regular_dt_filter_keeps_only_uniform_agents(tmp_path):
     source = tmp_path / "mosquito_gap.csv"
     write_source_with_gap(source)

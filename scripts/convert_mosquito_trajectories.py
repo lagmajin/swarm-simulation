@@ -50,14 +50,18 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
     seen_samples: set[tuple[str, datetime]] = set()
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
-        fieldnames = reader.fieldnames or []
-        if not fieldnames or any(not name or not name.strip() for name in fieldnames):
+        raw_fieldnames = reader.fieldnames or []
+        if not raw_fieldnames or any(
+            not name or not name.strip() for name in raw_fieldnames
+        ):
             raise ValueError(f"{path.name}: source header contains an empty column name")
+        fieldnames = [name.strip() for name in raw_fieldnames]
         duplicates = sorted(name for name, count in Counter(fieldnames).items() if count > 1)
         if duplicates:
             raise ValueError(
                 f"{path.name}: source header contains duplicate columns: {duplicates}"
             )
+        reader.fieldnames = fieldnames
         if not REQUIRED_COLUMNS.issubset(fieldnames):
             raise ValueError(
                 f"{path.name}: expected columns {sorted(REQUIRED_COLUMNS)}, "
