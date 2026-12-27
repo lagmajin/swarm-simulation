@@ -142,6 +142,36 @@ def test_reflection_velocity_direction_tracks_number_of_wall_crossings(
     assert sim.velocities[0, 0] == pytest.approx(expected_velocity_x)
 
 
+@pytest.mark.parametrize(
+    ("unfolded_x", "expected_position_x", "expected_velocity_x"),
+    [
+        (1.5e308, 0.5e308, -2.0),
+        (-1.5e308, 0.5e308, 2.0),
+    ],
+)
+def test_reflection_avoids_period_overflow_for_large_worlds(
+    unfolded_x, expected_position_x, expected_velocity_x
+):
+    sim = FlightSimulation(
+        FlightParams(
+            n=1,
+            dimensions=2,
+            world_size=(1e308, 10.0),
+            boundary="reflect",
+            noise=0.0,
+        ),
+        seed=0,
+    )
+    sim.positions[:] = [[unfolded_x, 5.0]]
+    sim.velocities[:] = [[2.0, 0.0]]
+
+    sim._apply_boundary()
+
+    assert np.isfinite(sim.positions[0, 0])
+    assert sim.positions[0, 0] == pytest.approx(expected_position_x)
+    assert sim.velocities[0, 0] == pytest.approx(expected_velocity_x)
+
+
 def test_no_interaction_model_has_no_alignment_or_cohesion_force():
     params = FlightParams(
         n=12,

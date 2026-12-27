@@ -600,10 +600,58 @@ class FlightSimulation:
             positions %= size
         elif p.boundary == "reflect":
             # Repeated reflection handles a step that crosses more than one wall.
-            folded = np.mod(positions, 2 * size)
-            reflected = np.where(folded <= size, folded, 2 * size - folded)
             crossed = (positions < 0) | (positions > size)
-            flipped = (folded > size) | (crossed & (folded == size))
+            reflected = np.empty_like(positions)
+            flipped = np.zeros_like(positions, dtype=bool)
+            regular_axes = size <= np.finfo(float).max / 2.0
+            if np.any(regular_axes):
+                regular_size = size[regular_axes]
+                period = 2.0 * regular_size
+                folded = np.mod(positions[:, regular_axes], period)
+                reflected[:, regular_axes] = np.where(
+                    folded <= regular_size, folded, period - folded
+                )
+                crossed_regular = crossed[:, regular_axes]
+                flipped[:, regular_axes] = (folded > regular_size) | (
+                    crossed_regular & (folded == regular_size)
+                )
+            large_axes = ~regular_axes
+            if np.any(large_axes):
+                large_size = size[large_axes]
+                coordinate = positions[:, large_axes]
+                below = coordinate < 0.0
+                above = coordinate > large_size
+                below_distance = np.abs(coordinate)
+                below_remainder = np.zeros_like(coordinate)
+                np.subtract(
+                    below_distance,
+                    large_size,
+                    out=below_remainder,
+                    where=below & (below_distance > large_size),
+                )
+                above_distance = np.zeros_like(coordinate)
+                np.subtract(
+                    coordinate,
+                    large_size,
+                    out=above_distance,
+                    where=above,
+                )
+                reflected[:, large_axes] = np.where(
+                    below,
+                    np.where(
+                        below_distance <= large_size,
+                        below_distance,
+                        large_size - below_remainder,
+                    ),
+                    np.where(
+                        above,
+                        large_size - above_distance,
+                        coordinate,
+                    ),
+                )
+                flipped[:, large_axes] = above | (
+                    below & (below_distance <= large_size)
+                )
             velocities[flipped] *= -1
             if count_collisions:
                 self.wall_flips_last_step += int(
