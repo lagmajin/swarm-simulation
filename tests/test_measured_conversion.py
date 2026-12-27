@@ -48,6 +48,7 @@ def test_conversion_produces_loadable_nonoverlapping_trajectories(tmp_path):
         ("nan,0.0,0.2,1.0,0.1,0.0,0.0,10", "row 2 has non-finite x"),
         ("0.0,0.0,0.2,1.0,0.1,0.0,inf,10", "row 2 has non-finite time"),
         ("0.0,0.0,0.2,1.0,0.1,0.0,0.0,10.5", "row 2 has non-integer frame"),
+        ("0.0,0.0,0.2,1.0,0.1,0.0,0.0,-1", "row 2 has negative frame"),
         ("0.0,0.0,0.2,1.0,0.1,0.0,0.0,nope", "row 2 has invalid frame"),
     ],
 )

@@ -81,6 +81,11 @@ def read_source(path: Path) -> list[dict[str, float]]:
                     f"{path.name}: row {row_number} has non-integer frame "
                     f"{row.get('frame')!r}"
                 )
+            if frame_value < 0:
+                raise ValueError(
+                    f"{path.name}: row {row_number} has negative frame "
+                    f"{row.get('frame')!r}"
+                )
             record["frame"] = int(frame_value)
             records.append(record)
         return records
