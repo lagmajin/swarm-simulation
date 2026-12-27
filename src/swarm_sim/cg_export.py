@@ -37,6 +37,10 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
             raise ValueError(f"trajectory must contain columns: {sorted(required)}")
         seen: set[tuple[int, int]] = set()
         for row_number, row in enumerate(reader, start=2):
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(
+                    f"row {row_number} has a different number of values than the header"
+                )
             try:
                 step = int(row["step"])
                 agent_id = int(row["agent_id"])

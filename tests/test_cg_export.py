@@ -102,3 +102,20 @@ def test_write_step_obj_rejects_invalid_agent_vectors(tmp_path, position, veloci
 def test_write_step_obj_rejects_invalid_agent_ids(tmp_path, agents, message):
     with pytest.raises(ValueError, match=message):
         write_step_obj(tmp_path / "bad.obj", agents)
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "0,0,1,2,3,1,0",  # too few values
+        "0,0,1,2,3,1,0,0,extra",  # too many values
+    ],
+)
+def test_load_3d_trajectory_rejects_wrong_row_width(tmp_path, row):
+    trajectory = tmp_path / "wrong_width.csv"
+    trajectory.write_text(
+        "step,agent_id,x,y,z,v_x,v_y,v_z\n" + row + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="row 2 has a different number of values"):
+        load_3d_trajectory(trajectory)
