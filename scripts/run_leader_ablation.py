@@ -60,23 +60,31 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
     sim = FlightSimulation(params, seed=seed)
     history = [sim.metrics()]
     spreads: list[float] = []
-    centroid_distances: list[float] = []
-    for _ in range(steps):
+    centroid_distances: list[tuple[int, float]] = []
+    for step in range(1, steps + 1):
         sim.step()
         history.append(sim.metrics())
         spreads.append(mean_spatial_spread(sim.positions, params))
         if sim.leader_mask.any() and (~sim.leader_mask).any():
             centroid_distances.append(
-                follower_centroid_waypoint_distance(
-                    sim.positions,
-                    sim.leader_mask,
-                    sim._leader_waypoint(),
-                    params,
+                (
+                    step,
+                    follower_centroid_waypoint_distance(
+                        sim.positions,
+                        sim.leader_mask,
+                        sim._leader_waypoint(),
+                        params,
+                    ),
                 )
             )
-    tail = history[max(0, len(history) // 2):]
-    tail_spreads = spreads[max(0, len(spreads) // 2):]
-    tail_centroid = centroid_distances[max(0, len(centroid_distances) // 2):]
+    tail_start_step = max(0, len(history) // 2)
+    tail = history[tail_start_step:]
+    tail_spreads = spreads[max(0, tail_start_step - 1):]
+    tail_centroid = [
+        distance
+        for step, distance in centroid_distances
+        if step >= tail_start_step
+    ]
     summary: dict[str, float] = {
         "polarization_tail_mean": float(np.mean([row["polarization"] for row in tail])),
         "mean_speed_tail_mean": float(np.mean([row["mean_speed"] for row in tail])),
