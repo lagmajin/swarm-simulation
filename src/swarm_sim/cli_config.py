@@ -25,6 +25,10 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def _reject_nonstandard_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON constant {value}")
+
+
 def load_experiment_params(path: Path | str, params_cls: type[T], label: str) -> T:
     """Read a JSON config and construct ``params_cls``; exit with a message on error."""
     path = Path(path)
@@ -35,7 +39,11 @@ def load_experiment_params(path: Path | str, params_cls: type[T], label: str) ->
     except UnicodeDecodeError as error:
         raise SystemExit(f"config {path} is not valid UTF-8") from error
     try:
-        data = json.loads(text, object_pairs_hook=_unique_object)
+        data = json.loads(
+            text,
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_nonstandard_constant,
+        )
     except ValueError as error:
         raise SystemExit(f"invalid JSON in config {path}: {error}") from error
     try:

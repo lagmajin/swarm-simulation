@@ -36,3 +36,14 @@ def test_load_experiment_params_rejects_duplicate_json_keys(tmp_path, text):
 
     with pytest.raises(SystemExit, match="duplicate JSON key '"):
         load_experiment_params(config, BoidsParams, "boids")
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_load_experiment_params_rejects_nonstandard_json_constants(
+    tmp_path, constant
+):
+    config = tmp_path / "nonstandard-number.json"
+    config.write_text(f'{{"n": 2, "noise": {constant}}}', encoding="utf-8")
+
+    with pytest.raises(SystemExit, match=f"invalid JSON.*{constant}"):
+        load_experiment_params(config, BoidsParams, "boids")
