@@ -19,7 +19,20 @@ def pairwise_deltas(positions: np.ndarray, width: float, height: float) -> np.nd
 
     Returns an array of shape ``(N, N, 2)``.
     """
-    size = np.array([width, height])
+    try:
+        positions = np.asarray(positions, dtype=float)
+    except (TypeError, ValueError) as error:
+        raise ValueError("positions must contain finite numeric coordinates") from error
+    if positions.ndim != 2 or positions.shape[1] != 2:
+        raise ValueError("positions must have shape (agents, 2)")
+    if not np.all(np.isfinite(positions)):
+        raise ValueError("positions must contain only finite values")
+    try:
+        size = np.asarray([width, height], dtype=float)
+    except (TypeError, ValueError) as error:
+        raise ValueError("width and height must be finite positive numbers") from error
+    if not np.all(np.isfinite(size)) or np.any(size <= 0):
+        raise ValueError("width and height must be finite positive numbers")
     delta = positions[None, :, :] - positions[:, None, :]
     return (delta + size / 2.0) % size - size / 2.0
 

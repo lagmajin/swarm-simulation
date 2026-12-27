@@ -77,3 +77,20 @@ def test_invalid_params_raise():
 def test_params_reject_non_numeric_and_non_finite_values(kwargs, message):
     with pytest.raises(ValueError, match=message):
         BoidsParams(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("positions", "width", "height", "message"),
+    [
+        ([[0.0], [1.0]], 10.0, 10.0, "positions must have shape"),
+        ([[0.0, 0.0, 1.0]], 10.0, 10.0, "positions must have shape"),
+        ([[float("nan"), 0.0]], 10.0, 10.0, "positions must contain only finite"),
+        ([["not-a-coordinate", 0.0]], 10.0, 10.0, "positions must contain finite numeric"),
+        ([[0.0, 0.0]], 0.0, 10.0, "width and height must be finite positive"),
+        ([[0.0, 0.0]], 10.0, float("inf"), "width and height must be finite positive"),
+        ([[0.0, 0.0]], "wide", 10.0, "width and height must be finite positive"),
+    ],
+)
+def test_pairwise_deltas_rejects_invalid_inputs(positions, width, height, message):
+    with pytest.raises(ValueError, match=message):
+        pairwise_deltas(positions, width, height)
