@@ -161,6 +161,29 @@ def test_step_clamps_large_finite_speeds_without_losing_direction():
     assert sim.velocities[1, 1] < 0.0
 
 
+def test_step_restores_minimum_speed_for_stationary_and_tiny_agents():
+    params = BoidsParams(
+        n=2,
+        perception=1.0,
+        noise=0.0,
+        min_speed=1.0,
+        max_speed=2.0,
+    )
+    first = Boids(params, seed=12)
+    second = Boids(params, seed=12)
+    for sim in (first, second):
+        sim.positions[:] = [[10.0, 10.0], [90.0, 90.0]]
+        sim.velocities[:] = [[0.0, 0.0], [1e-15, 0.0]]
+
+    first.step()
+    second.step()
+
+    speeds = np.hypot.reduce(np.abs(first.velocities), axis=1)
+    np.testing.assert_allclose(speeds, [1.0, 1.0])
+    np.testing.assert_array_equal(first.velocities, second.velocities)
+    np.testing.assert_array_equal(first.positions, second.positions)
+
+
 @pytest.mark.parametrize(
     ("velocities", "message"),
     [

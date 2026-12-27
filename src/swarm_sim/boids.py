@@ -181,8 +181,16 @@ class Boids:
 
     def _limit_speed(self) -> None:
         p = self.params
-        speed = np.maximum(
-            np.hypot.reduce(np.abs(self.velocities), axis=1, keepdims=True),
-            1e-12,
-        )
-        self.velocities *= np.clip(speed, p.min_speed, p.max_speed) / speed
+        speed = np.hypot.reduce(np.abs(self.velocities), axis=1)
+        stationary = speed == 0.0
+        if p.min_speed > 0 and np.any(stationary):
+            angles = self.rng.uniform(0.0, 2.0 * np.pi, size=int(stationary.sum()))
+            self.velocities[stationary] = np.column_stack(
+                (np.cos(angles), np.sin(angles))
+            ) * p.min_speed
+            speed[stationary] = p.min_speed
+        moving = speed > 0.0
+        target_speed = np.clip(speed, p.min_speed, p.max_speed)
+        self.velocities[moving] = (
+            self.velocities[moving] / speed[moving, None]
+        ) * target_speed[moving, None]
