@@ -1,0 +1,102 @@
+import struct
+from pathlib import Path
+
+import pytest
+
+from swarm_sim.cg_preview import render_flight_preview
+
+
+def write_trajectory(path: Path, dimensions: int = 3) -> None:
+    axes = ("x", "y", "z")[:dimensions]
+    header = ["step", "time", "agent_id", "species", *axes]
+    header.extend(f"v_{axis}" for axis in axes)
+    rows = [
+        ["0", "0.0", "0", "fly", *["1"] * dimensions, *["1"] * dimensions],
+        ["0", "0.0", "1", "mosquito", *["2"] * dimensions, *["0"] * dimensions],
+        ["1", "0.1", "0", "fly", *["1.5"] * dimensions, *["1"] * dimensions],
+        ["1", "0.1", "1", "mosquito", *["2.5"] * dimensions, *["0"] * dimensions],
+    ]
+    path.write_text(
+        "\n".join(
+            [",".join(header), *(",".join(row) for row in rows), ""]
+        ),
+        encoding="utf-8",
+    )
+
+
+def write_predator(path: Path, dimensions: int = 3) -> None:
+    axes = ("x", "y", "z")[:dimensions]
+    header = ["step", "time", *axes, *(f"v_{axis}" for axis in axes)]
+    row = ["0", "0.0", *["3"] * dimensions, *["0"] * dimensions]
+    path.write_text(",".join(header) + "\n" + ",".join(row) + "\n", encoding="utf-8")
+
+
+def png_dimensions(path: Path) -> tuple[int, int]:
+    data = path.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    assert data[12:16] == b"IHDR"
+    return struct.unpack(">II", data[16:24])
+
+
+@pytest.mark.parametrize("dimensions", [2, 3])
+def test_render_flight_preview_writes_png_with_requested_dimensions(
+    tmp_path, dimensions
+):
+    trajectory = tmp_path / "trajectory.csv"
+    output = tmp_path / "nested" / "preview.png"
+    write_trajectory(trajectory, dimensions)
+
+    result = render_flight_preview(
+        trajectory, output, step=0, width=320, height=200
+    )
+
+    assert result == output
+    assert output.stat().st_size > 100
+    assert png_dimensions(output) == (320, 200)
+
+
+def test_render_flight_preview_overlays_matching_predator_sample(tmp_path):
+    trajectory = tmp_path / "trajectory.csv"
+    predator = tmp_path / "predator.csv"
+    output = tmp_path / "preview.png"
+    write_trajectory(trajectory)
+    write_predator(predator)
+
+    render_flight_preview(
+        trajectory, output, step=0, predator_path=predator, width=240, height=160
+    )
+
+    assert png_dimensions(output) == (240, 160)
+
+
+def test_render_flight_preview_rejects_missing_predator_step(tmp_path):
+    trajectory = tmp_path / "trajectory.csv"
+    predator = tmp_path / "predator.csv"
+    output = tmp_path / "preview.png"
+    write_trajectory(trajectory)
+    write_predator(predator)
+
+    with pytest.raises(ValueError, match="predator trajectory has no sample at step 1"):
+        render_flight_preview(trajectory, output, step=1, predator_path=predator)
+
+    assert not output.exists()
+
+
+def test_render_flight_preview_rejects_dimension_mismatch(tmp_path):
+    trajectory = tmp_path / "trajectory.csv"
+    predator = tmp_path / "predator.csv"
+    write_trajectory(trajectory, dimensions=3)
+    write_predator(predator, dimensions=2)
+
+    with pytest.raises(ValueError, match="dimensions must match"):
+        render_flight_preview(
+            trajectory, tmp_path / "preview.png", step=0, predator_path=predator
+        )
+
+
+def test_render_flight_preview_rejects_missing_step(tmp_path):
+    trajectory = tmp_path / "trajectory.csv"
+    write_trajectory(trajectory)
+
+    with pytest.raises(ValueError, match="trajectory has no sample at step 9"):
+        render_flight_preview(trajectory, tmp_path / "preview.png", step=9)

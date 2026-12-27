@@ -1,0 +1,192 @@
+"""Software-rendered previews for recorded flight trajectories."""
+
+from __future__ import annotations
+
+import csv
+import os
+from pathlib import Path
+import tempfile
+
+import numpy as np
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
+
+from swarm_sim.calibration import TrajectoryData, load_trajectory
+
+_SPECIES_COLORS = {
+    "fly": "#4c78a8",
+    "mosquito": "#f58518",
+}
+
+
+def _predator_position(path: Path, step: int, dimensions: int) -> np.ndarray:
+    path = Path(path)
+    try:
+        handle = path.open(newline="", encoding="utf-8-sig")
+    except OSError as error:
+        raise ValueError(f"cannot read predator trajectory {path}: {error}") from error
+
+    with handle:
+        reader = csv.DictReader(handle)
+        try:
+            fields = reader.fieldnames or []
+        except UnicodeDecodeError as error:
+            raise ValueError(f"predator trajectory {path} is not valid UTF-8") from error
+        if len(fields) != len(set(fields)):
+            raise ValueError("predator trajectory header contains duplicate columns")
+        required = {"step", "x", "y"}
+        if not required.issubset(fields):
+            raise ValueError(
+                f"predator trajectory must contain columns: {sorted(required)}"
+            )
+        has_z = "z" in fields
+        if (3 if has_z else 2) != dimensions:
+            raise ValueError(
+                "predator and swarm trajectory dimensions must match"
+            )
+
+        found: np.ndarray | None = None
+        for row_number, row in enumerate(reader, start=2):
+            try:
+                row_step = int(row["step"])
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f"predator trajectory row {row_number} has invalid step"
+                ) from error
+            if row_step != step:
+                continue
+            if found is not None:
+                raise ValueError(f"predator trajectory duplicates step {step}")
+            try:
+                position = np.asarray(
+                    [float(row[axis]) for axis in (("x", "y", "z") if has_z else ("x", "y"))],
+                    dtype=float,
+                )
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f"predator trajectory step {step} has invalid position"
+                ) from error
+            if not np.all(np.isfinite(position)):
+                raise ValueError(
+                    f"predator trajectory step {step} position must be finite"
+                )
+            found = position
+    if found is None:
+        raise ValueError(f"predator trajectory has no sample at step {step}")
+    return found
+
+
+def _set_spatial_bounds(axis, positions: np.ndarray, dimensions: int) -> None:
+    minima = positions.min(axis=0)
+    maxima = positions.max(axis=0)
+    spans = maxima - minima
+    spans = np.maximum(spans, 1.0)
+    centers = (minima + maxima) / 2.0
+    if dimensions == 2:
+        half_span = float(spans.max()) * 0.55
+        axis.set_xlim(centers[0] - half_span, centers[0] + half_span)
+        axis.set_ylim(centers[1] - half_span, centers[1] + half_span)
+        axis.set_aspect("equal", adjustable="box")
+    else:
+        half_spans = spans * 0.55
+        for setter, center, half_span in zip(
+            (axis.set_xlim, axis.set_ylim, axis.set_zlim), centers, half_spans
+        ):
+            setter(center - half_span, center + half_span)
+        axis.set_box_aspect(spans)
+
+
+def render_flight_preview(
+    trajectory_path: Path,
+    output_path: Path,
+    step: int,
+    predator_path: Path | None = None,
+    *,
+    width: int = 960,
+    height: int = 640,
+    dpi: int = 100,
+) -> Path:
+    """Render one flight trajectory step to a PNG without Blender."""
+    if isinstance(step, bool) or not isinstance(step, int) or step < 0:
+        raise ValueError("step must be a non-negative integer")
+    if width <= 0 or height <= 0 or dpi <= 0:
+        raise ValueError("width, height and dpi must be positive")
+
+    data: TrajectoryData = load_trajectory(trajectory_path, assume_species="fly")
+    if step not in data.frames:
+        raise ValueError(f"trajectory has no sample at step {step}")
+
+    samples = data.frames[step]
+    agent_ids = sorted(samples)
+    positions = np.asarray([samples[agent_id][0] for agent_id in agent_ids])
+    all_positions = [positions]
+    predator = (
+        _predator_position(predator_path, step, data.dimensions)
+        if predator_path is not None
+        else None
+    )
+    if predator is not None:
+        all_positions.append(predator[None, :])
+    bounds_positions = np.concatenate(all_positions, axis=0)
+
+    figure = Figure(figsize=(width / dpi, height / dpi), dpi=dpi)
+    FigureCanvasAgg(figure)
+    axis = figure.add_subplot(111, projection="3d" if data.dimensions == 3 else None)
+    species = data.species_by_agent
+    for name in sorted({species[agent_id] for agent_id in agent_ids}):
+        selected = [
+            index for index, agent_id in enumerate(agent_ids)
+            if species[agent_id] == name
+        ]
+        coordinates = positions[selected]
+        color = _SPECIES_COLORS.get(name, "#777777")
+        if data.dimensions == 3:
+            axis.scatter(
+                coordinates[:, 0], coordinates[:, 1], coordinates[:, 2],
+                s=18, color=color, label=name,
+            )
+        else:
+            axis.scatter(
+                coordinates[:, 0], coordinates[:, 1],
+                s=24, color=color, label=name,
+            )
+    if predator is not None:
+        if data.dimensions == 3:
+            axis.scatter(
+                [predator[0]], [predator[1]], [predator[2]],
+                s=90, marker="X", color="#d62728", label="predator",
+            )
+        else:
+            axis.scatter(
+                [predator[0]], [predator[1]],
+                s=90, marker="X", color="#d62728", label="predator",
+            )
+
+    time = data.times[step]
+    axis.set_title(f"Flight preview — step {step}, t={time:.4g}")
+    axis.set_xlabel("x")
+    axis.set_ylabel("y")
+    if data.dimensions == 3:
+        axis.set_zlabel("z")
+    axis.grid(True, alpha=0.25)
+    axis.legend(loc="best")
+    _set_spatial_bounds(axis, bounds_positions, data.dimensions)
+
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=output_path.parent,
+            prefix=f".{output_path.stem}.",
+            suffix=".png",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+        figure.savefig(temporary_path, format="png", dpi=dpi)
+        os.replace(temporary_path, output_path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        figure.clear()
+    return output_path

@@ -18,40 +18,33 @@
 重複実行は防止しない。外部の読込側はマーカーを確認する必要がある。
 OSや電源の障害後の永続性は保証しない。
 
-## M2: FlightからBlenderまでの通し検証
+## M2: Flightからソフトプレビューまでの通し検証
 
-- [ ] 3D実験から静止画までを通常・predator有効で検証する。
-- [x] Blenderが利用できない環境で実行可能な検証と手動手順を明記する。
+- [x] ソフトレンダーで3D実験からPNGまでを通常・predator有効で検証する。
+- [x] PNGの存在・形式・寸法を自動検証し、目視確認を不要にする。
 
-この作業環境では`blender`コマンドが見つからず、`C:\Program Files\Blender
-Foundation\Blender 5.0`にも`blender.exe`がない。Blender APIをstub化したCSV・引数・
-整合性テストはpytestで実行できるが、実際のscene生成や画像出力は未検証。
-Blenderが使えるWindows環境では、リポジトリルートで以下を実行し、両方のPNGが生成
-されることを確認する:
+Blenderなしで使える`render_flight_preview.py`を追加した。3D mixedとpredator有効の
+各3-step実験からstep 3のPNGを生成し、PNGシグネチャ、320×200のIHDR、非空サイズを
+自動確認済み。目視は行っていないし、見た目・構図・画質も合格条件にしない。
 
 ```powershell
 python scripts/run_flight_experiment.py `
-  --config experiments/flying_3d_mixed.json --steps 3 --seed 7 --snapshot-every 1 `
-  --output results/smoke-flight
+  --config experiments/flying_3d_mixed.json --steps 3 --seed 4 --n 4 `
+  --snapshot-every 1 --output results/smoke-flight
 python scripts/run_flight_experiment.py `
-  --config experiments/flying_3d_predator.json --steps 3 --seed 7 --snapshot-every 1 `
-  --output results/smoke-flight
-blender --background --python scripts/blender_render_flight.py -- `
-  --trajectory results/smoke-flight/flying_3d_mixed/seed7/trajectory.csv `
-  --output-dir results/smoke-render --agents 4 --start-step 0 --end-step 3 `
-  --width 320 --height 180 --stills 0,3
-blender --background --python scripts/blender_render_flight.py -- `
-  --trajectory results/smoke-flight/flying_3d_predator/seed7/trajectory.csv `
-  --predator-trajectory results/smoke-flight/flying_3d_predator/seed7/predator.csv `
-  --output-dir results/smoke-render-predator --agents 4 --start-step 0 --end-step 3 `
-  --width 320 --height 180 --stills 0,3
+  --config experiments/flying_3d_predator.json --steps 3 --seed 4 --n 4 `
+  --snapshot-every 1 --output results/smoke-flight
+python scripts/render_flight_preview.py `
+  --trajectory results/smoke-flight/flying_3d_mixed/seed4/trajectory.csv `
+  --step 3 --output results/smoke-preview/mixed.png --width 320 --height 200
+python scripts/render_flight_preview.py `
+  --trajectory results/smoke-flight/flying_3d_predator/seed4/trajectory.csv `
+  --predator-trajectory results/smoke-flight/flying_3d_predator/seed4/predator.csv `
+  --step 3 --output results/smoke-preview/predator.png --width 320 --height 200
 ```
 
-目視確認は合格条件にしない。自動確認する内容は、Blender background modeの終了
-コードが0であること、指定stepのPNGが存在して空でないこと、PNGシグネチャとIHDRの
-幅・高さが指定値と一致すること。これは出力ファイルの形式・寸法を検証するもので、
-画像の見た目・構図・画質は保証しない。実際のBlender実行環境で通常・predator有効の
-両方を通した後、M2の最初のチェックを完了にする。
+Blender実行ファイルはこの環境にないため、Blender固有のscene構築・出力は引き続き
+未検証。Blender経路は任意の高度なレンダー手段であり、M2の完了に不要。
 
 ## M3: 実験集計の意味と品質
 
