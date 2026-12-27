@@ -3,7 +3,12 @@ import math
 import numpy as np
 import pytest
 
-from swarm_sim.flight import FlightParams, FlightSimulation, pairwise_deltas
+from swarm_sim.flight import (
+    FlightParams,
+    FlightSimulation,
+    mean_spatial_spread,
+    pairwise_deltas,
+)
 from swarm_sim.species import FLY, MOSQUITO
 
 
@@ -31,6 +36,35 @@ def test_wrapped_pairwise_deltas_are_antisymmetric_at_half_world_ties():
 
     np.testing.assert_array_equal(delta[0, 1], [5.0, 5.0])
     np.testing.assert_array_equal(delta[1, 0], [-5.0, -5.0])
+
+
+def test_mean_spatial_spread_uses_shortest_wrap_displacements():
+    params = FlightParams(
+        n=2,
+        dimensions=2,
+        world_size=(10.0, 10.0),
+        boundary="wrap",
+    )
+
+    spread = mean_spatial_spread(
+        np.asarray([[0.1, 5.0], [9.9, 5.0]]),
+        params,
+    )
+
+    assert spread == pytest.approx(0.05, abs=1e-12)
+
+
+def test_mean_spatial_spread_preserves_linear_behavior_without_wrap():
+    params = FlightParams(
+        n=2,
+        dimensions=2,
+        world_size=(10.0, 10.0),
+        boundary="open",
+    )
+
+    spread = mean_spatial_spread(np.asarray([[0.0, 2.0], [4.0, 6.0]]), params)
+
+    assert spread == pytest.approx(2.0)
 
 
 def test_wrap_pairwise_delta_handles_large_finite_coordinates():

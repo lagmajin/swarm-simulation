@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from swarm_sim.cli_config import load_experiment_params
-from swarm_sim.flight import FlightParams, FlightSimulation
+from swarm_sim.flight import FlightParams, FlightSimulation, mean_spatial_spread
 
 ROOT = Path(__file__).resolve().parents[1]
 CONDITIONS = (("leader_absent", False), ("leader_present", True))
@@ -64,7 +64,7 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
     for _ in range(steps):
         sim.step()
         history.append(sim.metrics())
-        spreads.append(float(sim.positions.std(axis=0).mean()))
+        spreads.append(mean_spatial_spread(sim.positions, params))
         if sim.leader_mask.any() and (~sim.leader_mask).any():
             centroid_distances.append(
                 follower_centroid_waypoint_distance(

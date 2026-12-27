@@ -54,6 +54,46 @@ def _waypoint_angle(speed: float, step: int, dt: float) -> float:
     return float(cycles) * math.tau
 
 
+def mean_spatial_spread(positions: np.ndarray, params: FlightParams) -> float:
+    """Mean per-axis RMS spread, using circular coordinates for wrap worlds."""
+    positions = np.asarray(positions, dtype=float)
+    if (
+        positions.ndim != 2
+        or positions.shape[1] != params.dimensions
+        or positions.shape[0] == 0
+        or not np.all(np.isfinite(positions))
+    ):
+        raise ValueError(
+            f"positions must be finite with non-empty shape (agents, {params.dimensions})"
+        )
+    if params.boundary == "wrap":
+        size = np.asarray(params.world_size, dtype=float)
+        wrapped = np.remainder(positions, size)
+        angles = (wrapped / size) * math.tau
+        center_angles = np.arctan2(
+            np.sin(angles).mean(axis=0),
+            np.cos(angles).mean(axis=0),
+        )
+        centers = (np.remainder(center_angles, math.tau) / math.tau) * size
+        displacement = np.remainder(
+            wrapped - centers + size / 2.0, size
+        ) - size / 2.0
+        scale = np.max(np.abs(displacement), axis=0)
+        scaled = np.divide(
+            displacement,
+            scale,
+            out=np.zeros_like(displacement),
+            where=scale > 0.0,
+        )
+        spread = scale * np.sqrt(np.mean(scaled * scaled, axis=0))
+    else:
+        spread = np.std(positions, axis=0)
+    axis_scale = float(np.max(np.abs(spread)))
+    if axis_scale == 0.0:
+        return 0.0
+    return float(np.mean(spread / axis_scale) * axis_scale)
+
+
 def _mean_speed(velocities: np.ndarray) -> float:
     """Compute mean speed without overflowing individual vector norms."""
     if len(velocities) == 0:

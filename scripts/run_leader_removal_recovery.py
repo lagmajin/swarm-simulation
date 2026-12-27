@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from swarm_sim.cli_config import load_experiment_params
-from swarm_sim.flight import FlightParams, FlightSimulation
+from swarm_sim.flight import FlightParams, FlightSimulation, mean_spatial_spread
 
 ROOT = Path(__file__).resolve().parents[1]
 CONDITIONS = ("control", "removed")
@@ -98,7 +98,7 @@ def run_condition(
                     sim, former_leader_mask
                 ),
                 "mean_nearest_distance": float(metrics["mean_nearest_distance"]),
-                "spread": float(sim.positions.std(axis=0).mean()),
+                "spread": mean_spatial_spread(sim.positions, params),
                 "leader_count": float(metrics["leader_count"]),
             }
         )

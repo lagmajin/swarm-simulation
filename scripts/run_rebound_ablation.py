@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from swarm_sim.cli_config import load_experiment_params
-from swarm_sim.flight import FlightParams, FlightSimulation
+from swarm_sim.flight import FlightParams, FlightSimulation, mean_spatial_spread
 
 ROOT = Path(__file__).resolve().parents[1]
 CONDITIONS = ("full", "no_separation", "open_boundary", "no_separation_open")
@@ -102,7 +102,7 @@ def run_condition(
                 "polarization": float(metrics["polarization"]),
                 "former_leader_alignment": former_leader_alignment(sim, former_mask),
                 "mean_speed": float(metrics["mean_speed"]),
-                "spread": float(sim.positions.std(axis=0).mean()),
+                "spread": mean_spatial_spread(sim.positions, sim.params),
                 "inside_fraction": float(metrics["inside_fraction"]),
             }
         )

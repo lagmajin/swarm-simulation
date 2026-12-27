@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from swarm_sim.cli_config import load_experiment_params
-from swarm_sim.flight import FlightParams, FlightSimulation
+from swarm_sim.flight import FlightParams, FlightSimulation, mean_spatial_spread
 
 ROOT = Path(__file__).resolve().parents[1]
 ANGULAR_SPEEDS = (0.05, 0.1, 0.2)
@@ -79,7 +79,7 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
                     params,
                 )
             )
-        spreads.append(float(sim.positions.std(axis=0).mean()))
+        spreads.append(mean_spatial_spread(sim.positions, params))
     tail = history[max(0, len(history) // 2):]
     tail_errors = leader_errors[max(0, len(leader_errors) // 2):]
     tail_spreads = spreads[max(0, len(spreads) // 2):]
