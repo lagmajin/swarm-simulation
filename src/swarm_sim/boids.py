@@ -35,6 +35,8 @@ def pairwise_deltas(positions: np.ndarray, width: float, height: float) -> np.nd
         raise ValueError("positions must have shape (agents, 2)")
     if not np.all(np.isfinite(positions)):
         raise ValueError("positions must contain only finite values")
+    if any(isinstance(value, (bool, np.bool_)) for value in (width, height)):
+        raise ValueError("width and height must be finite positive numbers")
     try:
         size = np.asarray([width, height], dtype=float)
     except (OverflowError, TypeError, ValueError) as error:

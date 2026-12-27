@@ -135,6 +135,8 @@ def test_params_reject_non_numeric_and_non_finite_values(kwargs, message):
         ([[0.0, 0.0]], 0.0, 10.0, "width and height must be finite positive"),
         ([[0.0, 0.0]], 10.0, float("inf"), "width and height must be finite positive"),
         ([[0.0, 0.0]], "wide", 10.0, "width and height must be finite positive"),
+        ([[0.0, 0.0]], True, 10.0, "width and height must be finite positive"),
+        ([[0.0, 0.0]], 10.0, np.bool_(True), "width and height must be finite positive"),
         ([[10**1000, 0.0]], 10.0, 10.0, "positions must contain finite numeric"),
         ([[0.0, 0.0]], 10**1000, 10.0, "width and height must be finite positive"),
     ],

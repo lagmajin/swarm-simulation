@@ -253,6 +253,10 @@ def pairwise_deltas(positions: np.ndarray, world_size: tuple[float, ...], wrap: 
     if not np.all(np.isfinite(positions)):
         raise ValueError("positions must contain only finite values")
     if wrap:
+        if isinstance(world_size, (tuple, list, np.ndarray)) and any(
+            isinstance(value, (bool, np.bool_)) for value in world_size
+        ):
+            raise ValueError("world_size values must be finite and positive")
         try:
             size = np.asarray(world_size, dtype=float)
         except (OverflowError, TypeError, ValueError) as error:

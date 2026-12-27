@@ -74,7 +74,14 @@ def test_pairwise_deltas_rejects_nonfinite_positions(invalid):
 
 @pytest.mark.parametrize(
     "world_size",
-    [(10.0,), (10.0, 10.0, 10.0), (10.0, 0.0), (10.0, float("nan"))],
+    [
+        (10.0,),
+        (10.0, 10.0, 10.0),
+        (10.0, 0.0),
+        (10.0, float("nan")),
+        (True, 10.0),
+        (10.0, np.bool_(True)),
+    ],
 )
 def test_pairwise_deltas_rejects_invalid_wrap_world_size(world_size):
     positions = np.array([[1.0, 1.0], [2.0, 2.0]])
