@@ -7,9 +7,17 @@ import numpy as np
 from .boids import Boids, _contains_only_finite, pairwise_deltas
 
 
-def _stable_speed(velocities: np.ndarray) -> np.ndarray:
-    """Compute per-agent speed without overflowing while squaring components."""
-    return np.hypot.reduce(np.abs(velocities), axis=1)
+def _mean_speed(velocities: np.ndarray) -> float:
+    """Compute mean speed without overflowing individual vector norms."""
+    if len(velocities) == 0:
+        return 0.0
+    scale = float(np.max(np.abs(velocities)))
+    if scale == 0.0:
+        return 0.0
+    scaled = velocities / scale
+    scaled_speeds = np.hypot.reduce(np.abs(scaled), axis=1)
+    with np.errstate(over="ignore"):
+        return float(np.mean(scaled_speeds) * scale)
 
 
 def polarization(velocities: np.ndarray) -> float:
@@ -72,17 +80,10 @@ def summary(sim: Boids) -> dict[str, float]:
     ):
         raise ValueError("simulation positions and velocities must be finite")
     nn = nearest_neighbor_distances(sim.positions, p.width, p.height)
-    speeds = _stable_speed(sim.velocities)
-    speed_scale = float(np.max(speeds)) if len(speeds) else 0.0
-    mean_speed = (
-        float(np.mean(speeds / speed_scale) * speed_scale)
-        if speed_scale
-        else 0.0
-    )
     return {
         "step": float(sim.steps),
         "polarization": polarization(sim.velocities),
-        "mean_speed": mean_speed,
+        "mean_speed": _mean_speed(sim.velocities),
         "mean_nn_distance": float(nn.mean()),
         "mean_neighbors": float(neighbor_counts(sim).mean()),
     }

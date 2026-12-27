@@ -174,6 +174,15 @@ def test_metrics_keep_large_finite_velocity_norms_stable():
     assert metrics["mean_speed"] == pytest.approx(1e200)
 
 
+def test_summary_mean_speed_stays_finite_when_one_agent_norm_overflows():
+    sim = Boids(BoidsParams(n=2), seed=4)
+    sim.velocities[:] = [[1.7e308, 1.7e308], [0.0, 0.0]]
+
+    mean_speed = summary(sim)["mean_speed"]
+
+    assert mean_speed == pytest.approx(np.sqrt(2.0) * 0.5 * 1.7e308)
+
+
 def test_step_clamps_large_finite_speeds_without_losing_direction():
     sim = Boids(
         BoidsParams(n=2, noise=0.0, min_speed=1.0, max_speed=2.0),
