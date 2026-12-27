@@ -220,3 +220,18 @@ def test_save_snapshot_with_zero_velocities_emits_no_quiver_runtime_warning(tmp_
         for warning in caught
         if issubclass(warning.category, RuntimeWarning)
     ]
+
+
+def test_draw_preserves_heading_for_large_finite_velocities():
+    fig, ax = viz.plt.subplots()
+    try:
+        positions = np.asarray([[1.0, 2.0], [3.0, 4.0]])
+        velocities = np.asarray([[1e200, 0.0], [0.0, 1e200]])
+
+        viz._draw(ax, positions, velocities, BoidsParams(n=2))
+
+        quiver = ax.collections[0]
+        assert quiver.U == pytest.approx([2.8, 0.0])
+        assert quiver.V == pytest.approx([0.0, 2.8])
+    finally:
+        viz.plt.close(fig)

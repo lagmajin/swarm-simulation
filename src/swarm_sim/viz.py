@@ -19,7 +19,7 @@ def _draw(
     velocities: np.ndarray,
     params: BoidsParams,
 ) -> None:
-    speed = np.linalg.norm(velocities, axis=1)
+    speed = np.hypot.reduce(np.abs(velocities), axis=1)
     moving = speed > 0
     if np.any(moving):
         heading = velocities[moving] / speed[moving, None]
