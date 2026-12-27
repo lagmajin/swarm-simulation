@@ -48,6 +48,8 @@ def test_conversion_produces_loadable_trajectory(tmp_path):
     output = tmp_path / "converted_mosquito.csv"
     provenance = module.convert_source(source, output)
     assert provenance["rows_written"] == 6
+    assert provenance["agents_written"] == 2
+    assert provenance["regular_dt_seconds"] is None
 
     data = load_trajectory(str(output))
     assert data.dimensions == 3
@@ -73,5 +75,7 @@ def test_regular_dt_filter_keeps_only_uniform_agents(tmp_path):
     output = tmp_path / "converted_regular.csv"
     provenance = module.convert_source(source, output, regular_dt=0.01)
     assert provenance["rows_written"] == 3
+    assert provenance["agents_written"] == 1
+    assert provenance["regular_dt_seconds"] == pytest.approx(0.01)
     data = load_trajectory(str(output))
     assert set(data.species_by_agent) == {0}

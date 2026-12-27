@@ -147,6 +147,8 @@ def convert_source(
         "units": {"position": "m", "velocity": "m/s", "time": "s"},
         "species": species,
         "rows_written": rows_written,
+        "agents_written": len(per_agent),
+        "regular_dt_seconds": regular_dt,
         "source_file": path.name,
     }
     metadata_path = output.with_suffix(".metadata.json")
@@ -176,7 +178,12 @@ def main() -> None:
         species=args.species,
         regular_dt=args.regular_dt,
     )
-    print(f"converted {provenance['rows_written']} rows from {args.input}")
+    print(
+        f"converted {provenance['rows_written']} rows from {args.input} "
+        f"({provenance['agents_written']} agents)"
+    )
+    if args.regular_dt is not None:
+        print(f"regular sample interval: {args.regular_dt:g} s")
     print(f"wrote {args.output}")
 
 
