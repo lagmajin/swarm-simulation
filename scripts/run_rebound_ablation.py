@@ -144,9 +144,17 @@ def save_trajectory(path: Path, snapshots, params: FlightParams, seed: int) -> N
 
 def main() -> None:
     args = parse_args()
-    seeds = [int(value) for value in args.seeds.split(",") if value.strip()]
-    if args.steps < 1 or not (0 < args.removal_step < args.steps) or not seeds:
-        raise SystemExit("require 0 < removal-step < steps and at least one seed")
+    seed_texts = [value.strip() for value in args.seeds.split(",")]
+    if not seed_texts or any(
+        not value or not value.isascii() or not value.isdecimal()
+        for value in seed_texts
+    ):
+        raise SystemExit("--seeds must be a comma-separated list of non-negative integers")
+    seeds = [int(value) for value in seed_texts]
+    if len(set(seeds)) != len(seeds):
+        raise SystemExit("--seeds must not contain duplicates")
+    if args.steps < 1 or not (0 < args.removal_step < args.steps):
+        raise SystemExit("require 0 < removal-step < steps")
     if args.snapshot_every < 1:
         raise SystemExit("--snapshot-every must be positive")
     horizon_texts = [value.strip() for value in args.horizons.split(",")]

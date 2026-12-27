@@ -79,6 +79,52 @@ def test_rebound_ablation_rejects_invalid_horizons_before_loading_config(
         module.main()
 
 
+@pytest.mark.parametrize(
+    "seeds",
+    ["", "0,,1", "foo,1", "-1,2", "+1", "1_0", "0x10"],
+)
+def test_rebound_ablation_rejects_invalid_seeds_before_loading_config(
+    monkeypatch, seeds
+):
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds=seeds,
+            steps=10,
+            removal_step=5,
+            horizons="0,10",
+            snapshot_every=1,
+            config=Path("missing.json"),
+            output=Path("unused"),
+        ),
+    )
+
+    with pytest.raises(
+        SystemExit, match="seeds must be a comma-separated list of non-negative integers"
+    ):
+        module.main()
+
+
+def test_rebound_ablation_rejects_duplicate_seeds_before_loading_config(monkeypatch):
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds="0,1, 0",
+            steps=10,
+            removal_step=5,
+            horizons="0,10",
+            snapshot_every=1,
+            config=Path("missing.json"),
+            output=Path("unused"),
+        ),
+    )
+
+    with pytest.raises(SystemExit, match="seeds must not contain duplicates"):
+        module.main()
+
+
 def test_rebound_pre_removal_window_clamps_to_available_series():
     series = [
         {"step": 0.0, "polarization": 0.2},
