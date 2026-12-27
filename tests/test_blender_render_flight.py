@@ -118,6 +118,43 @@ def test_predator_trajectory_rejects_duplicate_steps(tmp_path, monkeypatch):
         module.load_predator_trajectory(path)
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("x", "nan", "trajectory row 2 has non-finite numeric x"),
+        ("v_z", "bad", "trajectory row 2 has invalid numeric v_z"),
+    ],
+)
+def test_swarm_trajectory_rejects_invalid_numeric_values(
+    tmp_path, monkeypatch, field, value, message
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    fields = ["step", "time", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"]
+    values = ["0", "0.0", "1", "1", "2", "3", "4", "5", "6"]
+    values[fields.index(field)] = value
+    path.write_text(",".join(fields) + "\n" + ",".join(values) + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=message):
+        module.load_trajectory(path)
+
+
+def test_predator_trajectory_rejects_nonfinite_position(tmp_path, monkeypatch):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "predator.csv"
+    path.write_text(
+        "step,time,x,y,v_x,v_y\n"
+        "0,0.0,1,inf,3,4\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="predator trajectory row 2 has non-finite numeric y",
+    ):
+        module.load_predator_trajectory(path)
+
+
 def test_predator_track_must_cover_every_selected_swarm_step(monkeypatch):
     module = load_blender_script(monkeypatch)
 

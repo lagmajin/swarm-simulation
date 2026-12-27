@@ -91,6 +91,21 @@ def parse_still_steps(value: str | None) -> list[int] | None:
     return steps
 
 
+def _finite_float(row: dict, field: str, row_number: int, source: str) -> float:
+    raw_value = row.get(field)
+    try:
+        value = float(raw_value)
+    except (OverflowError, TypeError, ValueError) as error:
+        raise ValueError(
+            f"{source} row {row_number} has invalid numeric {field} {raw_value!r}"
+        ) from error
+    if not math.isfinite(value):
+        raise ValueError(
+            f"{source} row {row_number} has non-finite numeric {field} {raw_value!r}"
+        )
+    return value
+
+
 def validate_still_steps(still_steps: list[int] | None, selected_steps: list[int]) -> None:
     if still_steps is None:
         return
@@ -109,15 +124,27 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
         required = {"step", "time", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
         if reader.fieldnames is None or not required.issubset(reader.fieldnames):
             raise ValueError(f"trajectory must contain columns: {sorted(required)}")
-        for row in reader:
-            grouped[int(row["step"])].append(
+        for row_number, row in enumerate(reader, start=2):
+            step = int(row["step"])
+            agent_id = int(row["agent_id"])
+            grouped[step].append(
                 {
-                    "time": float(row["time"]),
-                    "id": int(row["agent_id"]),
+                    "time": _finite_float(row, "time", row_number, "trajectory"),
+                    "id": agent_id,
                     "species": (row.get("species") or "").strip() or None,
                     "role": (row.get("role") or "").strip() or None,
-                    "pos": Vector((float(row["x"]), float(row["y"]), float(row["z"]))),
-                    "vel": Vector((float(row["v_x"]), float(row["v_y"]), float(row["v_z"]))),
+                    "pos": Vector(
+                        tuple(
+                            _finite_float(row, field, row_number, "trajectory")
+                            for field in ("x", "y", "z")
+                        )
+                    ),
+                    "vel": Vector(
+                        tuple(
+                            _finite_float(row, field, row_number, "trajectory")
+                            for field in ("v_x", "v_y", "v_z")
+                        )
+                    ),
                 }
             )
     return dict(grouped)
@@ -131,18 +158,40 @@ def load_predator_trajectory(path: Path) -> dict[int, dict]:
         required = {"step", "time", "x", "y", "v_x", "v_y"}
         if reader.fieldnames is None or not required.issubset(reader.fieldnames):
             raise ValueError(f"predator trajectory must contain columns: {sorted(required)}")
-        for row in reader:
-            step = int(row["step"])
+        for row_number, row in enumerate(reader, start=2):
+            try:
+                step = int(row["step"])
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f"predator trajectory row {row_number} has invalid integer step "
+                    f"{row.get('step')!r}"
+                ) from error
             if step in frames:
                 raise ValueError(f"predator trajectory duplicates step {step}")
             position = Vector(
-                (float(row["x"]), float(row["y"]), float(row["z"]) if "z" in row else 0.0)
+                (
+                    _finite_float(row, "x", row_number, "predator trajectory"),
+                    _finite_float(row, "y", row_number, "predator trajectory"),
+                    (
+                        _finite_float(row, "z", row_number, "predator trajectory")
+                        if "z" in row
+                        else 0.0
+                    ),
+                )
             )
             velocity = Vector(
-                (float(row["v_x"]), float(row["v_y"]), float(row["v_z"]) if "v_z" in row else 0.0)
+                (
+                    _finite_float(row, "v_x", row_number, "predator trajectory"),
+                    _finite_float(row, "v_y", row_number, "predator trajectory"),
+                    (
+                        _finite_float(row, "v_z", row_number, "predator trajectory")
+                        if "v_z" in row
+                        else 0.0
+                    ),
+                )
             )
             frames[step] = {
-                "time": float(row["time"]),
+                "time": _finite_float(row, "time", row_number, "predator trajectory"),
                 "pos": position,
                 "vel": velocity,
             }
