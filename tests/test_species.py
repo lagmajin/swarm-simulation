@@ -41,6 +41,12 @@ def test_invalid_species_arguments_raise():
         SpeciesProfile(**{**FLY.__dict__, "wing_alpha": 0.0})
 
 
+@pytest.mark.parametrize("mode", [None, 1, [], {}])
+def test_assignment_rejects_non_string_modes(mode):
+    with pytest.raises(ValueError, match="mode must be 'mixed', 'fly', or 'mosquito'"):
+        assign_species(0, mode=mode)
+
+
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [

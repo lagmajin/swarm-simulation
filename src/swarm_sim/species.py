@@ -219,7 +219,7 @@ def assign_species(
     seed: int = 0,
 ) -> str:
     """Deterministically assign an agent to ``"fly"`` or ``"mosquito"``."""
-    if mode not in {"mixed", "fly", "mosquito"}:
+    if not isinstance(mode, str) or mode not in {"mixed", "fly", "mosquito"}:
         raise ValueError("mode must be 'mixed', 'fly', or 'mosquito'")
     for name, value in (("agent_id", agent_id), ("seed", seed)):
         if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
