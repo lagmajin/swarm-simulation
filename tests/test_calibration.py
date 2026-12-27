@@ -300,6 +300,23 @@ def test_rate_estimates_use_each_agents_actual_elapsed_time(tmp_path):
     assert stats["fly"]["acceleration_mean"] == pytest.approx(math.sqrt(2) / 0.3)
 
 
+def test_statistics_keep_finite_extreme_velocity_norms(tmp_path):
+    path = tmp_path / "large_velocity.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n"
+        "0,0.0,0,fly,0,0,1e308,0\n"
+        "1,1.0,0,fly,1,0,0,1e308\n",
+        encoding="utf-8",
+    )
+
+    stats = estimate_species_stats(load_trajectory(path))
+
+    assert stats["fly"]["speed_median"] == pytest.approx(1e308)
+    assert stats["fly"]["speed_mean"] == pytest.approx(1e308)
+    assert stats["fly"]["turn_rate_mean"] == pytest.approx(math.pi / 2)
+    assert stats["fly"]["acceleration_mean"] == pytest.approx(math.sqrt(2) * 1e308)
+
+
 def test_neighbour_subsampling_uses_full_requested_agent_budget(tmp_path):
     path = tmp_path / "five_agents.csv"
     rows = ["step,time,agent_id,species,x,y,v_x,v_y"]

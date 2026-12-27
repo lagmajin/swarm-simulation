@@ -31,6 +31,11 @@ from swarm_sim.species import PROFILES
 Frame = dict[int, tuple[np.ndarray, np.ndarray]]  # agent_id -> (position, velocity)
 
 
+def _stable_norm(values: np.ndarray, axis: int = -1) -> np.ndarray | np.float64:
+    """Compute Euclidean norms without squaring large finite components."""
+    return np.hypot.reduce(np.abs(values), axis=axis)
+
+
 def _parse_finite_float(row: dict[str, str], field_name: str, row_number: int) -> float:
     """Parse a required numeric CSV field with a row-aware error."""
     try:
@@ -252,20 +257,22 @@ def estimate_species_stats(
     for step in data.steps:
         for agent_id, (_position, velocity) in sorted(data.frames[step].items()):
             species = data.species_by_agent[agent_id]
-            speeds[species].append(float(np.linalg.norm(velocity)))
+            speeds[species].append(float(_stable_norm(velocity)))
             prior = previous.get(agent_id)
             if prior is not None:
                 prior_time, prior_velocity = prior
                 elapsed = data.times[step] - prior_time
-                prior_speed = np.linalg.norm(prior_velocity)
-                speed = np.linalg.norm(velocity)
+                prior_speed = float(_stable_norm(prior_velocity))
+                speed = float(_stable_norm(velocity))
                 if elapsed > 0 and prior_speed > 1e-12 and speed > 1e-12:
-                    cosine = float(np.dot(prior_velocity, velocity) / (prior_speed * speed))
+                    cosine = float(
+                        np.dot(prior_velocity / prior_speed, velocity / speed)
+                    )
                     angle = float(np.arccos(np.clip(cosine, -1.0, 1.0)))
                     turn_rates[species].append(angle / elapsed)
                 if elapsed > 0:
                     accelerations[species].append(
-                        float(np.linalg.norm(velocity - prior_velocity) / elapsed)
+                        float(_stable_norm(velocity - prior_velocity) / elapsed)
                     )
             previous[agent_id] = (data.times[step], velocity)
 
@@ -295,7 +302,7 @@ def estimate_species_stats(
             continue
         positions = np.array([frame[agent_id][0] for agent_id in agent_ids])
         delta = pairwise_deltas(positions, size, wrap)
-        distance = np.linalg.norm(delta, axis=-1)
+        distance = _stable_norm(delta, axis=-1)
         np.fill_diagonal(distance, np.inf)
         nearest = distance.min(axis=1)
         for row_index, agent_id in enumerate(agent_ids):
@@ -311,10 +318,19 @@ def estimate_species_stats(
         if not values:
             return {"mean": float("nan"), "median": float("nan"), "p95": float("nan"), "n": 0.0}
         array = np.asarray(values)
+        scale = float(np.max(np.abs(array)))
+        if not np.isfinite(scale):
+            return {
+                "mean": float(array.mean()),
+                "median": float(np.median(array)),
+                "p95": float(np.percentile(array, 95)),
+                "n": float(len(array)),
+            }
+        scaled = array / scale if scale else array
         return {
-            "mean": float(array.mean()),
-            "median": float(np.median(array)),
-            "p95": float(np.percentile(array, 95)),
+            "mean": float(scaled.mean() * scale),
+            "median": float(np.median(scaled) * scale),
+            "p95": float(np.percentile(scaled, 95) * scale),
             "n": float(len(array)),
         }
 
