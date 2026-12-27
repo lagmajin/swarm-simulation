@@ -38,6 +38,19 @@ def _unit_vectors(values: np.ndarray) -> np.ndarray:
     )
 
 
+def _mean_speed(velocities: np.ndarray) -> float:
+    """Compute mean speed without overflowing individual vector norms."""
+    if len(velocities) == 0:
+        return 0.0
+    scale = float(np.max(np.abs(velocities)))
+    if scale == 0.0:
+        return 0.0
+    scaled = velocities / scale
+    scaled_speeds = _stable_norm(scaled, axis=1)
+    with np.errstate(over="ignore"):
+        return float(np.mean(scaled_speeds) * scale)
+
+
 @dataclass(frozen=True)
 class FlightParams:
     """Parameters for 2D or 3D point-agent flight."""
@@ -587,15 +600,9 @@ class FlightSimulation:
                 if not finite:
                     raise ValueError(f"{name} must contain only finite values")
 
-        speed = _stable_norm(self.velocities, axis=1)
         headings = _unit_vectors(self.velocities)
         aligned = float(_stable_norm(headings.mean(axis=0)))
-        speed_scale = float(np.max(speed)) if len(speed) else 0.0
-        mean_speed = (
-            float(np.mean(speed / speed_scale) * speed_scale)
-            if speed_scale
-            else 0.0
-        )
+        mean_speed = _mean_speed(self.velocities)
         delta = pairwise_deltas(self.positions, self.params.world_size, self.params.boundary == "wrap")
         distance = _stable_norm(delta, axis=-1)
         np.fill_diagonal(distance, np.inf)

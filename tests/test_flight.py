@@ -376,6 +376,15 @@ def test_flight_metrics_keep_large_finite_speeds_stable():
     assert metrics["polarization"] == pytest.approx(math.sqrt(0.5))
 
 
+def test_flight_mean_speed_stays_finite_when_one_agent_norm_overflows():
+    sim = FlightSimulation(FlightParams(n=2, dimensions=2), seed=4)
+    sim.velocities[:] = [[1.7e308, 1.7e308], [0.0, 0.0]]
+
+    mean_speed = sim.metrics()["mean_speed"]
+
+    assert mean_speed == pytest.approx(math.sqrt(2.0) * 0.5 * 1.7e308)
+
+
 @pytest.mark.parametrize(
     ("field", "value", "message", "predator_enabled"),
     [
