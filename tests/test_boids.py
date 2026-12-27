@@ -123,3 +123,17 @@ def test_metrics_keep_large_finite_velocity_norms_stable():
 
     assert metrics["polarization"] == pytest.approx(np.sqrt(0.5))
     assert metrics["mean_speed"] == pytest.approx(1e200)
+
+
+@pytest.mark.parametrize(
+    ("velocities", "message"),
+    [
+        (np.empty((0, 2)), "non-empty shape"),
+        (np.zeros((2, 3)), "non-empty shape"),
+        (np.asarray([[np.nan, 0.0]]), "only finite"),
+        ([["fast", 0.0]], "finite numeric 2D vectors"),
+    ],
+)
+def test_polarization_rejects_invalid_velocity_arrays(velocities, message):
+    with pytest.raises(ValueError, match=message):
+        polarization(velocities)

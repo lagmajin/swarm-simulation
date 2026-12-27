@@ -17,6 +17,14 @@ def polarization(velocities: np.ndarray) -> float:
 
     0 means fully disordered headings, 1 means perfect alignment.
     """
+    try:
+        velocities = np.asarray(velocities, dtype=float)
+    except (TypeError, ValueError) as error:
+        raise ValueError("velocities must contain finite numeric 2D vectors") from error
+    if velocities.ndim != 2 or velocities.shape[0] == 0 or velocities.shape[1] != 2:
+        raise ValueError("velocities must have non-empty shape (agents, 2)")
+    if not np.all(np.isfinite(velocities)):
+        raise ValueError("velocities must contain only finite values")
     speed = _stable_speed(velocities)[:, None]
     headings = velocities / np.maximum(speed, 1e-12)
     return float(np.linalg.norm(headings.mean(axis=0)))
