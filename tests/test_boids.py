@@ -60,3 +60,20 @@ def test_invalid_params_raise():
         BoidsParams(min_speed=3.0, max_speed=1.0)
     with pytest.raises(ValueError):
         BoidsParams(max_force=0.0)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"n": True}, "n must be an integer"),
+        ({"n": 2.5}, "n must be an integer"),
+        ({"width": float("nan")}, "width must be finite"),
+        ({"height": float("inf")}, "height must be finite"),
+        ({"noise": float("-inf")}, "noise must be finite"),
+        ({"dt": "fast"}, "dt must be numeric"),
+        ({"w_alignment": True}, "w_alignment must be numeric"),
+    ],
+)
+def test_params_reject_non_numeric_and_non_finite_values(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        BoidsParams(**kwargs)

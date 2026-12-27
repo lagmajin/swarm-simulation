@@ -9,6 +9,7 @@ flocks of a few thousand agents).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from numbers import Real
 
 import numpy as np
 
@@ -46,6 +47,15 @@ class BoidsParams:
     dt: float = 1.0
 
     def __post_init__(self) -> None:
+        if isinstance(self.n, bool) or not isinstance(self.n, (int, np.integer)):
+            raise ValueError("n must be an integer")
+        for name, value in self.__dict__.items():
+            if name == "n":
+                continue
+            if isinstance(value, bool) or not isinstance(value, Real):
+                raise ValueError(f"{name} must be numeric")
+            if not np.isfinite(value):
+                raise ValueError(f"{name} must be finite")
         if self.n < 1:
             raise ValueError("n must be positive")
         if self.width <= 0 or self.height <= 0:
