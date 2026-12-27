@@ -151,29 +151,30 @@ def estimate_species_stats(
     world_size: tuple[float, ...] | None = None,
 ) -> dict[str, dict[str, float]]:
     """Estimate speed, turn-rate, acceleration and neighbour statistics."""
-    dt = data.dt
     speeds: dict[str, list[float]] = defaultdict(list)
     turn_rates: dict[str, list[float]] = defaultdict(list)
     accelerations: dict[str, list[float]] = defaultdict(list)
-    previous: dict[int, tuple[int, np.ndarray]] = {}
+    previous: dict[int, tuple[float, np.ndarray]] = {}
 
     for step in data.steps:
         for agent_id, (_position, velocity) in sorted(data.frames[step].items()):
             species = data.species_by_agent[agent_id]
             speeds[species].append(float(np.linalg.norm(velocity)))
             prior = previous.get(agent_id)
-            if prior is not None and step - prior[0] == 1:
-                prior_velocity = prior[1]
+            if prior is not None:
+                prior_time, prior_velocity = prior
+                elapsed = data.times[step] - prior_time
                 prior_speed = np.linalg.norm(prior_velocity)
                 speed = np.linalg.norm(velocity)
-                if prior_speed > 1e-12 and speed > 1e-12:
+                if elapsed > 0 and prior_speed > 1e-12 and speed > 1e-12:
                     cosine = float(np.dot(prior_velocity, velocity) / (prior_speed * speed))
                     angle = float(np.arccos(np.clip(cosine, -1.0, 1.0)))
-                    turn_rates[species].append(angle / dt)
-                accelerations[species].append(
-                    float(np.linalg.norm(velocity - prior_velocity) / dt)
-                )
-            previous[agent_id] = (step, velocity)
+                    turn_rates[species].append(angle / elapsed)
+                if elapsed > 0:
+                    accelerations[species].append(
+                        float(np.linalg.norm(velocity - prior_velocity) / elapsed)
+                    )
+            previous[agent_id] = (data.times[step], velocity)
 
     nearest_neighbours: dict[str, list[float]] = defaultdict(list)
     neighbour_counts: dict[str, list[float]] = defaultdict(list)

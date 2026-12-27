@@ -3,9 +3,9 @@
 
 For each stride, every agent's recorded steps are subsampled by `stride`
 and speed / turn-rate summaries are computed from the subsampled
-velocity sequence.  Turn rate between consecutive subsampled samples is
-the angle divided by the subsampled time span (dt * stride), matching
-`swarm_sim.calibration` semantics.
+velocity sequence. Turn rate between consecutive subsampled samples is
+the angle divided by that agent's actual elapsed time; this matters for
+datasets with irregular timestamps or missing observations.
 
 Example:
     python scripts/run_downsample_check.py --trajectory results/external-vanbreugel/converted_fly.csv
@@ -23,14 +23,17 @@ from swarm_sim.calibration import load_trajectory
 
 def summarise(data, stride: int) -> tuple[float, float, float]:
     """Return (speed_median, turn_median, turn_p95) for the given stride."""
-    dt = data.dt
     speeds: list[float] = []
     turns: list[float] = []
     for agent_id in data.species_by_agent:
         steps = [step for step in data.steps if agent_id in data.frames[step]][::stride]
-        velocities = [data.frames[step][agent_id][1] for step in steps]
+        samples = [
+            (data.times[step], data.frames[step][agent_id][1])
+            for step in steps
+        ]
+        velocities = [velocity for _time, velocity in samples]
         speeds.extend(float(np.linalg.norm(velocity)) for velocity in velocities)
-        for first, second in zip(velocities[:-1], velocities[1:]):
+        for (first_time, first), (second_time, second) in zip(samples[:-1], samples[1:]):
             first_speed = float(np.linalg.norm(first))
             second_speed = float(np.linalg.norm(second))
             if first_speed > 1e-9 and second_speed > 1e-9:
@@ -38,7 +41,9 @@ def summarise(data, stride: int) -> tuple[float, float, float]:
                     np.dot(first, second) / (first_speed * second_speed)
                 )
                 angle = float(np.arccos(np.clip(cosine, -1.0, 1.0)))
-                turns.append(angle / (dt * stride))
+                elapsed = second_time - first_time
+                if elapsed > 0:
+                    turns.append(angle / elapsed)
     speed_median = float(np.median(speeds)) if speeds else float("nan")
     if turns:
         turns_array = np.asarray(turns)

@@ -1,5 +1,8 @@
 import importlib.util
+import math
 from pathlib import Path
+
+import pytest
 
 from swarm_sim.calibration import load_trajectory
 
@@ -34,3 +37,16 @@ def test_downsample_check_speed_stable_turn_shrinks(tmp_path):
     # by the larger subsampled time span).
     assert turn_p95_1 > turn_p95_2
     assert turn_p95_1 > 0.0
+
+
+def test_downsample_check_uses_elapsed_time_not_global_median_dt(tmp_path):
+    path = tmp_path / "irregular.csv"
+    rows = [
+        "step,time,agent_id,species,x,y,z,v_x,v_y,v_z",
+        "0,0.0,0,fly,0,0,0,1,0,0",
+        "1,0.1,1,fly,5,5,0,1,0,0",
+        "2,0.3,0,fly,1,1,0,0,1,0",
+    ]
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    _speed, turn_median, _turn_p95 = module.summarise(load_trajectory(path), 1)
+    assert turn_median == pytest.approx((math.pi / 2) / 0.3)

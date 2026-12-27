@@ -137,3 +137,17 @@ def test_loader_rejects_partial_velocity_columns(tmp_path, header, row, missing)
     path.write_text(f"{header}\n{row}\n", encoding="utf-8")
     with pytest.raises(ValueError, match=missing):
         load_trajectory(path)
+
+
+def test_rate_estimates_use_each_agents_actual_elapsed_time(tmp_path):
+    path = tmp_path / "irregular.csv"
+    rows = [
+        "step,time,agent_id,species,x,y,v_x,v_y",
+        "0,0.0,0,fly,0,0,1,0",
+        "1,0.1,1,fly,5,5,1,0",
+        "2,0.3,0,fly,1,1,0,1",
+    ]
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    stats = estimate_species_stats(load_trajectory(path))
+    assert stats["fly"]["turn_rate_mean"] == pytest.approx((math.pi / 2) / 0.3)
+    assert stats["fly"]["acceleration_mean"] == pytest.approx(math.sqrt(2) / 0.3)

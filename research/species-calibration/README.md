@@ -69,10 +69,10 @@ fly（stride 1/5/10/20）:
 
 mosquito（同 stride）:
 
-- stride=1 (100 Hz): speed_median=0.537, turn_median=12.58, turn_p95=93.41
-- stride=5 (20 Hz): speed_median=0.534, turn_median=6.24, turn_p95=38.11
-- stride=10 (10 Hz): speed_median=0.532, turn_median=5.16, turn_p95=23.76
-- stride=20 (5 Hz): speed_median=0.531, turn_median=3.26, turn_p95=11.36
+- stride=1 (nominal 100 Hz): speed_median=0.537, turn_median=11.68, turn_p95=89.50
+- stride=5 (nominal 20 Hz): speed_median=0.534, turn_median=5.61, turn_p95=34.10
+- stride=10 (nominal 10 Hz): speed_median=0.532, turn_median=4.63, turn_p95=21.25
+- stride=20 (nominal 5 Hz): speed_median=0.531, turn_median=2.93, turn_p95=10.18
 
 速度中央値は両データでほぼ不変、turn_p95 は間引きで減少（旋回率は間引きで過小評価される）。
 
@@ -121,11 +121,11 @@ python scripts/calibrate_species.py --trajectory results/external-mosquito/conve
 | --- | --- | --- | --- |
 | speed_median | min_speed 0.25 | 0.5366 | 2.15 |
 | speed_p95 | max_speed 1.1 | 1.2301 | 1.12 |
-| turn_rate_p95 | max_turn_rate 0.9 | 93.41 | 103.8 |
-| acceleration_p95 | max_acceleration 0.25 | 60.67 | 242.7 |
+| turn_rate_p95 | max_turn_rate 0.9 | 89.50 | 99.4 |
+| acceleration_p95 | max_acceleration 0.25 | 55.42 | 221.7 |
 
 - speed の推定（中央 0.537 m/s）はソースの `speed_mps` 中央値（0.545）と一致しており、速度は位置差分で妥当に再現できた。
-- turn_rate_p95（93.4）と acceleration_p95（60.7）は現在の上限（0.9 / 0.25）を大きく超える。データは時刻間隔が不規則（0.01〜0.1 s）で、位置ノイズが大きいため、これらの推定は過大評価の可能性が高い。
+- turn_rate_p95（89.5）と acceleration_p95（55.4）は現在の上限（0.9 / 0.25）を大きく超える。データは時刻間隔が不規則（0.01〜0.1 s）で、位置ノイズが大きいため、これらの推定は過大評価の可能性が高い。推定器は各個体の実際の時刻差で正規化する。
 - nearest_neighbor はこのデータでは推定可能（mean 約1.45）。
 
 ### 間隔正規化サブセット（10ms連続の個体のみ）
