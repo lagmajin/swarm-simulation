@@ -9,6 +9,7 @@ matplotlib.use("Agg")
 
 from swarm_sim.boids import Boids, BoidsParams
 from swarm_sim import viz
+from swarm_sim.metrics import summary
 from swarm_sim.viz import plot_metrics, save_animation
 
 
@@ -222,6 +223,17 @@ def test_plot_metrics_rejects_non_finite_metric_values_before_plotting(
 
     with pytest.raises(ValueError, match=f"non-finite {field}"):
         plot_metrics(history, tmp_path / "metrics.png")
+
+
+def test_plot_metrics_accepts_undefined_single_agent_neighbor_distance(tmp_path):
+    sim = Boids(BoidsParams(n=1), seed=3)
+    history = [summary(sim)]
+
+    output = tmp_path / "single_agent_metrics.png"
+    plot_metrics(history, output)
+
+    assert output.exists()
+    assert output.stat().st_size > 0
 
 
 def test_plot_metrics_closes_figure_when_png_write_fails(tmp_path, monkeypatch):

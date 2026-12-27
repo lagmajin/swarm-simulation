@@ -173,7 +173,9 @@ def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
                 raise ValueError(
                     f"metric history record {index} has a non-numeric {key}"
                 )
-            if not np.isfinite(value):
+            if not np.isfinite(value) and not (
+                key == "mean_nn_distance" and np.isnan(value)
+            ):
                 raise ValueError(
                     f"metric history record {index} has a non-finite {key}"
                 )
