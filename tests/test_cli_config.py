@@ -23,6 +23,21 @@ def test_load_experiment_params_accepts_utf8_bom(tmp_path):
     assert params.n == 3
 
 
+def test_load_experiment_params_reports_constructor_overflow_cleanly(tmp_path):
+    config = tmp_path / "overflowing-config.json"
+    config.write_text("{}", encoding="utf-8")
+
+    class OverflowingParams:
+        def __init__(self, **_kwargs):
+            raise OverflowError("numeric conversion overflow")
+
+    with pytest.raises(
+        SystemExit,
+        match="invalid boids config .*numeric conversion overflow",
+    ):
+        load_experiment_params(config, OverflowingParams, "boids")
+
+
 @pytest.mark.parametrize(
     "text",
     [

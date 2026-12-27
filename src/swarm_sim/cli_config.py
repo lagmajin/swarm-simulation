@@ -48,5 +48,5 @@ def load_experiment_params(path: Path | str, params_cls: type[T], label: str) ->
         raise SystemExit(f"invalid JSON in config {path}: {error}") from error
     try:
         return params_cls(**data)
-    except (TypeError, ValueError) as error:
+    except (OverflowError, TypeError, ValueError) as error:
         raise SystemExit(f"invalid {label} config {path}: {error}") from error
