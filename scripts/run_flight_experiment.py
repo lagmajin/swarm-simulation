@@ -29,6 +29,18 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def load_params(path: Path) -> FlightParams:
+    try:
+        config = json.loads(path.read_text(encoding="utf-8-sig"))
+        return FlightParams(**config)
+    except OSError as error:
+        raise SystemExit(f"cannot read config {path}: {error}") from error
+    except json.JSONDecodeError as error:
+        raise SystemExit(f"invalid JSON in config {path}: {error}") from error
+    except (TypeError, ValueError) as error:
+        raise SystemExit(f"invalid flight config {path}: {error}") from error
+
+
 def main() -> None:
     args = parse_args()
     if args.steps <= 0:
@@ -39,8 +51,7 @@ def main() -> None:
         raise SystemExit("--seed must be non-negative")
     if args.n is not None and args.n <= 0:
         raise SystemExit("--n must be positive")
-    config = json.loads(args.config.read_text(encoding="utf-8"))
-    params = FlightParams(**config)
+    params = load_params(args.config)
     if args.n is not None:
         params = replace(params, n=args.n)
     sim = FlightSimulation(params, seed=args.seed)
