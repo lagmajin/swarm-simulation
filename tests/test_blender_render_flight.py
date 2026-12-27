@@ -261,6 +261,40 @@ def test_blender_trajectory_loaders_report_open_errors(
 
 
 @pytest.mark.parametrize(
+    ("loader_name", "header", "rows", "source"),
+    [
+        (
+            "load_trajectory",
+            "step,time,agent_id,x,y,z,v_x,v_y,v_z",
+            "0,1.0,1,1,2,3,4,5,6\n1,0.5,1,1,2,3,4,5,6\n",
+            "swarm",
+        ),
+        (
+            "load_predator_trajectory",
+            "step,time,x,y,v_x,v_y",
+            "0,1.0,1,2,3,4\n1,0.5,1,2,3,4\n",
+            "predator",
+        ),
+    ],
+)
+def test_blender_trajectory_loaders_reject_nonincreasing_times(
+    tmp_path, monkeypatch, loader_name, header, rows, source
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    path.write_text(f"{header}\n{rows}", encoding="utf-8")
+
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            f"{source} trajectory times must increase with step: "
+            "step 0 has 1.0, step 1 has 0.5"
+        ),
+    ):
+        getattr(module, loader_name)(path)
+
+
+@pytest.mark.parametrize(
     ("loader_name", "header", "row", "message"),
     [
         (

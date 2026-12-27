@@ -161,6 +161,21 @@ def _validate_csv_header(fieldnames: list[str] | None, source: str) -> list[str]
     return normalized
 
 
+def _validate_increasing_times(
+    frame_times: dict[int, float], source: str
+) -> None:
+    ordered_steps = sorted(frame_times)
+    for previous_step, step in zip(ordered_steps, ordered_steps[1:]):
+        previous_time = frame_times[previous_step]
+        time = frame_times[step]
+        if time <= previous_time:
+            raise ValueError(
+                f"{source} trajectory times must increase with step: "
+                f"step {previous_step} has {previous_time}, "
+                f"step {step} has {time}"
+            )
+
+
 def validate_still_steps(still_steps: list[int] | None, selected_steps: list[int]) -> None:
     if still_steps is None:
         return
@@ -228,6 +243,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
                     ),
                 }
             )
+    _validate_increasing_times(frame_times, "swarm")
     return dict(grouped)
 
 
@@ -278,6 +294,9 @@ def load_predator_trajectory(path: Path) -> dict[int, dict]:
                 "pos": position,
                 "vel": velocity,
             }
+    _validate_increasing_times(
+        {step: frame["time"] for step, frame in frames.items()}, "predator"
+    )
     return frames
 
 
