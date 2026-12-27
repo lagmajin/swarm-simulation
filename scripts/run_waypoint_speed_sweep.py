@@ -1,0 +1,131 @@
+#!/usr/bin/env python
+"""Sweep waypoint angular speed for leader-following swarms.
+
+The waypoint orbits at radius ``leader_waypoint_radius_fraction`` of the
+world.  Its linear speed is radius * angular speed; at the previous setting
+(0.2 rad/s, radius 12.5) that is 2.5 units/s, above both species' maximum
+speeds, and follower waypoint-velocity alignment was negative.  This sweep
+tests whether slower waypoints restore positive alignment.
+
+Example:
+    python scripts/run_waypoint_speed_sweep.py --steps 300 --seeds 0,1,2
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from dataclasses import asdict, replace
+from pathlib import Path
+
+import numpy as np
+
+from swarm_sim.flight import FlightParams, FlightSimulation
+
+ROOT = Path(__file__).resolve().parents[1]
+ANGULAR_SPEEDS = (0.05, 0.1, 0.2)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=ROOT / "experiments" / "flying_3d_leader_velocity.json",
+    )
+    parser.add_argument("--steps", type=int, default=300)
+    parser.add_argument("--seeds", type=str, default="0,1,2")
+    parser.add_argument("--n", type=int)
+    parser.add_argument(
+        "--output", type=Path, default=ROOT / "results" / "waypoint-speed-sweep"
+    )
+    return parser.parse_args()
+
+
+def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
+    sim = FlightSimulation(params, seed=seed)
+    history = [sim.metrics()]
+    leader_errors: list[float] = []
+    spreads: list[float] = []
+    for _ in range(steps):
+        sim.step()
+        history.append(sim.metrics())
+        if sim.leader_mask.any():
+            waypoint = sim._leader_waypoint()
+            errors = np.linalg.norm(
+                sim.positions[sim.leader_mask] - waypoint, axis=1
+            )
+            leader_errors.append(float(errors.mean()))
+        spreads.append(float(sim.positions.std(axis=0).mean()))
+    tail = history[max(0, len(history) // 2):]
+    tail_errors = leader_errors[max(0, len(leader_errors) // 2):]
+    tail_spreads = spreads[max(0, len(spreads) // 2):]
+
+    def tail_mean(key: str) -> float:
+        values = [row[key] for row in tail if np.isfinite(row[key])]
+        return float(np.mean(values)) if values else float("nan")
+
+    return {
+        "follower_waypoint_alignment_tail": tail_mean(
+            "follower_waypoint_velocity_alignment"
+        ),
+        "follower_leader_alignment_tail": tail_mean(
+            "follower_leader_velocity_alignment"
+        ),
+        "polarization_tail": tail_mean("polarization"),
+        "leader_reach_tail": tail_mean("leader_reach_fraction"),
+        "mean_speed_tail": tail_mean("mean_speed"),
+        "leader_waypoint_error_tail": (
+            float(np.mean(tail_errors)) if tail_errors else float("nan")
+        ),
+        "spread_tail": float(np.mean(tail_spreads)) if tail_spreads else float("nan"),
+    }
+
+
+def main() -> None:
+    args = parse_args()
+    seeds = [int(value) for value in args.seeds.split(",") if value.strip()]
+    if args.steps < 1 or not seeds:
+        raise SystemExit("--steps must be positive and at least one seed is required")
+    base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
+    if args.n is not None:
+        base = replace(base, n=args.n)
+    world_min = min(base.world_size[0], base.world_size[1])
+    orbit_radius = base.leader_waypoint_radius_fraction * world_min
+
+    records: list[dict[str, object]] = []
+    for angular_speed in ANGULAR_SPEEDS:
+        params = replace(base, leader_waypoint_speed=angular_speed)
+        for seed in seeds:
+            summary = run_condition(params, seed=seed, steps=args.steps)
+            record = {
+                "angular_speed": angular_speed,
+                "waypoint_linear_speed": orbit_radius * angular_speed,
+                "seed": seed,
+                **summary,
+            }
+            records.append(record)
+            print(f"omega={angular_speed} seed={seed}", summary)
+
+    args.output.mkdir(parents=True, exist_ok=True)
+    metadata = {
+        "base_params": asdict(base),
+        "steps": args.steps,
+        "seeds": seeds,
+        "angular_speeds": ANGULAR_SPEEDS,
+        "orbit_radius": orbit_radius,
+        "species_max_speeds_note": "fly 2.4 / mosquito 1.1 in swarm_sim.species",
+    }
+    (args.output / "metadata.json").write_text(
+        json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+    )
+    with (args.output / "summary.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(records[0]))
+        writer.writeheader()
+        writer.writerows(records)
+    print(f"saved waypoint-speed sweep to {args.output}")
+
+
+if __name__ == "__main__":
+    main()

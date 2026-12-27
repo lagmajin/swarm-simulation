@@ -326,6 +326,24 @@ def test_remove_leaders_disables_influence_but_keeps_provenance():
     assert np.all(np.isfinite(sim.positions))
 
 
+def test_waypoint_speed_matches_radius_times_angular_speed():
+    sim = FlightSimulation(
+        FlightParams(
+            n=5,
+            dimensions=2,
+            world_size=(50.0, 50.0),
+            leader_enabled=True,
+            leader_waypoint_radius_fraction=0.25,
+            leader_waypoint_speed=0.2,
+        ),
+        seed=1,
+    )
+    velocity = sim._leader_waypoint(1) - sim._leader_waypoint(0)
+    speed = float(np.linalg.norm(velocity) / sim.params.dt)
+    # Orbit radius 12.5 at 0.2 rad/s -> 2.5 units/s (finite-difference approx).
+    assert speed == pytest.approx(2.5, abs=0.05)
+
+
 def test_invalid_leader_params_raise():
     with pytest.raises(ValueError):
         FlightParams(leader_enabled=True, leader_fraction=1.5)

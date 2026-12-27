@@ -25,5 +25,5 @@
   "leader_velocity_weight": 1.0,
   "leader_waypoint_weight": 0.3,
   "leader_waypoint_radius_fraction": 0.25,
-  "leader_waypoint_speed": 0.2
+  "leader_waypoint_speed": 0.05
 }
