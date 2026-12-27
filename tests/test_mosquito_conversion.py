@@ -27,7 +27,22 @@ def write_source(path):
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
-def test_mosquito_conversion_produces_loadable_trajectory(tmp_path):
+def write_source_with_gap(path):
+    rows = ["id,datetime,x_cm,y_cm,z_cm,speed_mps,acceleration_mps2,distance_cm"]
+    samples = [
+        ("a", "2025-01-31 17:00:00.000000", 0.0, 0.0, 100.0, 1.0, 0.0, 0.0),
+        ("a", "2025-01-31 17:00:00.010000", 1.0, 0.0, 100.0, 1.0, 0.0, 0.0),
+        ("a", "2025-01-31 17:00:00.020000", 2.0, 0.0, 100.0, 1.0, 0.0, 0.0),
+        ("c", "2025-01-31 17:00:00.000000", 900.0, 0.0, 100.0, 0.0, 0.0, 0.0),
+        ("c", "2025-01-31 17:00:00.010000", 900.1, 0.0, 100.0, 0.0, 0.0, 0.0),
+        ("c", "2025-01-31 17:00:00.060000", 900.2, 0.0, 100.0, 0.0, 0.0, 0.0),
+    ]
+    for row in samples:
+        rows.append(",".join(str(value) for value in row))
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
+def test_conversion_produces_loadable_trajectory(tmp_path):
     source = tmp_path / "mosquito.csv"
     write_source(source)
     output = tmp_path / "converted_mosquito.csv"
@@ -50,3 +65,13 @@ def test_mosquito_conversion_produces_loadable_trajectory(tmp_path):
     assert np.allclose(velocities[2], np.zeros(3))
     # Steps are assigned from the sorted unique datetimes.
     assert data.steps == [0, 1, 2]
+
+
+def test_regular_dt_filter_keeps_only_uniform_agents(tmp_path):
+    source = tmp_path / "mosquito_gap.csv"
+    write_source_with_gap(source)
+    output = tmp_path / "converted_regular.csv"
+    provenance = module.convert_source(source, output, regular_dt=0.01)
+    assert provenance["rows_written"] == 3
+    data = load_trajectory(str(output))
+    assert set(data.species_by_agent) == {0}

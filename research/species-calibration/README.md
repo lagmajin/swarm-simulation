@@ -124,6 +124,29 @@ python scripts/calibrate_species.py --trajectory results/external-mosquito/conve
 - turn_rate_p95（93.4）と acceleration_p95（60.7）は現在の上限（0.9 / 0.25）を大きく超える。データは時刻間隔が不規則（0.01〜0.1 s）で、位置ノイズが大きいため、これらの推定は過大評価の可能性が高い。
 - nearest_neighbor はこのデータでは推定可能（mean 約1.45）。
 
+### 間隔正規化サブセット（10ms連続の個体のみ）
+
+`scripts/convert_mosquito_trajectories.py` に `--regular-dt 0.01` を渡すと、連続間隔がすべて0.01 s（10ms）の個別だけを残した変換ができる:
+
+```powershell
+python scripts/convert_mosquito_trajectories.py --input results/external-mosquito/1-31-25-Anopheles.csv --output results/external-mosquito/converted_mosquito_regular.csv --regular-dt 0.01
+```
+
+- 出力: `results/external-mosquito/converted_mosquito_regular.csv`（5058行、549エージェント）
+- 較正: `python scripts/calibrate_species.py --trajectory results/external-mosquito/converted_mosquito_regular.csv`
+- 出力: `results/calibration/converted_mosquito_regular/`
+
+結果（比率）:
+
+| metric | profile | estimate | ratio |
+| --- | --- | --- | --- |
+| speed_median | min_speed 0.25 | 0.3646 | 1.46 |
+| speed_p95 | max_speed 1.1 | 1.1801 | 1.07 |
+| turn_rate_p95 | max_turn_rate 0.9 | 214.98 | 238.9 |
+| acceleration_p95 | max_acceleration 0.25 | 66.26 | 265.1 |
+
+速度・旋回・加速度とも全データと同方向の偏り（速度中央値が0.537→0.365と減少）で、実測が現在のプロファイル上限を支持しないという結論は変わらない。
+
 ### レンダリング
 
 変換済み軌跡を Blender で描画した静止画（`--agents 40` で先頭40個体）:

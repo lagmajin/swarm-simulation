@@ -16,6 +16,12 @@ Example:
     python scripts/convert_mosquito_trajectories.py \\
         --input results/external-mosquito/1-31-25-Anopheles.csv \\
         --output results/external-mosquito/converted_mosquito.csv
+
+To keep only agents with uniform 10 ms sampling:
+    python scripts/convert_mosquito_trajectories.py \\
+        --input results/external-mosquito/1-31-25-Anopheles.csv \\
+        --output results/external-mosquito/converted_mosquito_regular.csv \\
+        --regular-dt 0.01
 """
 
 from __future__ import annotations
@@ -61,8 +67,17 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
     return records
 
 
-def convert_source(path: Path, output: Path, species: str = "mosquito") -> dict:
-    """Convert the source CSV to the calibration schema; return provenance."""
+def convert_source(
+    path: Path,
+    output: Path,
+    species: str = "mosquito",
+    regular_dt: float | None = None,
+) -> dict:
+    """Convert the source CSV to the calibration schema; return provenance.
+
+    When ``regular_dt`` is given, only agents whose consecutive sample
+    intervals are all equal to ``regular_dt`` (seconds) are kept.
+    """
     records = parse_source(path)
     if not records:
         raise ValueError(f"{path.name}: no rows")
@@ -74,6 +89,17 @@ def convert_source(path: Path, output: Path, species: str = "mosquito") -> dict:
     per_agent: dict[int, list[tuple[datetime, np.ndarray]]] = defaultdict(list)
     for when, agent_id, position in records:
         per_agent[agent_id].append((when, position))
+
+    if regular_dt is not None:
+        filtered: dict[int, list[tuple[datetime, np.ndarray]]] = {}
+        for agent_id, items in per_agent.items():
+            items = sorted(items, key=lambda item: item[0])
+            if all(
+                abs((items[index + 1][0] - items[index][0]).total_seconds() - regular_dt) < 1e-6
+                for index in range(len(items) - 1)
+            ):
+                filtered[agent_id] = items
+        per_agent = filtered
 
     # Derive per-sample velocities from successive positions of the same
     # agent.  The last sample of each agent has no successor and keeps a
@@ -133,12 +159,23 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--species", default="mosquito")
+    parser.add_argument(
+        "--regular-dt",
+        type=float,
+        default=None,
+        help="keep only agents whose consecutive sample intervals are all equal to this value (seconds)",
+    )
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
-    provenance = convert_source(args.input, args.output, species=args.species)
+    provenance = convert_source(
+        args.input,
+        args.output,
+        species=args.species,
+        regular_dt=args.regular_dt,
+    )
     print(f"converted {provenance['rows_written']} rows from {args.input}")
     print(f"wrote {args.output}")
 
