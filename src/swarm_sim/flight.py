@@ -468,6 +468,10 @@ class FlightSimulation:
         distance = np.linalg.norm(delta, axis=-1)
         np.fill_diagonal(distance, np.inf)
         nearest = distance.min(axis=1)
+        if distance.shape[0] == 1:
+            mean_nearest_distance = float("nan")
+        else:
+            mean_nearest_distance = float(nearest.mean())
         inside = np.all((self.positions >= 0) & (self.positions <= np.asarray(self.params.world_size)), axis=1)
         if self.params.predator_enabled:
             relative = self.predator_positions[0] - self.positions
@@ -557,7 +561,7 @@ class FlightSimulation:
             "follower_waypoint_velocity_alignment": follower_waypoint_alignment,
             "polarization": float(aligned),
             "mean_speed": float(speed.mean()),
-            "mean_nearest_distance": float(nearest.mean()),
+            "mean_nearest_distance": mean_nearest_distance,
             "mean_neighbors": float((distance < self.perceptions[:, None]).sum(axis=1).mean()),
             "inside_fraction": float(inside.mean()),
         }

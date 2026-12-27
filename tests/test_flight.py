@@ -279,6 +279,12 @@ def test_leader_metrics_do_not_corrupt_nearest_neighbor():
     assert sim.metrics()["mean_nearest_distance"] == pytest.approx(expected)
 
 
+def test_single_agent_metrics_report_undefined_nearest_neighbor_not_infinite():
+    sim = FlightSimulation(FlightParams(n=1, dimensions=2), seed=0)
+    sim.step()
+    assert math.isnan(sim.metrics()["mean_nearest_distance"])
+
+
 def test_follower_velocity_alignment_metrics_are_bounded():
     sim = FlightSimulation(
         FlightParams(
