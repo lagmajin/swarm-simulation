@@ -135,5 +135,5 @@ blender --background --python scripts/blender_render_flight.py -- `
   --start-step 0 --end-step 53947 --stills 0,1000,53947 --width 960 --height 540
 ```
 
-出力: `results/cg-external-mosquito/still_*.png`。
+出力: `results/cg-external-mosquito/still_000000.png`、`still_001000.png`、`still_053947.png`。
 実測軌跡はシミュレータの昆虫プロファイルとは異なるため、見た目は「実測軌跡を点群として描画」したものであり、種モデルとの対応は未検証。
