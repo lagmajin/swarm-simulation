@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,8 @@ def test_conversion_produces_loadable_nonoverlapping_trajectories(tmp_path):
     output = tmp_path / "converted.csv"
     provenance = module.convert_files([first, second], output)
     assert provenance["rows_written"] == 10
+    assert provenance["files"][0]["sha256"] == hashlib.sha256(first.read_bytes()).hexdigest()
+    assert provenance["files"][1]["sha256"] == hashlib.sha256(second.read_bytes()).hexdigest()
 
     data = load_trajectory(str(output))
     assert data.dimensions == 3
