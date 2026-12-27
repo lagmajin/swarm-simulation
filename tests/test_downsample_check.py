@@ -1,0 +1,36 @@
+import importlib.util
+from pathlib import Path
+
+from swarm_sim.calibration import load_trajectory
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "run_downsample_check.py"
+spec = importlib.util.spec_from_file_location("run_downsample_check", SCRIPT)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+def write_trajectory(path):
+    rows = ["step,time,agent_id,species,x,y,z,v_x,v_y,v_z"]
+    samples = [
+        (0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0),
+        (1, 0.01, 0.01, 0.0, 1.0, 0.0, 0.0),
+        (2, 0.02, 0.01, 0.01, 0.0, 1.0, 0.0),
+        (3, 0.03, 0.01, 0.02, 0.0, 1.0, 0.0),
+    ]
+    for step, time, x, y, vx, vy, vz in samples:
+        rows.append(f"{step},{time},0,fly,{x},{y},0,{vx},{vy},{vz}")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
+def test_downsample_check_speed_stable_turn_shrinks(tmp_path):
+    trajectory = tmp_path / "trajectory.csv"
+    write_trajectory(trajectory)
+    data = load_trajectory(trajectory)
+    speed_1, turn_median_1, turn_p95_1 = module.summarise(data, 1)
+    speed_2, turn_median_2, turn_p95_2 = module.summarise(data, 2)
+    # Speed median is unchanged by subsampling.
+    assert speed_1 == speed_2
+    # Turn statistics shrink with stride (the 90 degree turn is divided
+    # by the larger subsampled time span).
+    assert turn_p95_1 > turn_p95_2
+    assert turn_p95_1 > 0.0

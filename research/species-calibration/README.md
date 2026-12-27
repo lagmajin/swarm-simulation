@@ -46,10 +46,19 @@ python scripts/calibrate_species.py --trajectory results/external-vanbreugel/con
 - turn_rate_p95（18.1）と acceleration_p95（4.67）は現在の上限（1.6 / 0.5）を大きく超える。
 - nearest_neighbor はこのデータでは `nan`（同時刻フレームなし）。
 
-`results/downsample_check.py` による間引き検証（1/5/10/20）:
+`scripts/run_downsample_check.py` による間引き検証（1/5/10/20）:
 
-- speed_median は 0.257 で安定（間引きでほぼ不変）
-- turn_p95 は間引きで減少（18.11 → 16.94 for stride=10）、旋回率は間引きで過小評価される
+```powershell
+python scripts/run_downsample_check.py --trajectory results/external-vanbreugel/converted_fly.csv
+```
+
+```powershell
+python scripts/run_downsample_check.py --trajectory results/external-mosquito/converted_mosquito.csv
+```
+
+fly: speed_median は 0.257 で安定（間引きでほぼ不変）、turn_p95 は間引きで減少（18.11 → 16.94 for stride=10）、旋回率は間引きで過小評価される。
+
+mosquito: speed_median は 0.537 → 0.531 とほぼ不変、turn_p95 は間引きで減少（93.41 → 11.36 for stride=20）、旋回率は間引きで過小評価される。
 
 したがって、実測データは現在の種別プロファイルの上限を支持しない。
 プロファイルは仮説のままで、較正は未反映（プロファイル更新は今後の課題）。

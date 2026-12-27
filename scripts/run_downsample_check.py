@@ -1,0 +1,78 @@
+#!/usr/bin/env python
+"""Check how trajectory estimates change under frame downsampling (stride).
+
+For each stride, every agent's recorded steps are subsampled by `stride`
+and speed / turn-rate summaries are computed from the subsampled
+velocity sequence.  Turn rate between consecutive subsampled samples is
+the angle divided by the subsampled time span (dt * stride), matching
+`swarm_sim.calibration` semantics.
+
+Example:
+    python scripts/run_downsample_check.py --trajectory results/external-vanbreugel/converted_fly.csv
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+
+from swarm_sim.calibration import load_trajectory
+
+
+def summarise(data, stride: int) -> tuple[float, float, float]:
+    """Return (speed_median, turn_median, turn_p95) for the given stride."""
+    dt = data.dt
+    speeds: list[float] = []
+    turns: list[float] = []
+    for agent_id in data.species_by_agent:
+        steps = [step for step in data.steps if agent_id in data.frames[step]][::stride]
+        velocities = [data.frames[step][agent_id][1] for step in steps]
+        speeds.extend(float(np.linalg.norm(velocity)) for velocity in velocities)
+        for first, second in zip(velocities[:-1], velocities[1:]):
+            first_speed = float(np.linalg.norm(first))
+            second_speed = float(np.linalg.norm(second))
+            if first_speed > 1e-9 and second_speed > 1e-9:
+                cosine = float(
+                    np.dot(first, second) / (first_speed * second_speed)
+                )
+                angle = float(np.arccos(np.clip(cosine, -1.0, 1.0)))
+                turns.append(angle / (dt * stride))
+    speed_median = float(np.median(speeds)) if speeds else float("nan")
+    if turns:
+        turns_array = np.asarray(turns)
+        turn_median = float(np.median(turns_array))
+        turn_p95 = float(np.percentile(turns_array, 95))
+    else:
+        turn_median = float("nan")
+        turn_p95 = float("nan")
+    return speed_median, turn_median, turn_p95
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--trajectory",
+        type=Path,
+        default=Path("results/external-vanbreugel/converted_fly.csv"),
+    )
+    parser.add_argument("--strides", default="1,5,10,20")
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    data = load_trajectory(args.trajectory)
+    for stride_text in args.strides.split(","):
+        stride = int(stride_text)
+        speed_median, turn_median, turn_p95 = summarise(data, stride)
+        print(
+            f"stride={stride} ({100 / stride:.0f} Hz): "
+            f"speed_median={speed_median:.3f} turn_median={turn_median:.2f} "
+            f"turn_p95={turn_p95:.2f}"
+        )
+
+
+if __name__ == "__main__":
+    main()
