@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 
 from swarm_sim.calibration import compare_to_profiles, estimate_species_stats, load_trajectory
@@ -40,7 +41,16 @@ def main() -> None:
     if args.wrap:
         if not args.world_size:
             raise SystemExit("--world-size is required with --wrap")
-        world_size = tuple(float(value) for value in args.world_size.split(","))
+        try:
+            world_size = tuple(float(value.strip()) for value in args.world_size.split(","))
+        except ValueError as error:
+            raise SystemExit(
+                "--world-size must be a comma-separated list of positive numbers"
+            ) from error
+        if any(not math.isfinite(value) or value <= 0 for value in world_size):
+            raise SystemExit(
+                "--world-size must be a comma-separated list of finite positive numbers"
+            )
     data = load_trajectory(args.trajectory, assume_species=args.assume_species)
     if args.wrap and (world_size is None or len(world_size) != data.dimensions):
         raise SystemExit("--world-size must contain one value per dimension")
