@@ -31,7 +31,7 @@ def main() -> None:
             width=args.width,
             height=args.height,
         )
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         raise SystemExit(str(error)) from error
     print(f"saved software flight preview to {output}")
 

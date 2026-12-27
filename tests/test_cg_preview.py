@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from swarm_sim import cg_preview
 from swarm_sim.cg_preview import render_flight_preview
 
 FLIGHT_SCRIPT = (
@@ -15,6 +16,14 @@ flight_spec = importlib.util.spec_from_file_location(
 )
 flight_module = importlib.util.module_from_spec(flight_spec)
 flight_spec.loader.exec_module(flight_module)
+PREVIEW_SCRIPT = (
+    Path(__file__).resolve().parents[1] / "scripts" / "render_flight_preview.py"
+)
+preview_spec = importlib.util.spec_from_file_location(
+    "render_flight_preview_cli_test", PREVIEW_SCRIPT
+)
+preview_module = importlib.util.module_from_spec(preview_spec)
+preview_spec.loader.exec_module(preview_module)
 
 
 def write_trajectory(path: Path, dimensions: int = 3) -> None:
@@ -111,6 +120,53 @@ def test_render_flight_preview_rejects_missing_step(tmp_path):
 
     with pytest.raises(ValueError, match="trajectory has no sample at step 9"):
         render_flight_preview(trajectory, tmp_path / "preview.png", step=9)
+
+
+def test_render_failure_preserves_existing_preview_and_cleans_temporary_file(
+    tmp_path, monkeypatch
+):
+    trajectory = tmp_path / "trajectory.csv"
+    output = tmp_path / "preview.png"
+    write_trajectory(trajectory)
+    output.write_bytes(b"previous preview")
+
+    def fail_savefig(*_args, **_kwargs):
+        raise OSError("simulated image write failure")
+
+    monkeypatch.setattr(cg_preview.Figure, "savefig", fail_savefig)
+
+    with pytest.raises(OSError, match="simulated image write failure"):
+        render_flight_preview(trajectory, output, step=0)
+
+    assert output.read_bytes() == b"previous preview"
+    assert list(tmp_path.glob(".preview.*.png")) == []
+
+
+def test_preview_cli_reports_output_path_errors_without_traceback(
+    tmp_path, monkeypatch, capsys
+):
+    trajectory = tmp_path / "trajectory.csv"
+    blocked_parent = tmp_path / "not-a-directory"
+    write_trajectory(trajectory)
+    blocked_parent.write_text("file blocks directory creation", encoding="utf-8")
+    monkeypatch.setattr(
+        preview_module,
+        "parse_args",
+        lambda: Namespace(
+            trajectory=trajectory,
+            step=0,
+            output=blocked_parent / "preview.png",
+            predator_trajectory=None,
+            width=240,
+            height=160,
+        ),
+    )
+
+    with pytest.raises(SystemExit) as error:
+        preview_module.main()
+
+    assert "not-a-directory" in str(error.value)
+    assert capsys.readouterr().out == ""
 
 
 @pytest.mark.parametrize("predator_enabled", [False, True])
