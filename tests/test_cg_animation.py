@@ -1,5 +1,6 @@
 import math
 
+import numpy as np
 import pytest
 
 from swarm_sim.cg_animation import deterministic_phase, individual_scale, wing_flap_angle
@@ -39,6 +40,25 @@ def test_invalid_wing_side_raises():
     ],
 )
 def test_phase_rejects_invalid_identity(agent_id, seed, message):
+    with pytest.raises(ValueError, match=message):
+        deterministic_phase(agent_id, seed)
+
+
+def test_phase_accepts_numpy_integer_identity():
+    phase = deterministic_phase(np.int64(3), seed=np.int32(5))
+
+    assert 0.0 <= phase < 2.0 * math.pi
+
+
+@pytest.mark.parametrize(
+    ("agent_id", "seed", "message"),
+    [
+        (True, 0, "agent_id must be an integer"),
+        (1, 2.5, "seed must be an integer"),
+        ("1", 0, "agent_id must be an integer"),
+    ],
+)
+def test_phase_rejects_non_integer_identity_types(agent_id, seed, message):
     with pytest.raises(ValueError, match=message):
         deterministic_phase(agent_id, seed)
 
