@@ -20,6 +20,24 @@ def _stable_norm(values: np.ndarray, axis: int = -1) -> np.ndarray:
     return np.hypot.reduce(np.abs(values), axis=axis)
 
 
+def _unit_vectors(values: np.ndarray) -> np.ndarray:
+    """Normalize vectors without overflowing their Euclidean norms."""
+    component_scale = np.max(np.abs(values), axis=-1, keepdims=True)
+    scaled = np.divide(
+        values,
+        component_scale,
+        out=np.zeros_like(values),
+        where=component_scale > 0.0,
+    )
+    scaled_norm = _stable_norm(scaled, axis=-1)[..., None]
+    return np.divide(
+        scaled,
+        scaled_norm,
+        out=np.zeros_like(scaled),
+        where=scaled_norm > 0.0,
+    )
+
+
 @dataclass(frozen=True)
 class FlightParams:
     """Parameters for 2D or 3D point-agent flight."""
@@ -535,7 +553,7 @@ class FlightSimulation:
 
     def metrics(self) -> dict[str, float]:
         speed = _stable_norm(self.velocities, axis=1)
-        headings = self.velocities / np.maximum(speed[:, None], 1e-12)
+        headings = _unit_vectors(self.velocities)
         aligned = float(_stable_norm(headings.mean(axis=0)))
         speed_scale = float(np.max(speed)) if len(speed) else 0.0
         mean_speed = (
@@ -594,9 +612,7 @@ class FlightSimulation:
             ]
 
             def _alignment(first: np.ndarray, second: np.ndarray) -> float:
-                first_norm = np.maximum(_stable_norm(first, axis=1)[:, None], 1e-12)
-                second_norm = np.maximum(_stable_norm(second, axis=1)[:, None], 1e-12)
-                dots = np.sum((first / first_norm) * (second / second_norm), axis=1)
+                dots = np.sum(_unit_vectors(first) * _unit_vectors(second), axis=1)
                 return float(dots.mean())
 
             follower_leader_alignment = _alignment(

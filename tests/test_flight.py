@@ -361,6 +361,19 @@ def test_flight_metrics_keep_large_finite_speeds_stable():
     assert metrics["polarization"] == pytest.approx(math.sqrt(0.5))
 
 
+def test_flight_polarization_keeps_extreme_finite_velocity_directions():
+    sim = FlightSimulation(
+        FlightParams(n=2, dimensions=2, boundary="open"),
+        seed=4,
+    )
+    sim.velocities[:] = [[1e308, 1e308], [5e307, 5e307]]
+
+    assert sim.metrics()["polarization"] == pytest.approx(1.0)
+
+    sim.velocities[1] = [-1e308, -1e308]
+    assert sim.metrics()["polarization"] == pytest.approx(0.0, abs=1e-15)
+
+
 def test_flight_metrics_keep_large_unwrapped_distances_stable():
     sim = FlightSimulation(
         FlightParams(
