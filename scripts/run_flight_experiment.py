@@ -76,102 +76,129 @@ def main() -> None:
         "params": asdict(params),
     }
     metadata_path = out / "metadata.json"
-    temporary_metadata_path = _atomic_output_path(metadata_path)
+    trajectory_path = out / "trajectory.csv"
+    metrics_path = out / "metrics.csv"
+    predator_path = out / "predator.csv"
+    temporary_metadata_path: Path | None = None
+    temporary_trajectory_path: Path | None = None
+    temporary_metrics_path: Path | None = None
+    temporary_predator_path: Path | None = None
     try:
+        temporary_metadata_path = _atomic_output_path(metadata_path)
+        temporary_trajectory_path = _atomic_output_path(trajectory_path)
+        temporary_metrics_path = _atomic_output_path(metrics_path)
+        if params.predator_enabled:
+            temporary_predator_path = _atomic_output_path(predator_path)
+        dim_names = ("x", "y", "z")[: params.dimensions]
+        with (
+            (
+                temporary_predator_path.open("w", newline="", encoding="utf-8")
+                if temporary_predator_path is not None
+                else nullcontext(None)
+            )
+            as predator_file,
+            temporary_trajectory_path.open(
+                "w", newline="", encoding="utf-8"
+            ) as trajectory_file,
+            temporary_metrics_path.open(
+                "w", newline="", encoding="utf-8"
+            ) as metrics_file,
+        ):
+            predator_writer = (
+                csv.writer(predator_file) if predator_file is not None else None
+            )
+            if predator_writer is not None:
+                predator_writer.writerow(
+                    ["step", "time", *dim_names, *[f"v_{d}" for d in dim_names]]
+                )
+            trajectory = csv.writer(trajectory_file)
+            trajectory.writerow(
+                [
+                    "run_id",
+                    "step",
+                    "time",
+                    "agent_id",
+                    "species",
+                    "role",
+                    *dim_names,
+                    *[f"v_{d}" for d in dim_names],
+                ]
+            )
+            metrics = csv.DictWriter(
+                metrics_file,
+                fieldnames=[
+                    "step",
+                    "wall_collision_rate",
+                    "velocity_persistence",
+                    "predator_distance_mean",
+                    "predator_distance_min",
+                    "within_avoidance_fraction",
+                    "leader_count",
+                    "leader_distance_mean",
+                    "leader_reach_fraction",
+                    "follower_leader_velocity_alignment",
+                    "follower_waypoint_velocity_alignment",
+                    "polarization",
+                    "mean_speed",
+                    "mean_nearest_distance",
+                    "mean_neighbors",
+                    "inside_fraction",
+                ],
+            )
+            metrics.writeheader()
+            for step in range(args.steps + 1):
+                metrics.writerow(sim.metrics())
+                if step % args.snapshot_every == 0 or step == args.steps:
+                    time = step * params.dt
+                    for agent_id, (position, velocity, species, role) in enumerate(
+                        zip(sim.positions, sim.velocities, sim.agent_species, sim.agent_roles)
+                    ):
+                        trajectory.writerow(
+                            [
+                                f"seed{args.seed}",
+                                step,
+                                time,
+                                agent_id,
+                                species,
+                                role,
+                                *position.tolist(),
+                                *velocity.tolist(),
+                            ]
+                        )
+                if predator_writer is not None:
+                    predator_writer.writerow(
+                        [
+                            step,
+                            step * params.dt,
+                            *sim.predator_positions[0].tolist(),
+                            *sim.predator_velocities[0].tolist(),
+                        ]
+                    )
+                if step < args.steps:
+                    sim.step()
+
+        assert temporary_metadata_path is not None
+        assert temporary_trajectory_path is not None
+        assert temporary_metrics_path is not None
         temporary_metadata_path.write_text(
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
         )
+        os.replace(temporary_trajectory_path, trajectory_path)
+        os.replace(temporary_metrics_path, metrics_path)
+        if temporary_predator_path is not None:
+            os.replace(temporary_predator_path, predator_path)
+        else:
+            predator_path.unlink(missing_ok=True)
         os.replace(temporary_metadata_path, metadata_path)
     finally:
-        temporary_metadata_path.unlink(missing_ok=True)
-    dim_names = ("x", "y", "z")[: params.dimensions]
-    predator_path = out / "predator.csv"
-    with (
-        (
-            predator_path.open("w", newline="", encoding="utf-8")
-            if params.predator_enabled
-            else nullcontext(None)
-        )
-        as predator_file,
-        (out / "trajectory.csv").open(
-            "w", newline="", encoding="utf-8"
-        ) as trajectory_file,
-        (out / "metrics.csv").open("w", newline="", encoding="utf-8") as metrics_file,
-    ):
-        predator_writer = (
-            csv.writer(predator_file) if predator_file is not None else None
-        )
-        if predator_writer is not None:
-            predator_writer.writerow(
-                ["step", "time", *dim_names, *[f"v_{d}" for d in dim_names]]
-            )
-        trajectory = csv.writer(trajectory_file)
-        trajectory.writerow(
-            [
-                "run_id",
-                "step",
-                "time",
-                "agent_id",
-                "species",
-                "role",
-                *dim_names,
-                *[f"v_{d}" for d in dim_names],
-            ]
-        )
-        metrics = csv.DictWriter(
-            metrics_file,
-            fieldnames=[
-                "step",
-                "wall_collision_rate",
-                "velocity_persistence",
-                "predator_distance_mean",
-                "predator_distance_min",
-                "within_avoidance_fraction",
-                "leader_count",
-                "leader_distance_mean",
-                "leader_reach_fraction",
-                "follower_leader_velocity_alignment",
-                "follower_waypoint_velocity_alignment",
-                "polarization",
-                "mean_speed",
-                "mean_nearest_distance",
-                "mean_neighbors",
-                "inside_fraction",
-            ],
-        )
-        metrics.writeheader()
-        for step in range(args.steps + 1):
-            metrics.writerow(sim.metrics())
-            if step % args.snapshot_every == 0 or step == args.steps:
-                time = step * params.dt
-                for agent_id, (position, velocity, species, role) in enumerate(
-                    zip(sim.positions, sim.velocities, sim.agent_species, sim.agent_roles)
-                ):
-                    trajectory.writerow(
-                        [
-                            f"seed{args.seed}",
-                            step,
-                            time,
-                            agent_id,
-                            species,
-                            role,
-                            *position.tolist(),
-                            *velocity.tolist(),
-                        ]
-                    )
-            if predator_writer is not None:
-                predator_writer.writerow(
-                    [
-                        step,
-                        step * params.dt,
-                        *sim.predator_positions[0].tolist(),
-                        *sim.predator_velocities[0].tolist(),
-                    ]
-                )
-            if step < args.steps:
-                sim.step()
-    if not params.predator_enabled:
-        predator_path.unlink(missing_ok=True)
+        for temporary_path in (
+            temporary_metadata_path,
+            temporary_trajectory_path,
+            temporary_metrics_path,
+            temporary_predator_path,
+        ):
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
     print(f"saved trajectories and metrics to {out}")
     print(f"final: {sim.metrics()}")
 

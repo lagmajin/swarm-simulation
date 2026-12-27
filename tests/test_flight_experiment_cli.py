@@ -197,7 +197,7 @@ def test_flight_metadata_write_failure_preserves_previous_file(tmp_path, monkeyp
     assert sorted(path.name for path in run_dir.iterdir()) == ["metadata.json"]
 
 
-def test_predator_csv_is_closed_when_simulation_fails(tmp_path, monkeypatch):
+def test_simulation_failure_preserves_previous_run_outputs(tmp_path, monkeypatch):
     config = tmp_path / "predator.json"
     config.write_text(
         json.dumps(
@@ -210,6 +210,16 @@ def test_predator_csv_is_closed_when_simulation_fails(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     output = tmp_path / "output"
+    run_dir = output / "predator" / "seed0"
+    run_dir.mkdir(parents=True)
+    previous_outputs = {
+        "metadata.json": "previous metadata\n",
+        "trajectory.csv": "previous trajectory\n",
+        "metrics.csv": "previous metrics\n",
+        "predator.csv": "previous predator\n",
+    }
+    for name, contents in previous_outputs.items():
+        (run_dir / name).write_text(contents, encoding="utf-8")
     monkeypatch.setattr(
         module,
         "parse_args",
@@ -232,7 +242,8 @@ def test_predator_csv_is_closed_when_simulation_fails(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="simulated step failure"):
         module.main()
 
-    predator = output / "predator" / "seed0" / "predator.csv"
-    assert predator.exists()
-    with predator.open("a", encoding="utf-8"):
-        pass
+    assert {
+        name: (run_dir / name).read_text(encoding="utf-8")
+        for name in previous_outputs
+    } == previous_outputs
+    assert sorted(path.name for path in run_dir.iterdir()) == sorted(previous_outputs)
