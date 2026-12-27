@@ -60,6 +60,7 @@ class SpeciesProfile:
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("species name must be a non-empty string")
+        object.__setattr__(self, "name", self.name.strip())
         color_fields = (
             "body_color",
             "abdomen_color",

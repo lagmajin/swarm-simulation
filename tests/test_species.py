@@ -40,6 +40,12 @@ def test_species_profile_freezes_mutable_vector_inputs():
     assert isinstance(profile.body_color, tuple)
 
 
+def test_species_profile_trims_name_for_canonical_species_keys():
+    profile = SpeciesProfile(**{**FLY.__dict__, "name": "  fly  "})
+
+    assert profile.name == "fly"
+
+
 def test_invalid_species_arguments_raise():
     with pytest.raises(ValueError):
         assign_species(1, mode="bee")
