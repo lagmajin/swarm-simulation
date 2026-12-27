@@ -214,6 +214,23 @@ def test_loader_reports_row_and_column_for_invalid_numeric_fields(tmp_path, row,
 
 
 @pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        ("-1,0.0,0,fly,1,2,0,0", "row 2 has negative step"),
+        ("0,0.0,-1,fly,1,2,0,0", "row 2 has negative agent_id"),
+    ],
+)
+def test_loader_rejects_negative_step_and_agent_id(tmp_path, row, message):
+    path = tmp_path / "negative_index.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n" + row + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=message):
+        load_trajectory(path)
+
+
+@pytest.mark.parametrize(
     ("header", "message"),
     [
         (

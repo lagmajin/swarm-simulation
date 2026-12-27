@@ -120,6 +120,10 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
                     f"row {row_number} has invalid integer agent_id "
                     f"{row.get('agent_id')!r}"
                 ) from error
+            if step < 0:
+                raise ValueError(f"row {row_number} has negative step {step}")
+            if agent_id < 0:
+                raise ValueError(f"row {row_number} has negative agent_id {agent_id}")
             species = (row.get("species") or "").strip() if "species" in fields else ""
             if not species:
                 if assume_species is None:
