@@ -121,6 +121,17 @@ def test_load_3d_trajectory_trims_header_whitespace(tmp_path):
     assert grouped[0][0][0] == 3
 
 
+def test_load_3d_trajectory_accepts_utf8_bom(tmp_path):
+    trajectory = tmp_path / "bom.csv"
+    trajectory.write_text(
+        "step,agent_id,x,y,z,v_x,v_y,v_z\n0,3,1,2,3,1,0,0\n",
+        encoding="utf-8-sig",
+    )
+    grouped = load_3d_trajectory(trajectory)
+    assert list(grouped) == [0]
+    assert grouped[0][0][0] == 3
+
+
 def test_load_3d_trajectory_rejects_headers_duplicate_after_trimming(tmp_path):
     trajectory = tmp_path / "trimmed_duplicate.csv"
     trajectory.write_text(

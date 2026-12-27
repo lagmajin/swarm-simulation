@@ -58,7 +58,7 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
     """Load a flight trajectory CSV grouped by step; 3D columns are required."""
     path = Path(path)
     grouped: dict[int, list[tuple[int, np.ndarray, np.ndarray]]] = defaultdict(list)
-    with path.open(newline="", encoding="utf-8") as handle:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         required = {"step", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
         raw_fieldnames = reader.fieldnames or []
