@@ -117,6 +117,27 @@ def test_converter_rejects_nonfinite_derived_velocity_before_writing(tmp_path):
     assert not output.parent.exists()
 
 
+def test_converter_keeps_existing_csv_when_atomic_replace_fails(tmp_path, monkeypatch):
+    source = tmp_path / "source.csv"
+    write_source(source)
+    output = tmp_path / "converted.csv"
+    output.write_text("previous output\n", encoding="utf-8")
+
+    def fail_replace(_source, _destination):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(module.os, "replace", fail_replace)
+    with pytest.raises(OSError, match="simulated replace failure"):
+        module.convert_source(source, output)
+
+    assert output.read_text(encoding="utf-8") == "previous output\n"
+    assert not output.with_suffix(".metadata.json").exists()
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "converted.csv",
+        "source.csv",
+    ]
+
+
 def test_converter_trims_source_header_whitespace(tmp_path):
     source = tmp_path / "spaced_header.csv"
     source.write_text(

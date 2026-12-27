@@ -30,17 +30,44 @@ import argparse
 import csv
 import json
 import math
+import os
+import tempfile
 from collections import Counter
 from collections import defaultdict
 from datetime import datetime
 from numbers import Real
 from pathlib import Path
+from typing import Callable, TextIO
 
 import numpy as np
 
 SOURCE_URL = "https://zenodo.org/records/15277051"
 
 REQUIRED_COLUMNS = {"id", "datetime", "x_cm", "y_cm", "z_cm"}
+
+
+def _atomic_write(path: Path, write_content: Callable[[TextIO], None]) -> None:
+    """Write a complete UTF-8 file before replacing its destination."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            write_content(handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
@@ -191,9 +218,9 @@ def convert_source(
                 delta = np.zeros(items[0][1].shape)
             velocity_of[(agent_id, index)] = delta
 
-    output.parent.mkdir(parents=True, exist_ok=True)
-    rows_written = 0
-    with output.open("w", newline="", encoding="utf-8") as handle:
+    rows_written = sum(len(items) for items in per_agent.values())
+
+    def write_trajectory(handle: TextIO) -> None:
         writer = csv.writer(handle)
         writer.writerow(
             ["step", "time", "agent_id", "species", "x", "y", "z", "v_x", "v_y", "v_z"]
@@ -216,7 +243,8 @@ def convert_source(
                         float(velocity[2]),
                     ]
                 )
-                rows_written += 1
+
+    _atomic_write(output, write_trajectory)
 
     provenance = {
         "source_repository": SOURCE_URL,
@@ -228,7 +256,11 @@ def convert_source(
         "source_file": path.name,
     }
     metadata_path = output.with_suffix(".metadata.json")
-    metadata_path.write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+
+    def write_metadata(handle: TextIO) -> None:
+        handle.write(json.dumps(provenance, indent=2) + "\n")
+
+    _atomic_write(metadata_path, write_metadata)
     return provenance
 
 
