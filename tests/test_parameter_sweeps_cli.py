@@ -35,6 +35,26 @@ def test_parameter_sweeps_rejects_invalid_seed_lists_before_loading_config(
         module.main()
 
 
+@pytest.mark.parametrize("seeds", ["0,0", "1, 2,1"])
+def test_parameter_sweeps_rejects_duplicate_seeds_before_loading_config(
+    monkeypatch, seeds
+):
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds=seeds,
+            steps=1,
+            config=Path("missing.json"),
+            n=None,
+            output=Path("unused"),
+        ),
+    )
+
+    with pytest.raises(SystemExit, match="seeds must not contain duplicates"):
+        module.main()
+
+
 @pytest.mark.parametrize(
     ("steps", "n", "message"),
     [
