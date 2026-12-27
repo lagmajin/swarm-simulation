@@ -43,19 +43,47 @@ def read_source(path: Path) -> list[dict[str, float]]:
                 f"{path.name}: expected columns {sorted(required)}, "
                 f"got {sorted(reader.fieldnames or [])}"
             )
-        return [
-            {
-                "x": float(row["x"]),
-                "y": float(row["y"]),
-                "z": float(row["z"]),
-                "v_x": float(row["xvel"]),
-                "v_y": float(row["yvel"]),
-                "v_z": float(row["zvel"]),
-                "time": float(row["time"]),
-                "frame": int(float(row["frame"])),
-            }
-            for row in reader
-        ]
+        records: list[dict[str, float]] = []
+        columns = {
+            "x": "x",
+            "y": "y",
+            "z": "z",
+            "v_x": "xvel",
+            "v_y": "yvel",
+            "v_z": "zvel",
+            "time": "time",
+        }
+        for row_number, row in enumerate(reader, start=2):
+            record: dict[str, float] = {}
+            for output_name, source_name in columns.items():
+                try:
+                    value = float(row[source_name])
+                except (TypeError, ValueError) as error:
+                    raise ValueError(
+                        f"{path.name}: row {row_number} has invalid "
+                        f"{source_name} {row.get(source_name)!r}"
+                    ) from error
+                if not np.isfinite(value):
+                    raise ValueError(
+                        f"{path.name}: row {row_number} has non-finite "
+                        f"{source_name} {row.get(source_name)!r}"
+                    )
+                record[output_name] = value
+            try:
+                frame_value = float(row["frame"])
+            except (TypeError, ValueError) as error:
+                raise ValueError(
+                    f"{path.name}: row {row_number} has invalid frame "
+                    f"{row.get('frame')!r}"
+                ) from error
+            if not np.isfinite(frame_value) or not frame_value.is_integer():
+                raise ValueError(
+                    f"{path.name}: row {row_number} has non-integer frame "
+                    f"{row.get('frame')!r}"
+                )
+            record["frame"] = int(frame_value)
+            records.append(record)
+        return records
 
 
 def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict:

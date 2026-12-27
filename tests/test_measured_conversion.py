@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 from swarm_sim.calibration import estimate_species_stats, load_trajectory
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "convert_vanbreugel_trajectories.py"
@@ -38,3 +40,25 @@ def test_conversion_produces_loadable_nonoverlapping_trajectories(tmp_path):
     assert max(agent_steps[0]) < min(agent_steps[1])
     stats = estimate_species_stats(data)
     assert stats["fly"]["speed_mean"] > 0.9
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        ("nan,0.0,0.2,1.0,0.1,0.0,0.0,10", "row 2 has non-finite x"),
+        ("0.0,0.0,0.2,1.0,0.1,0.0,inf,10", "row 2 has non-finite time"),
+        ("0.0,0.0,0.2,1.0,0.1,0.0,0.0,10.5", "row 2 has non-integer frame"),
+        ("0.0,0.0,0.2,1.0,0.1,0.0,0.0,nope", "row 2 has invalid frame"),
+    ],
+)
+def test_source_parser_rejects_non_finite_values_and_fractional_frames(
+    tmp_path, row, message
+):
+    source = tmp_path / "invalid.csv"
+    source.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame\n" + row + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match=message):
+        module.read_source(source)
