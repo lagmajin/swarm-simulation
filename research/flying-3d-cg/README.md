@@ -32,8 +32,28 @@
 
 点群ランナー `scripts/run_flight_experiment.py` が `trajectory.csv` と `metadata.json` を出力する。CSVにはrun、step、time、agent ID、位置、速度が含まれ、2D/3Dのどちらも同じ列規約を使う（座標列数は次元に応じる）。
 
-3D軌跡については `scripts/export_cg_points.py` がステップごとのOBJを出力できる（各個体は速度方向に伸びた低ポリゴン八面体プロキシ）。これは外部CGツールで座標・時刻・向きを確認するための受け渡しであり、昆虫メッシュ、羽ばたき、質感、レンダラー設定は未実装。
+3D軌跡については `scripts/export_cg_points.py` がステップごとのOBJを出力できる（各個体は速度方向に伸びた低ポリゴン八面体プロキシ）。これは外部CGツールで座標・時刻・向きを確認するための受け渡し。
 
 ```powershell
 python scripts/export_cg_points.py --trajectory results/flight/flying_3d/seed0/trajectory.csv --output results/cg-points/seed0
 ```
+
+## Blenderによる昆虫群集レンダー（実装済み）
+
+`scripts/blender_render_flight.py` は3D軌跡から、手続き生成の低ポリゴン昆虫（頭・胸・腹・目・左右翅）を個体ごとに配置する。姿勢は速度から、羽ばたきと個体サイズ差は `src/swarm_sim/cg_animation.py` の決定的な視覚パラメータから決める。脚、翅脈、質感の精緻化は未実装。
+
+```powershell
+# 静止画
+blender --background --python scripts/blender_render_flight.py -- `
+  --trajectory results/flight/flying_3d/seed0/trajectory.csv `
+  --output-dir results/cg-stills --agents 60 --start-step 0 --end-step 24 `
+  --stills 0,12,24 --width 960 --height 540
+
+# MP4（BlenderがPNGフレームを描き、ffmpegでエンコードする）
+blender --background --python scripts/blender_render_flight.py -- `
+  --trajectory results/flight/flying_3d/seed0/trajectory.csv `
+  --output-dir results/cg-video --agents 60 --start-step 0 --end-step 47 `
+  --width 640 --height 360 --format mp4
+```
+
+Blender 5.0 では内蔵の動画エンコードが無いため、MP4化にはffmpegが必要（無い場合はPNGフレームだけが残る）。検証済み環境はBlender 5.0.1。

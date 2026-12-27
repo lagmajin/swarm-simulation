@@ -85,6 +85,7 @@ src/swarm_sim/
 scripts/run_experiment.py   # 実験ランナー
 scripts/run_flight_experiment.py # 2D/3D点群軌跡・指標エクスポート
 scripts/export_cg_points.py     # 3D軌跡をステップ別OBJプロキシへ変換
+scripts/blender_render_flight.py # Blenderで昆虫群集をレンダリング(静止画/MP4)
 experiments/default.json    # 実験パラメータ
 experiments/flying_*.json   # 2D/3D点群の初期設定
 tests/                      # pytest
@@ -100,7 +101,18 @@ python scripts/run_flight_experiment.py --config experiments/flying_2d.json --st
 python scripts/run_flight_experiment.py --config experiments/flying_3d.json --steps 300 --seed 0
 ```
 
-出力は `results/flight/<config>/seed<SEED>/` 以下の `trajectory.csv`、`metrics.csv`、`metadata.json`。3DCGの専用インポーター・レンダラーや種固有の実測モデルはまだありません。
+出力は `results/flight/<config>/seed<SEED>/` 以下の `trajectory.csv`、`metrics.csv`、`metadata.json`。
+
+3D軌跡はBlenderで昆虫群集として描画できます（手続き生成の低ポリゴン昆虫、速度由来の姿勢、決定的な翅ばたき。脚・翅脈などの精緻化は未実装、種固有の実測モデルもまだありません）。
+
+```powershell
+blender --background --python scripts/blender_render_flight.py -- `
+  --trajectory results/flight/flying_3d/seed0/trajectory.csv `
+  --output-dir results/cg-video --agents 60 --start-step 0 --end-step 47 `
+  --width 640 --height 360 --format mp4
+```
+
+![3DCG昆虫群集](docs/flying_cg.jpg)
 
 ## ライセンス
 
