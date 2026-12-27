@@ -39,3 +39,20 @@ def test_invalid_species_arguments_raise():
         SpeciesProfile(**{**FLY.__dict__, "wing_span": 0.0})
     with pytest.raises(ValueError):
         SpeciesProfile(**{**FLY.__dict__, "wing_alpha": 0.0})
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"mosquito_fraction": float("nan")}, "mosquito_fraction must be finite"),
+        ({"mosquito_fraction": True}, "mosquito_fraction must be numeric"),
+        ({"mosquito_fraction": "0.5"}, "mosquito_fraction must be numeric"),
+        ({"agent_id": -1}, "agent_id must be non-negative"),
+        ({"agent_id": 1.5}, "agent_id must be an integer"),
+        ({"seed": -1}, "seed must be non-negative"),
+        ({"seed": True}, "seed must be an integer"),
+    ],
+)
+def test_assignment_rejects_invalid_numeric_inputs(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        assign_species(**{"agent_id": 0, **kwargs})

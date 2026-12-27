@@ -11,6 +11,7 @@ are uncalibrated starting hypotheses for experiments, not measurements.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import numpy as np
 
 from swarm_sim.cg_animation import deterministic_phase
 
@@ -172,6 +173,17 @@ def assign_species(
     """Deterministically assign an agent to ``"fly"`` or ``"mosquito"``."""
     if mode not in {"mixed", "fly", "mosquito"}:
         raise ValueError("mode must be 'mixed', 'fly', or 'mosquito'")
+    for name, value in (("agent_id", agent_id), ("seed", seed)):
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+            raise ValueError(f"{name} must be an integer")
+        if value < 0:
+            raise ValueError(f"{name} must be non-negative")
+    if isinstance(mosquito_fraction, bool) or not isinstance(
+        mosquito_fraction, (int, float, np.integer, np.floating)
+    ):
+        raise ValueError("mosquito_fraction must be numeric")
+    if not np.isfinite(mosquito_fraction):
+        raise ValueError("mosquito_fraction must be finite")
     if not 0.0 <= mosquito_fraction <= 1.0:
         raise ValueError("mosquito_fraction must be in [0, 1]")
     if mode != "mixed":
