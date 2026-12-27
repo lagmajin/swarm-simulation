@@ -171,7 +171,7 @@ def _step_obj_text(
             vertices = _agent_vertices(position, velocity, radius)
         if not np.all(np.isfinite(vertices)):
             raise ValueError("generated OBJ vertices are non-finite")
-        lines.extend(f"v {x:.6f} {y:.6f} {z:.6f}" for x, y, z in vertices)
+        lines.extend(f"v {x:.17g} {y:.17g} {z:.17g}" for x, y, z in vertices)
         lines.append(f"o agent_{agent_id}")
         for face in _OCTAHEDRON_FACES:
             indices = " ".join(str(vertex_offset + index) for index in face)

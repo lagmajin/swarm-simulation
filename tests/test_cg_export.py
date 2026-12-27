@@ -64,6 +64,26 @@ def test_write_step_obj_preserves_direction_for_extreme_finite_velocity(tmp_path
     assert vertices[1][0] < 0
 
 
+def test_write_step_obj_preserves_sub_micro_unit_geometry(tmp_path):
+    output = tmp_path / "tiny.obj"
+    radius = 1e-9
+    write_step_obj(
+        output,
+        [(0, np.zeros(3), np.array([1.0, 0.0, 0.0]))],
+        radius=radius,
+    )
+    vertices = np.array(
+        [
+            [float(component) for component in line.split()[1:]]
+            for line in output.read_text(encoding="utf-8").splitlines()
+            if line.startswith("v ")
+        ]
+    )
+    assert vertices[0, 0] == pytest.approx(2.0 * radius, rel=1e-14)
+    assert vertices[2, 2] == pytest.approx(radius, rel=1e-14)
+    assert np.any(vertices != 0.0)
+
+
 def test_load_3d_trajectory_rejects_2d_csv(tmp_path):
     trajectory = tmp_path / "trajectory.csv"
     trajectory.write_text(
