@@ -372,8 +372,11 @@ def test_flight_params_rejects_non_sequence_vectors(field, value):
 
 
 @pytest.mark.parametrize("field", ["world_size", "target", "wind"])
-def test_flight_params_freezes_list_vectors(field):
+@pytest.mark.parametrize("container", ["list", "array"])
+def test_flight_params_freezes_mutable_vector_inputs(field, container):
     values = [10.0, 20.0]
+    if container == "array":
+        values = np.asarray(values)
     params = FlightParams(**{field: values})
 
     values[0] = 999.0
