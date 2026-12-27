@@ -82,6 +82,10 @@ src/swarm_sim/
   flight.py    # 2D/3D 飛翔昆虫向け点群キネマティクス
   metrics.py   # 秩序パラメータ・診断指標
   viz.py       # スナップショット・アニメーション・グラフ
+  species.py   # ハエ/蚊の仮説種別プロファイル
+  calibration.py # 実測軌跡からの種別統計推定
+  cg_animation.py # 外部CG用の視覚演出(翅・大きさ)
+  cg_export.py # 3D軌跡を低ポリゴンOBJプロキシへ変換
 scripts/run_experiment.py   # 実験ランナー
 scripts/run_flight_experiment.py # 2D/3D点群軌跡・指標エクスポート
 scripts/export_cg_points.py     # 3D軌跡をステップ別OBJプロキシへ変換

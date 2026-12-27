@@ -29,7 +29,7 @@ Van Breugel lab `drosophila_body_orientation_predictor` の example trajectories
 python scripts/calibrate_species.py --trajectory results/external-vanbreugel/converted_fly.csv
 ```
 
-- 出力: `results/calibration/converted_fly/species_stats.csv`、`profile_comparison.csv`
+- 出力: `results/calibration/converted_fly/{species_stats.csv, profile_comparison.csv, calibration.json}`
 
 ## 結果（fly のみ）
 
@@ -107,7 +107,7 @@ blender --background --python scripts/blender_render_flight.py -- `
 python scripts/calibrate_species.py --trajectory results/external-mosquito/converted_mosquito.csv
 ```
 
-- 出力: `results/calibration/converted_mosquito/{species_stats.csv, profile_comparison.csv}`
+- 出力: `results/calibration/converted_mosquito/{species_stats.csv, profile_comparison.csv, calibration.json}`
 
 ### 結果（mosquito）
 
