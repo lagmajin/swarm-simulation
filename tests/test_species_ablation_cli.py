@@ -67,3 +67,21 @@ def test_species_ablation_rejects_invalid_run_sizes_before_loading_config(
 
     with pytest.raises(SystemExit, match=message):
         module.main()
+
+
+def test_species_ablation_atomic_write_preserves_existing_file_on_replace_failure(
+    tmp_path, monkeypatch
+):
+    destination = tmp_path / "summary.csv"
+    destination.write_text("previous result\n", encoding="utf-8")
+
+    def fail_replace(_source, _destination):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(module.os, "replace", fail_replace)
+
+    with pytest.raises(OSError, match="simulated replace failure"):
+        module._atomic_write(destination, lambda handle: handle.write("new result\n"))
+
+    assert destination.read_text(encoding="utf-8") == "previous result\n"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["summary.csv"]
