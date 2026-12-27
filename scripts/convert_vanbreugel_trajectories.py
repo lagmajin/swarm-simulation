@@ -25,6 +25,7 @@ import argparse
 import csv
 import hashlib
 import json
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import numpy as np
@@ -101,13 +102,13 @@ def read_source(path: Path) -> list[dict[str, float]]:
                     )
                 record[output_name] = value
             try:
-                frame_value = float(row["frame"])
-            except (TypeError, ValueError) as error:
+                frame_value = Decimal(row["frame"])
+            except (InvalidOperation, TypeError, ValueError) as error:
                 raise ValueError(
                     f"{path.name}: row {row_number} has invalid frame "
                     f"{row.get('frame')!r}"
                 ) from error
-            if not np.isfinite(frame_value) or not frame_value.is_integer():
+            if not frame_value.is_finite() or frame_value != frame_value.to_integral_value():
                 raise ValueError(
                     f"{path.name}: row {row_number} has non-integer frame "
                     f"{row.get('frame')!r}"
@@ -169,13 +170,13 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
         for agent_id, (path, source_rows) in enumerate(source_files):
             if not source_rows:
                 continue
-            frames = np.array([row["frame"] for row in source_rows], dtype=float)
+            frames = [int(row["frame"]) for row in source_rows]
             times = np.array([row["time"] for row in source_rows], dtype=float)
             diffs = np.diff(times)
             positive = diffs[diffs > 0]
             dt = float(np.median(positive)) if len(positive) else 0.01
-            first_frame = int(frames.min())
-            local_steps = (frames - first_frame).astype(int)
+            first_frame = min(frames)
+            local_steps = [frame - first_frame for frame in frames]
             time_offset = step_offset * dt
             base_time = float(times[np.argmin(frames)])
             if last_global_time is not None:
@@ -206,10 +207,10 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
                     "rows": len(source_rows),
                     "dt": dt,
                     "global_step_start": int(step_offset),
-                    "global_step_end": int(step_offset + local_steps.max()),
+                    "global_step_end": int(step_offset + max(local_steps)),
                 }
             )
-            step_offset += int(local_steps.max()) + STEP_GAP
+            step_offset += max(local_steps) + STEP_GAP
     provenance = {
         "source_repository": SOURCE_URL,
         "units": {"position": "m", "velocity": "m/s", "time": "s"},

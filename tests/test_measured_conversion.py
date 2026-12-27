@@ -153,6 +153,24 @@ def test_source_parser_accepts_utf8_bom(tmp_path):
     assert records[0]["frame"] == 10
 
 
+def test_conversion_preserves_adjacent_frame_ids_above_float_integer_precision(
+    tmp_path,
+):
+    source = tmp_path / "large_frame_ids.csv"
+    source.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame\n"
+        "0,0,0,1,0,0,0,9007199254740993\n"
+        "0.01,0,0,1,0,0,0.01,9007199254740994\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "large_frame_output.csv"
+
+    module.convert_files([source], output)
+
+    data = load_trajectory(output)
+    assert data.steps == [0, 1]
+
+
 def test_source_parser_normalizes_header_whitespace(tmp_path):
     source = tmp_path / "spaced_header.csv"
     source.write_text(
