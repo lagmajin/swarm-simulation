@@ -371,6 +371,17 @@ def test_flight_params_rejects_non_sequence_vectors(field, value):
         FlightParams(**{field: value})
 
 
+@pytest.mark.parametrize("field", ["world_size", "target", "wind"])
+def test_flight_params_freezes_list_vectors(field):
+    values = [10.0, 20.0]
+    params = FlightParams(**{field: values})
+
+    values[0] = 999.0
+
+    assert getattr(params, field) == (10.0, 20.0)
+    assert isinstance(getattr(params, field), tuple)
+
+
 @pytest.mark.parametrize("field", ["species_seed", "leader_seed"])
 def test_flight_params_rejects_negative_deterministic_seeds(field):
     with pytest.raises(ValueError, match=f"{field} must be non-negative"):

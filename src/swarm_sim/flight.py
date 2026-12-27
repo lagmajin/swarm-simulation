@@ -94,12 +94,17 @@ class FlightParams:
             object.__setattr__(self, "world_size", (50.0,) * self.dimensions)
         if not isinstance(self.world_size, (tuple, list)):
             raise ValueError("world_size must be a sequence of numeric values")
+        if isinstance(self.world_size, list):
+            object.__setattr__(self, "world_size", tuple(self.world_size))
         if len(self.world_size) != self.dimensions or any(x <= 0 for x in self.world_size):
             raise ValueError("world_size must contain one positive value per dimension")
         for name in ("target", "wind"):
             vector = getattr(self, name)
             if vector is not None and not isinstance(vector, (tuple, list)):
                 raise ValueError(f"{name} must be a sequence of numeric values")
+            if isinstance(vector, list):
+                vector = tuple(vector)
+                object.__setattr__(self, name, vector)
             if vector is not None and len(vector) != self.dimensions:
                 raise ValueError(f"{name} must contain one value per dimension")
         if self.perception <= 0 or self.separation_radius <= 0:
