@@ -47,8 +47,11 @@ blender --background --python scripts/blender_render_flight.py -- `
   --width 320 --height 180 --stills 0,3
 ```
 
-期待値: 各出力先に`still_000000.png`と`still_000003.png`が作られ、Blenderが
-background modeで終了コード0となる。実行後、M2の最初のチェックを完了にする。
+目視確認は合格条件にしない。自動確認する内容は、Blender background modeの終了
+コードが0であること、指定stepのPNGが存在して空でないこと、PNGシグネチャとIHDRの
+幅・高さが指定値と一致すること。これは出力ファイルの形式・寸法を検証するもので、
+画像の見た目・構図・画質は保証しない。実際のBlender実行環境で通常・predator有効の
+両方を通した後、M2の最初のチェックを完了にする。
 
 ## M3: 実験集計の意味と品質
 
