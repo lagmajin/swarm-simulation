@@ -74,8 +74,9 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
         sim.step()
         history.append(sim.metrics())
         spreads.append(mean_spatial_spread(sim.positions, params))
-    tail = history[max(0, len(history) // 2):]
-    tail_spreads = spreads[max(0, len(spreads) // 2):]
+    tail_start_step = max(0, len(history) // 2)
+    tail = history[tail_start_step:]
+    tail_spreads = spreads[max(0, tail_start_step - 1):]
     summary: dict[str, float] = {
         "polarization_tail_mean": float(np.mean([row["polarization"] for row in tail])),
         "mean_speed_tail_mean": float(np.mean([row["mean_speed"] for row in tail])),
