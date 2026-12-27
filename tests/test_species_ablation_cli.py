@@ -85,3 +85,42 @@ def test_species_ablation_atomic_write_preserves_existing_file_on_replace_failur
 
     assert destination.read_text(encoding="utf-8") == "previous result\n"
     assert sorted(path.name for path in tmp_path.iterdir()) == ["summary.csv"]
+
+
+def test_species_ablation_does_not_touch_output_if_simulation_fails(
+    tmp_path, monkeypatch
+):
+    output = tmp_path / "results"
+    output.mkdir()
+    metadata = output / "metadata.json"
+    summary = output / "summary.csv"
+    metadata.write_text("old metadata\n", encoding="utf-8")
+    summary.write_text("old summary\n", encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds="0",
+            steps=1,
+            config=config,
+            n=None,
+            output=output,
+        ),
+    )
+
+    def fail_simulation(*_args, **_kwargs):
+        raise RuntimeError("simulated simulation failure")
+
+    monkeypatch.setattr(module, "run_condition", fail_simulation)
+
+    with pytest.raises(RuntimeError, match="simulated simulation failure"):
+        module.main()
+
+    assert metadata.read_text(encoding="utf-8") == "old metadata\n"
+    assert summary.read_text(encoding="utf-8") == "old summary\n"
+    assert sorted(path.name for path in output.iterdir()) == [
+        "metadata.json",
+        "summary.csv",
+    ]
