@@ -70,34 +70,30 @@ class FlightParams:
                 raise ValueError(f"{name} must be an integer")
             if name in {"species_seed", "leader_seed"} and value < 0:
                 raise ValueError(f"{name} must be non-negative")
-        for name, value in self.__dict__.items():
-            if isinstance(value, bool) and name not in {"predator_enabled", "leader_enabled"}:
-                raise ValueError(f"{name} must be numeric, not boolean")
-            if isinstance(value, (int, float, np.integer, np.floating)):
-                if not np.isfinite(value):
-                    raise ValueError(f"{name} must be finite")
-            elif isinstance(value, (tuple, list, np.ndarray)):
-                for component in value:
-                    if isinstance(component, bool):
-                        raise ValueError(f"{name} values must be numeric, not boolean")
-                    if not isinstance(component, (int, float, np.integer, np.floating)):
-                        raise ValueError(f"{name} values must be numeric")
-                    if not np.isfinite(component):
-                        raise ValueError(f"{name} values must be finite")
         if self.dimensions not in (2, 3):
             raise ValueError("dimensions must be 2 or 3")
         if self.n < 1:
             raise ValueError("n must be positive")
-        if self.boundary not in {"reflect", "wrap", "open"}:
-            raise ValueError("boundary must be 'reflect', 'wrap', or 'open'")
+
         if self.world_size is None:
             object.__setattr__(self, "world_size", (50.0,) * self.dimensions)
         if not isinstance(self.world_size, (tuple, list, np.ndarray)):
             raise ValueError("world_size must be a sequence of numeric values")
         if not isinstance(self.world_size, tuple):
             object.__setattr__(self, "world_size", tuple(self.world_size))
-        if len(self.world_size) != self.dimensions or any(x <= 0 for x in self.world_size):
+        if len(self.world_size) != self.dimensions:
             raise ValueError("world_size must contain one positive value per dimension")
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float, np.integer, np.floating))
+            for value in self.world_size
+        ):
+            raise ValueError("world_size values must be numeric")
+        if any(not np.isfinite(value) for value in self.world_size):
+            raise ValueError("world_size values must be finite")
+        if any(value <= 0 for value in self.world_size):
+            raise ValueError("world_size must contain one positive value per dimension")
+
         for name in ("target", "wind"):
             vector = getattr(self, name)
             if vector is not None and not isinstance(vector, (tuple, list, np.ndarray)):
@@ -107,6 +103,26 @@ class FlightParams:
                 vector = getattr(self, name)
             if vector is not None and len(vector) != self.dimensions:
                 raise ValueError(f"{name} must contain one value per dimension")
+            if vector is not None and any(isinstance(value, bool) for value in vector):
+                raise ValueError(f"{name} values must be numeric, not boolean")
+            if vector is not None and any(
+                not isinstance(value, (int, float, np.integer, np.floating))
+                for value in vector
+            ):
+                raise ValueError(f"{name} values must be numeric")
+            if vector is not None and any(not np.isfinite(value) for value in vector):
+                raise ValueError(f"{name} values must be finite")
+
+        for name, value in self.__dict__.items():
+            if name in {"world_size", "target", "wind"}:
+                continue
+            if isinstance(value, bool) and name not in {"predator_enabled", "leader_enabled"}:
+                raise ValueError(f"{name} must be numeric, not boolean")
+            if isinstance(value, (int, float, np.integer, np.floating)):
+                if not np.isfinite(value):
+                    raise ValueError(f"{name} must be finite")
+        if self.boundary not in {"reflect", "wrap", "open"}:
+            raise ValueError("boundary must be 'reflect', 'wrap', or 'open'")
         if self.perception <= 0 or self.separation_radius <= 0:
             raise ValueError("perception and separation_radius must be positive")
         if self.perception_scale <= 0:

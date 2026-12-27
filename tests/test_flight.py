@@ -371,6 +371,19 @@ def test_flight_params_rejects_non_sequence_vectors(field, value):
         FlightParams(**{field: value})
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("world_size", ("wide", 20.0), "world_size values must be numeric"),
+        ("world_size", (float("inf"), 20.0), "world_size values must be finite"),
+        ("world_size", (0.0, 20.0), "world_size must contain one positive value"),
+    ],
+)
+def test_flight_params_rejects_invalid_world_size_values(field, value, message):
+    with pytest.raises(ValueError, match=message):
+        FlightParams(**{field: value})
+
+
 @pytest.mark.parametrize("field", ["world_size", "target", "wind"])
 @pytest.mark.parametrize("container", ["list", "array"])
 def test_flight_params_freezes_mutable_vector_inputs(field, container):
