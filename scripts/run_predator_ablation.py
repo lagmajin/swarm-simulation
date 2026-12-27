@@ -14,6 +14,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
+import tempfile
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -23,6 +25,29 @@ from swarm_sim.flight import FlightParams, FlightSimulation
 
 ROOT = Path(__file__).resolve().parents[1]
 CONDITIONS = (("predator_absent", False), ("predator_present", True))
+
+
+def _atomic_write(path: Path, write_content) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            write_content(handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def parse_args() -> argparse.Namespace:
@@ -90,15 +115,18 @@ def main() -> None:
             records.append({"condition": condition, "seed": seed, **summary})
             print(condition, f"seed={seed}", summary)
 
-    args.output.mkdir(parents=True, exist_ok=True)
-    (args.output / "metadata.json").write_text(
-        json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
-    )
+    def write_metadata(handle) -> None:
+        handle.write(json.dumps(metadata, indent=2) + "\n")
+
+    _atomic_write(args.output / "metadata.json", write_metadata)
     fieldnames = list(records[0])
-    with (args.output / "summary.csv").open("w", newline="", encoding="utf-8") as handle:
+
+    def write_summary(handle) -> None:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(records)
+
+    _atomic_write(args.output / "summary.csv", write_summary)
     print(f"saved predator ablation summary to {args.output}")
 
 
