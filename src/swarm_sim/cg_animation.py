@@ -88,6 +88,8 @@ def wing_flap_angle(
     cycles = _fractional_product(flap_frequency_hz, time)
     phase = deterministic_phase(agent_id, seed) + 2.0 * math.pi * cycles
     angle = base_angle + amplitude * math.sin(phase)
+    if not math.isfinite(angle):
+        raise ValueError("computed wing angle must be finite")
     return angle if side == "left" else -angle
 
 

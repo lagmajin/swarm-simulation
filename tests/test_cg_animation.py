@@ -93,3 +93,14 @@ def test_phase_helpers_avoid_overflow_for_large_finite_inputs():
         amplitude=0.5,
     )
     assert math.isfinite(angle)
+
+
+def test_wing_flap_rejects_finite_inputs_that_overflow_result():
+    with pytest.raises(ValueError, match="computed wing angle must be finite"):
+        wing_flap_angle(
+            0.0,
+            1,
+            "left",
+            amplitude=1.7e308,
+            base_angle=1.7e308,
+        )
