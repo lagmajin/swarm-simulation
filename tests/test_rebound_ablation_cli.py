@@ -29,6 +29,20 @@ def test_rebound_alignment_uses_wrapped_nearest_leader():
     assert alignment == pytest.approx(1.0)
 
 
+def test_rebound_alignment_ranks_very_large_distances_safely():
+    sim = SimpleNamespace(
+        positions=np.asarray([[1.7e308, 0.0], [1.6e308, 0.0], [0.0, 0.0]]),
+        velocities=np.asarray([[-1.0, 0.0], [1.0, 0.0], [1.0, 0.0]]),
+        params=module.FlightParams(n=3, dimensions=2, boundary="open"),
+    )
+
+    alignment = module.former_leader_alignment(
+        sim, np.asarray([True, True, False])
+    )
+
+    assert alignment == pytest.approx(1.0)
+
+
 def test_rebound_run_condition_always_snapshots_final_step():
     params = module.FlightParams(
         n=4,
