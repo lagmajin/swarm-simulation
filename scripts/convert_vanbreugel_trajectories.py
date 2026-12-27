@@ -136,6 +136,9 @@ def read_source(path: Path) -> list[dict[str, float]]:
 
 def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict:
     """Convert source files to the calibration schema; return provenance."""
+    if not isinstance(species, str) or not species.strip():
+        raise ValueError("species must be a non-empty string")
+    species = species.strip()
     output = Path(output)
     resolved_output = output.resolve()
     if any(Path(path).resolve() == resolved_output for path in paths):

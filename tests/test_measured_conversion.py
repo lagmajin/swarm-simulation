@@ -199,3 +199,28 @@ def test_conversion_rejects_empty_source_set_without_creating_output(
         module.convert_files(sources, output)
 
     assert not output.exists()
+
+
+@pytest.mark.parametrize("species", ["", "   ", None, 3])
+def test_conversion_rejects_empty_or_non_string_species_before_output(
+    tmp_path, species
+):
+    source = tmp_path / "source.csv"
+    write_source(source, 10)
+    output = tmp_path / "converted.csv"
+
+    with pytest.raises(ValueError, match="species must be a non-empty string"):
+        module.convert_files([source], output, species=species)
+
+    assert not output.exists()
+
+
+def test_conversion_trims_species_name(tmp_path):
+    source = tmp_path / "source.csv"
+    write_source(source, 10)
+    output = tmp_path / "converted.csv"
+
+    provenance = module.convert_files([source], output, species="  fly  ")
+
+    assert provenance["species"] == "fly"
+    assert load_trajectory(output).species_by_agent == {0: "fly"}
