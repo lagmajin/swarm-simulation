@@ -8,6 +8,7 @@ dist/
 venv/
 
 # Tooling
+.opencode/ralph-loop.local.md
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
