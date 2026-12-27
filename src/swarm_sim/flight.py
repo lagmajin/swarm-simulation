@@ -69,15 +69,20 @@ class FlightParams:
             if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
                 raise ValueError(f"{name} must be an integer")
         for name, value in self.__dict__.items():
+            if isinstance(value, bool) and name not in {"predator_enabled", "leader_enabled"}:
+                raise ValueError(f"{name} must be numeric, not boolean")
             if isinstance(value, (int, float, np.integer, np.floating)):
                 if not np.isfinite(value):
                     raise ValueError(f"{name} must be finite")
-            elif isinstance(value, tuple) and any(
-                isinstance(component, (int, float, np.integer, np.floating))
-                and not np.isfinite(component)
-                for component in value
-            ):
-                raise ValueError(f"{name} values must be finite")
+            elif isinstance(value, tuple):
+                if any(isinstance(component, bool) for component in value):
+                    raise ValueError(f"{name} values must be numeric, not boolean")
+                if any(
+                    isinstance(component, (int, float, np.integer, np.floating))
+                    and not np.isfinite(component)
+                    for component in value
+                ):
+                    raise ValueError(f"{name} values must be finite")
         if self.dimensions not in (2, 3):
             raise ValueError("dimensions must be 2 or 3")
         if self.n < 1:

@@ -450,3 +450,22 @@ def test_flight_params_reject_nonfinite_numeric_values(kwargs, message):
 def test_integer_flight_params_reject_non_integer_values(kwargs, message):
     with pytest.raises(ValueError, match=message):
         FlightParams(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"noise": True}, "noise must be numeric, not boolean"),
+        ({"mosquito_fraction": False}, "mosquito_fraction must be numeric, not boolean"),
+        ({"target": (True, 0.0)}, "target values must be numeric, not boolean"),
+    ],
+)
+def test_numeric_flight_params_reject_boolean_values(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        FlightParams(**kwargs)
+
+
+def test_boolean_feature_switches_remain_valid():
+    params = FlightParams(predator_enabled=True, leader_enabled=False)
+    assert params.predator_enabled
+    assert not params.leader_enabled
