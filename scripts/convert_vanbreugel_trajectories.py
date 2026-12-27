@@ -156,6 +156,7 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
     source_files = [(Path(path), read_source(Path(path))) for path in paths]
     if not source_files or not any(source_rows for _path, source_rows in source_files):
         raise ValueError("at least one source trajectory row is required")
+    output.parent.mkdir(parents=True, exist_ok=True)
     rows_written = 0
     step_offset = 0
     last_global_time: float | None = None

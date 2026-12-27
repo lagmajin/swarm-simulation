@@ -26,7 +26,7 @@ def test_conversion_produces_loadable_nonoverlapping_trajectories(tmp_path):
     second = tmp_path / "b.csv"
     write_source(first, 100)
     write_source(second, 500)
-    output = tmp_path / "converted.csv"
+    output = tmp_path / "nested" / "converted.csv"
     provenance = module.convert_files([first, second], output)
     assert provenance["rows_written"] == 10
     assert provenance["files"][0]["sha256"] == hashlib.sha256(first.read_bytes()).hexdigest()
