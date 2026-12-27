@@ -480,3 +480,12 @@ def test_simulation_rejects_non_integer_seed(seed):
 def test_simulation_accepts_numpy_integer_seed():
     sim = FlightSimulation(seed=np.int64(7))
     assert sim.seed == 7
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["separation_weight", "alignment_weight", "cohesion_weight", "target_weight"],
+)
+def test_flight_rejects_negative_steering_weights(field):
+    with pytest.raises(ValueError, match="steering weights must be non-negative"):
+        FlightParams(**{field: -0.01})

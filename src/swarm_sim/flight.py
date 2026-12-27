@@ -107,6 +107,16 @@ class FlightParams:
             raise ValueError("acceleration, turn rate and dt must be positive")
         if self.noise < 0:
             raise ValueError("noise must be non-negative")
+        if any(
+            weight < 0
+            for weight in (
+                self.separation_weight,
+                self.alignment_weight,
+                self.cohesion_weight,
+                self.target_weight,
+            )
+        ):
+            raise ValueError("steering weights must be non-negative")
         if self.species_mode not in {"uniform", "mixed"}:
             raise ValueError("species_mode must be 'uniform' or 'mixed'")
         if not 0.0 <= self.mosquito_fraction <= 1.0:
