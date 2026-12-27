@@ -35,6 +35,8 @@ def nearest_neighbor_distances(
 ) -> np.ndarray:
     """Distance to the closest other agent (torus metric), one per agent."""
     delta = pairwise_deltas(positions, width, height)
+    if delta.shape[0] == 1:
+        return np.full(1, np.nan)
     dist = np.linalg.norm(delta, axis=-1)
     np.fill_diagonal(dist, np.inf)
     return dist.min(axis=1)

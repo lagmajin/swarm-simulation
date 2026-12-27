@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from swarm_sim.boids import Boids, BoidsParams, pairwise_deltas
-from swarm_sim.metrics import polarization, summary
+from swarm_sim.metrics import nearest_neighbor_distances, polarization, summary
 
 
 def make_sim(**overrides) -> Boids:
@@ -155,6 +155,23 @@ def test_summary_rejects_invalid_simulation_state(field, value, message):
 
     with pytest.raises(ValueError, match=message):
         summary(sim)
+
+
+def test_single_agent_nearest_neighbor_distance_is_undefined_not_infinite():
+    distances = nearest_neighbor_distances(
+        np.asarray([[2.0, 3.0]]),
+        width=10.0,
+        height=10.0,
+    )
+
+    assert distances.shape == (1,)
+    assert np.isnan(distances[0])
+
+
+def test_single_agent_summary_reports_undefined_mean_nearest_distance():
+    metrics = summary(Boids(BoidsParams(n=1), seed=0))
+
+    assert np.isnan(metrics["mean_nn_distance"])
 
 
 @pytest.mark.parametrize("params", [1, {}, "boids", object()])
