@@ -36,6 +36,25 @@ def test_recovery_run_condition_always_snapshots_final_step():
     assert [snapshot[0] for snapshot in snapshots] == [0, 2, 3]
 
 
+def test_recovery_run_condition_rejects_seed_with_no_selected_leaders():
+    params = module.FlightParams(
+        n=2,
+        dimensions=2,
+        leader_enabled=True,
+        leader_fraction=0.0,
+    )
+
+    with pytest.raises(ValueError, match="requires at least one leader"):
+        module.run_condition(
+            params,
+            seed=3,
+            steps=2,
+            removal_step=1,
+            remove=True,
+            snapshot_every=1,
+        )
+
+
 def test_recovery_cli_rejects_duplicate_seeds_before_loading_config(monkeypatch):
     monkeypatch.setattr(
         module,
@@ -52,6 +71,39 @@ def test_recovery_cli_rejects_duplicate_seeds_before_loading_config(monkeypatch)
 
     with pytest.raises(SystemExit, match="--seeds must not contain duplicates"):
         module.main()
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        module.FlightParams(n=2, dimensions=2, leader_enabled=False),
+        module.FlightParams(
+            n=2, dimensions=2, leader_enabled=True, leader_fraction=0.0
+        ),
+    ],
+)
+def test_recovery_cli_rejects_configs_without_leaders_before_output(
+    tmp_path, monkeypatch, params
+):
+    output = tmp_path / "not-created"
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds="0",
+            steps=10,
+            removal_step=5,
+            snapshot_every=1,
+            config=Path("config.json"),
+            output=output,
+        ),
+    )
+    monkeypatch.setattr(module, "load_experiment_params", lambda *_args: params)
+
+    with pytest.raises(SystemExit, match="requires leader_enabled=true"):
+        module.main()
+
+    assert not output.exists()
 
 
 def test_former_leader_alignment_uses_wrapped_nearest_leader():

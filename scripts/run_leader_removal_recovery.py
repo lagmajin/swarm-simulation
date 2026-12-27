@@ -80,6 +80,10 @@ def run_condition(
 ) -> tuple[list[dict[str, float]], list[tuple[int, np.ndarray, np.ndarray, list[str], list[str]]]]:
     sim = FlightSimulation(params, seed=seed)
     former_leader_mask = sim.leader_mask.copy()
+    if not former_leader_mask.any():
+        raise ValueError(
+            f"leader-removal recovery requires at least one leader (seed {seed})"
+        )
     series: list[dict[str, float]] = []
     snapshots: list[tuple[int, np.ndarray, np.ndarray, list[str], list[str]]] = []
     for step in range(steps + 1):
@@ -171,6 +175,11 @@ def main() -> None:
     if args.snapshot_every < 1:
         raise SystemExit("--snapshot-every must be positive")
     base = load_experiment_params(args.config, FlightParams, "flight")
+    if not base.leader_enabled or base.leader_fraction <= 0:
+        raise SystemExit(
+            "leader-removal recovery requires leader_enabled=true and "
+            "leader_fraction > 0"
+        )
     args.output.mkdir(parents=True, exist_ok=True)
 
     summary_records: list[dict[str, object]] = []
