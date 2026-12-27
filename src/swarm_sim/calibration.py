@@ -65,9 +65,12 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
         if not base_required.issubset(fields):
             raise ValueError(f"trajectory must contain columns: {sorted(base_required)}")
         has_z = "z" in fields
-        has_velocity = {"v_x", "v_y"}.issubset(fields)
-        if has_velocity and has_z and not {"v_z"}.issubset(fields):
-            raise ValueError("3D trajectories must contain v_z")
+        velocity_fields = {"v_x", "v_y", "v_z"} & fields
+        expected_velocity_fields = {"v_x", "v_y", "v_z"} if has_z else {"v_x", "v_y"}
+        if velocity_fields and not expected_velocity_fields.issubset(fields):
+            missing = sorted(expected_velocity_fields - fields)
+            raise ValueError(f"{'3D' if has_z else '2D'} trajectories with velocity columns must contain: {missing}")
+        has_velocity = bool(velocity_fields)
         dimensions = 3 if has_z else 2
         if "species" not in fields and assume_species is None:
             raise ValueError("trajectory has no 'species' column; pass assume_species")

@@ -119,3 +119,21 @@ def test_loader_rejects_ambiguous_or_nonfinite_rows(tmp_path, header, rows, mess
     path.write_text(f"{header}\n{rows}\n", encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         load_trajectory(path)
+
+
+@pytest.mark.parametrize(
+    ("header", "row", "missing"),
+    [
+        ("step,time,agent_id,species,x,y,v_x", "0,0.0,0,fly,1,2,0", "v_y"),
+        (
+            "step,time,agent_id,species,x,y,z,v_x,v_y",
+            "0,0.0,0,fly,1,2,3,0,0",
+            "v_z",
+        ),
+    ],
+)
+def test_loader_rejects_partial_velocity_columns(tmp_path, header, row, missing):
+    path = tmp_path / "partial_velocity.csv"
+    path.write_text(f"{header}\n{row}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=missing):
+        load_trajectory(path)
