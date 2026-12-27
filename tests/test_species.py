@@ -64,6 +64,8 @@ def test_assignment_rejects_invalid_numeric_inputs(kwargs, message):
         ("body_scale", float("nan"), "body_scale must be finite"),
         ("max_speed", float("inf"), "max_speed must be finite"),
         ("thorax_radii", (0.2, float("nan"), 0.1), "thorax_radii values must be finite"),
+        ("eye_offset", (0.1, 0.2), "eye_offset must contain exactly three values"),
+        ("head_radii", 0.2, "head_radii must contain exactly three values"),
         ("wing_color", (0.2, 1.2, 0.4), "wing_color must contain three channels"),
         ("body_color", (0.2, -0.1, 0.4), "body_color must contain three channels"),
         ("name", " ", "species name must be a non-empty string"),

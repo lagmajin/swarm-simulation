@@ -68,6 +68,13 @@ class SpeciesProfile:
             "abdomen_band_color",
             "thorax_stripe_color",
         )
+        vector_fields = (
+            "thorax_radii",
+            "head_radii",
+            "eye_radii",
+            "eye_offset",
+            *color_fields,
+        )
         for name, value in self.__dict__.items():
             if name == "name":
                 continue
@@ -89,11 +96,13 @@ class SpeciesProfile:
                     raise ValueError(f"{name} values must be finite")
             else:
                 raise ValueError(f"{name} must be numeric")
+        for name in vector_fields:
+            value = getattr(self, name)
+            if not isinstance(value, (tuple, list)) or len(value) != 3:
+                raise ValueError(f"{name} must contain exactly three values")
         for name in color_fields:
             color = getattr(self, name)
-            if not isinstance(color, (tuple, list)) or len(color) != 3 or any(
-                not 0.0 <= component <= 1.0 for component in color
-            ):
+            if any(not 0.0 <= component <= 1.0 for component in color):
                 raise ValueError(f"{name} must contain three channels in [0, 1]")
 
         positive = (
