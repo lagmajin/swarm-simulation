@@ -336,6 +336,12 @@ def load_predator_trajectory(path: Path) -> dict[int, dict]:
         required = {"step", "time", "x", "y", "v_x", "v_y"}
         if not required.issubset(reader.fieldnames):
             raise ValueError(f"predator trajectory must contain columns: {sorted(required)}")
+        has_z = "z" in reader.fieldnames
+        has_v_z = "v_z" in reader.fieldnames
+        if has_z != has_v_z:
+            raise ValueError(
+                "predator trajectory must contain both 'z' and 'v_z' columns, or neither"
+            )
         for row_number, row in enumerate(
             _iter_csv_rows(reader, path, "predator trajectory"), start=2
         ):

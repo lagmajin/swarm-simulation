@@ -182,6 +182,44 @@ def test_predator_trajectory_rejects_duplicate_steps(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("header", "row"),
+    [
+        ("step,time,x,y,z,v_x,v_y", "0,0.0,1,2,3,4,5"),
+        ("step,time,x,y,v_x,v_y,v_z", "0,0.0,1,2,3,4,5"),
+    ],
+)
+def test_predator_trajectory_requires_z_columns_as_pair(
+    tmp_path, monkeypatch, header, row
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "predator.csv"
+    path.write_text(f"{header}\n{row}\n", encoding="utf-8")
+
+    with pytest.raises(
+        ValueError,
+        match="predator trajectory must contain both 'z' and 'v_z' columns, or neither",
+    ):
+        module.load_predator_trajectory(path)
+
+
+@pytest.mark.parametrize(
+    ("header", "row"),
+    [
+        ("step,time,x,y,v_x,v_y", "0,0.0,1,2,3,4"),
+        ("step,time,x,y,z,v_x,v_y,v_z", "0,0.0,1,2,3,4,5,6"),
+    ],
+)
+def test_predator_trajectory_accepts_consistent_dimensions(
+    tmp_path, monkeypatch, header, row
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "predator.csv"
+    path.write_text(f"{header}\n{row}\n", encoding="utf-8")
+
+    assert 0 in module.load_predator_trajectory(path)
+
+
+@pytest.mark.parametrize(
     ("loader_name", "header", "row", "message"),
     [
         (
