@@ -19,6 +19,7 @@ from __future__ import annotations
 import csv
 from collections import Counter
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from numbers import Integral, Real
 from pathlib import Path
@@ -49,6 +50,15 @@ def _parse_finite_float(row: dict[str, str], field_name: str, row_number: int) -
             f"row {row_number} has non-finite numeric {field_name} {row.get(field_name)!r}"
         )
     return value
+
+
+def _iter_decoded_rows(
+    reader: csv.DictReader, path: Path
+) -> Iterable[dict[str, str]]:
+    try:
+        yield from reader
+    except UnicodeDecodeError as error:
+        raise ValueError(f"trajectory {path} is not valid UTF-8") from error
 
 
 @dataclass
@@ -88,7 +98,10 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
     species_by_agent: dict[int, str] = {}
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        fieldnames = reader.fieldnames or []
+        try:
+            fieldnames = reader.fieldnames or []
+        except UnicodeDecodeError as error:
+            raise ValueError(f"trajectory {path} is not valid UTF-8") from error
         if not fieldnames or any(not name or not name.strip() for name in fieldnames):
             raise ValueError("trajectory header contains an empty column name")
         fieldnames = [name.strip() for name in fieldnames]
@@ -112,7 +125,7 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
         dimensions = 3 if has_z else 2
         if "species" not in fields and assume_species is None:
             raise ValueError("trajectory has no 'species' column; pass assume_species")
-        for row_number, row in enumerate(reader, start=2):
+        for row_number, row in enumerate(_iter_decoded_rows(reader, path), start=2):
             if None in row or any(value is None for value in row.values()):
                 raise ValueError(
                     f"row {row_number} has a different number of values than the header"

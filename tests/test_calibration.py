@@ -114,6 +114,21 @@ def test_loader_trims_whitespace_around_csv_header_names(tmp_path):
     np.testing.assert_allclose(data.frames[0][0][0], [1.0, 2.0])
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"\xff, time, agent_id, species, x, y\n",
+        b"step,time,agent_id,species,x,y,v_x,v_y\n0,0.0,0,fly,\xff,2,0,0\n",
+    ],
+)
+def test_loader_reports_invalid_utf8_as_trajectory_value_error(tmp_path, content):
+    path = tmp_path / "invalid_encoding.csv"
+    path.write_bytes(content)
+
+    with pytest.raises(ValueError, match="invalid_encoding.csv is not valid UTF-8"):
+        load_trajectory(path)
+
+
 def test_assume_species_must_not_be_empty(tmp_path):
     path = tmp_path / "circles.csv"
     write_circle_trajectory(path, with_species=False)
