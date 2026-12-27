@@ -85,6 +85,7 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
     records: list[tuple[datetime, int, np.ndarray]] = []
     agent_ids: dict[str, int] = {}
     seen_samples: set[tuple[str, datetime]] = set()
+    timezone_aware: bool | None = None
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
         raw_fieldnames = reader.fieldnames or []
@@ -120,6 +121,13 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
                     f"{path.name}: row {row_number} has invalid datetime "
                     f"{row.get('datetime')!r}"
                 ) from error
+            row_timezone_aware = when.utcoffset() is not None
+            if timezone_aware is not None and row_timezone_aware != timezone_aware:
+                raise ValueError(
+                    f"{path.name}: row {row_number} mixes timezone-aware and "
+                    "timezone-naive datetimes"
+                )
+            timezone_aware = row_timezone_aware
             sample_key = (key, when)
             if sample_key in seen_samples:
                 raise ValueError(

@@ -119,6 +119,22 @@ def test_converter_rejects_nonfinite_derived_velocity_before_writing(tmp_path):
     assert not output.parent.exists()
 
 
+def test_converter_rejects_mixed_timezone_awareness_with_row_context(tmp_path):
+    source = tmp_path / "mixed_timezone.csv"
+    source.write_text(
+        "id,datetime,x_cm,y_cm,z_cm\n"
+        "a,2025-01-31 17:00:00.000000,0,0,100\n"
+        "a,2025-01-31T17:00:00.010000+00:00,1,0,100\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "converted.csv"
+
+    with pytest.raises(ValueError, match="row 3 mixes timezone-aware"):
+        module.convert_source(source, output)
+
+    assert not output.exists()
+
+
 def test_converter_keeps_existing_csv_when_atomic_replace_fails(tmp_path, monkeypatch):
     source = tmp_path / "source.csv"
     write_source(source)
