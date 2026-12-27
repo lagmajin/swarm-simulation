@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from argparse import Namespace
 from pathlib import Path
 
@@ -40,3 +41,41 @@ def test_calibration_cli_rejects_invalid_world_size_before_loading(
 
     with pytest.raises(SystemExit, match=message):
         module.main()
+
+
+def test_calibration_cli_serializes_unavailable_stats_as_standard_null(tmp_path, monkeypatch):
+    trajectory = tmp_path / "one_sample.csv"
+    trajectory.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n"
+        "0,0.0,0,fly,0,0,0,0\n",
+        encoding="utf-8",
+    )
+    output_dir = tmp_path / "calibration"
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            wrap=False,
+            world_size=None,
+            trajectory=trajectory,
+            assume_species=None,
+            max_frames=0,
+            max_agents_nn=0,
+            output=output_dir,
+        ),
+    )
+
+    module.main()
+
+    report_text = (output_dir / "calibration.json").read_text(encoding="utf-8")
+    assert "NaN" not in report_text
+    report = json.loads(
+        report_text,
+        parse_constant=lambda value: pytest.fail(f"non-standard JSON value: {value}"),
+    )
+    assert report["stats"]["fly"]["turn_rate_mean"] is None
+    assert report["stats"]["fly"]["acceleration_mean"] is None
+
+    stats_csv = (output_dir / "species_stats.csv").read_text(encoding="utf-8")
+    assert ",nan" not in stats_csv.lower()
+    assert ",," in stats_csv

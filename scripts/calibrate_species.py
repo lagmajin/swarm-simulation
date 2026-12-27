@@ -23,6 +23,13 @@ from swarm_sim.calibration import compare_to_profiles, estimate_species_stats, l
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _finite_or_none(value):
+    """Represent unavailable floating-point estimates as standard null values."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trajectory", type=Path, required=True)
@@ -62,6 +69,14 @@ def main() -> None:
         world_size=world_size,
     )
     comparisons = compare_to_profiles(stats)
+    serialized_stats = {
+        species: {key: _finite_or_none(value) for key, value in values.items()}
+        for species, values in stats.items()
+    }
+    serialized_comparisons = [
+        {key: _finite_or_none(value) for key, value in row.items()}
+        for row in comparisons
+    ]
     output_dir = args.output or (ROOT / "results" / "calibration" / args.trajectory.stem)
     output_dir.mkdir(parents=True, exist_ok=True)
     report = {
@@ -72,8 +87,8 @@ def main() -> None:
         "steps": len(data.steps),
         "agents": len(data.species_by_agent),
         "species_by_agent": {str(k): v for k, v in sorted(data.species_by_agent.items())},
-        "stats": stats,
-        "comparisons": comparisons,
+        "stats": serialized_stats,
+        "comparisons": serialized_comparisons,
         "note": (
             "Profile values are uncalibrated hypotheses. Ratios near 1 for "
             "p95-vs-max comparisons are consistent with the hypothesis range; "
@@ -81,7 +96,7 @@ def main() -> None:
         ),
     }
     (output_dir / "calibration.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )
     with (output_dir / "species_stats.csv").open("w", newline="", encoding="utf-8") as handle:
         fieldnames = ["species"] + sorted(
@@ -89,7 +104,7 @@ def main() -> None:
         )
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
-        for species, values in sorted(stats.items()):
+        for species, values in sorted(serialized_stats.items()):
             writer.writerow({"species": species, **values})
     with (output_dir / "profile_comparison.csv").open("w", newline="", encoding="utf-8") as handle:
         fieldnames = [
@@ -102,7 +117,7 @@ def main() -> None:
         ]
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(comparisons)
+        writer.writerows(serialized_comparisons)
     print(f"calibration saved to {output_dir}")
     for row in comparisons:
         print(
