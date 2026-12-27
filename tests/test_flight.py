@@ -498,6 +498,11 @@ def test_simulation_accepts_numpy_integer_seed():
     assert sim.seed == 7
 
 
+def test_simulation_rejects_negative_seed_with_clear_error():
+    with pytest.raises(ValueError, match="seed must be non-negative"):
+        FlightSimulation(seed=-1)
+
+
 @pytest.mark.parametrize(
     "field",
     ["separation_weight", "alignment_weight", "cohesion_weight", "target_weight"],
