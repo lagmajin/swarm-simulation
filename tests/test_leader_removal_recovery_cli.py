@@ -1,7 +1,9 @@
 import importlib.util
 from argparse import Namespace
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 SCRIPT = (
@@ -32,6 +34,25 @@ def test_recovery_run_condition_always_snapshots_final_step():
     )
 
     assert [snapshot[0] for snapshot in snapshots] == [0, 2, 3]
+
+
+def test_former_leader_alignment_uses_wrapped_nearest_leader():
+    sim = SimpleNamespace(
+        positions=np.asarray([[0.1, 5.0], [9.9, 5.0], [5.0, 5.0]]),
+        velocities=np.asarray([[1.0, 0.0], [1.0, 0.0], [-1.0, 0.0]]),
+        params=module.FlightParams(
+            n=3,
+            dimensions=2,
+            world_size=(10.0, 10.0),
+            boundary="wrap",
+        ),
+    )
+
+    alignment = module.former_leader_alignment(
+        sim, np.asarray([False, True, True])
+    )
+
+    assert alignment == pytest.approx(1.0)
 
 
 def test_recovery_pre_removal_windows_include_available_early_steps():

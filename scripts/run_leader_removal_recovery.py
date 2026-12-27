@@ -50,11 +50,13 @@ def former_leader_alignment(sim: FlightSimulation, former_leader_mask: np.ndarra
     if not former_leader_mask.any() or former_leader_mask.all():
         return float("nan")
     follower_velocities = sim.velocities[~former_leader_mask]
+    follower_positions = sim.positions[~former_leader_mask]
     leader_positions = sim.positions[former_leader_mask]
-    distances = np.linalg.norm(
-        sim.positions[~former_leader_mask][:, None, :] - leader_positions[None, :, :],
-        axis=-1,
-    )
+    relative = leader_positions[None, :, :] - follower_positions[:, None, :]
+    if sim.params.boundary == "wrap":
+        size = np.asarray(sim.params.world_size)
+        relative = (relative + size / 2) % size - size / 2
+    distances = np.linalg.norm(relative, axis=-1)
     nearest = np.argmin(distances, axis=1)
     leader_velocities = sim.velocities[former_leader_mask][nearest]
     follower_unit = follower_velocities / np.maximum(
