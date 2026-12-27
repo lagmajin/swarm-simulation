@@ -82,3 +82,23 @@ def test_load_3d_trajectory_rejects_invalid_samples(tmp_path, rows, message):
 def test_write_step_obj_rejects_invalid_agent_vectors(tmp_path, position, velocity, message):
     with pytest.raises(ValueError, match=message):
         write_step_obj(tmp_path / "bad.obj", [(0, position, velocity)])
+
+
+@pytest.mark.parametrize(
+    ("agents", "message"),
+    [
+        (
+            [
+                (4, np.zeros(3), np.ones(3)),
+                (4, np.ones(3), np.ones(3)),
+            ],
+            "duplicate agent_id 4",
+        ),
+        ([(-1, np.zeros(3), np.ones(3))], "agent_id must be non-negative"),
+        ([(1.5, np.zeros(3), np.ones(3))], "agent_id must be an integer"),
+        ([(True, np.zeros(3), np.ones(3))], "agent_id must be an integer"),
+    ],
+)
+def test_write_step_obj_rejects_invalid_agent_ids(tmp_path, agents, message):
+    with pytest.raises(ValueError, match=message):
+        write_step_obj(tmp_path / "bad.obj", agents)

@@ -10,7 +10,7 @@ from __future__ import annotations
 import csv
 import math
 from collections import defaultdict
-from numbers import Real
+from numbers import Integral, Real
 from pathlib import Path
 
 import numpy as np
@@ -112,7 +112,15 @@ def write_step_obj(path: Path, agents: list[tuple[int, np.ndarray, np.ndarray]],
         raise ValueError("radius must be finite and positive")
     lines: list[str] = []
     vertex_offset = 1
+    seen_agent_ids: set[int] = set()
     for agent_id, position, velocity in agents:
+        if isinstance(agent_id, bool) or not isinstance(agent_id, Integral):
+            raise ValueError("agent_id must be an integer")
+        if agent_id < 0:
+            raise ValueError("agent_id must be non-negative")
+        if agent_id in seen_agent_ids:
+            raise ValueError(f"duplicate agent_id {agent_id} in OBJ frame")
+        seen_agent_ids.add(int(agent_id))
         position = np.asarray(position, dtype=float)
         velocity = np.asarray(velocity, dtype=float)
         if position.shape != (3,) or velocity.shape != (3,):
