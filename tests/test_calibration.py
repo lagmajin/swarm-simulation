@@ -158,6 +158,24 @@ def test_loader_rejects_nonincreasing_time_across_steps(tmp_path, rows, message)
 
 
 @pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        ("not-an-int,0.0,0,fly,1,2,0,0", "row 2 has invalid integer step"),
+        ("0,0.0,agent-x,fly,1,2,0,0", "row 2 has invalid integer agent_id"),
+        ("0.5,0.0,0,fly,1,2,0,0", "row 2 has invalid integer step"),
+    ],
+)
+def test_loader_reports_row_for_invalid_integer_fields(tmp_path, row, message):
+    path = tmp_path / "invalid_integer.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n" + row + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=message):
+        load_trajectory(path)
+
+
+@pytest.mark.parametrize(
     ("header", "row", "missing"),
     [
         ("step,time,agent_id,species,x,y,v_x", "0,0.0,0,fly,1,2,0", "v_y"),

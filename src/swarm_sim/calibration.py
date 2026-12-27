@@ -74,9 +74,20 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
         dimensions = 3 if has_z else 2
         if "species" not in fields and assume_species is None:
             raise ValueError("trajectory has no 'species' column; pass assume_species")
-        for row in reader:
-            step = int(row["step"])
-            agent_id = int(row["agent_id"])
+        for row_number, row in enumerate(reader, start=2):
+            try:
+                step = int(row["step"])
+            except (TypeError, ValueError) as error:
+                raise ValueError(
+                    f"row {row_number} has invalid integer step {row.get('step')!r}"
+                ) from error
+            try:
+                agent_id = int(row["agent_id"])
+            except (TypeError, ValueError) as error:
+                raise ValueError(
+                    f"row {row_number} has invalid integer agent_id "
+                    f"{row.get('agent_id')!r}"
+                ) from error
             species = (row.get("species") or "").strip() if "species" in fields else ""
             species = species or assume_species or "unknown"
             if agent_id in species_by_agent and species_by_agent[agent_id] != species:
