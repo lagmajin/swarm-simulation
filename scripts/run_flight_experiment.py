@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
+from contextlib import nullcontext
 from dataclasses import asdict, replace
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -84,20 +85,26 @@ def main() -> None:
     finally:
         temporary_metadata_path.unlink(missing_ok=True)
     dim_names = ("x", "y", "z")[: params.dimensions]
-    predator_file = (
-        (out / "predator.csv").open("w", newline="", encoding="utf-8")
-        if params.predator_enabled
-        else None
-    )
-    predator_writer = None
-    if predator_file is not None:
-        predator_writer = csv.writer(predator_file)
-        predator_writer.writerow(
-            ["step", "time", *dim_names, *[f"v_{d}" for d in dim_names]]
+    predator_path = out / "predator.csv"
+    with (
+        (
+            predator_path.open("w", newline="", encoding="utf-8")
+            if params.predator_enabled
+            else nullcontext(None)
         )
-    with (out / "trajectory.csv").open("w", newline="", encoding="utf-8") as trajectory_file, (
-        out / "metrics.csv"
-    ).open("w", newline="", encoding="utf-8") as metrics_file:
+        as predator_file,
+        (out / "trajectory.csv").open(
+            "w", newline="", encoding="utf-8"
+        ) as trajectory_file,
+        (out / "metrics.csv").open("w", newline="", encoding="utf-8") as metrics_file,
+    ):
+        predator_writer = (
+            csv.writer(predator_file) if predator_file is not None else None
+        )
+        if predator_writer is not None:
+            predator_writer.writerow(
+                ["step", "time", *dim_names, *[f"v_{d}" for d in dim_names]]
+            )
         trajectory = csv.writer(trajectory_file)
         trajectory.writerow(
             [
@@ -163,8 +170,6 @@ def main() -> None:
                 )
             if step < args.steps:
                 sim.step()
-    if predator_file is not None:
-        predator_file.close()
     print(f"saved trajectories and metrics to {out}")
     print(f"final: {sim.metrics()}")
 

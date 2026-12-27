@@ -169,3 +169,44 @@ def test_flight_metadata_write_failure_preserves_previous_file(tmp_path, monkeyp
 
     assert metadata.read_text(encoding="utf-8") == "previous complete metadata\n"
     assert sorted(path.name for path in run_dir.iterdir()) == ["metadata.json"]
+
+
+def test_predator_csv_is_closed_when_simulation_fails(tmp_path, monkeypatch):
+    config = tmp_path / "predator.json"
+    config.write_text(
+        json.dumps(
+            {
+                "n": 2,
+                "dimensions": 2,
+                "predator_enabled": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    output = tmp_path / "output"
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            steps=2,
+            snapshot_every=1,
+            seed=0,
+            n=None,
+            config=config,
+            output=output,
+        ),
+    )
+
+    class FailingSimulation(module.FlightSimulation):
+        def step(self):
+            raise RuntimeError("simulated step failure")
+
+    monkeypatch.setattr(module, "FlightSimulation", FailingSimulation)
+
+    with pytest.raises(RuntimeError, match="simulated step failure"):
+        module.main()
+
+    predator = output / "predator" / "seed0" / "predator.csv"
+    assert predator.exists()
+    with predator.open("a", encoding="utf-8"):
+        pass
