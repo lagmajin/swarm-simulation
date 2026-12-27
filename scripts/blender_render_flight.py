@@ -220,6 +220,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
     frame_times: dict[int, float] = {}
     frame_agent_ids: dict[int, set[int]] = defaultdict(set)
     species_by_agent: dict[int, str] = {}
+    roles_by_agent: dict[int, str] = {}
     with _open_trajectory(path, "swarm") as handle:
         reader = csv.DictReader(handle)
         reader.fieldnames = _read_csv_header(reader, path, "trajectory")
@@ -275,6 +276,19 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
                     f"trajectory row {row_number} has unknown role {role!r}; "
                     f"expected one of {sorted(VALID_ROLES)}"
                 )
+            previous_role = roles_by_agent.get(agent_id)
+            if (
+                role is not None
+                and previous_role is not None
+                and role != previous_role
+                and not (previous_role == "leader" and role == "removed_leader")
+            ):
+                raise ValueError(
+                    f"trajectory row {row_number} has invalid role transition for "
+                    f"agent {agent_id}: {previous_role!r} to {role!r}"
+                )
+            if role is not None:
+                roles_by_agent.setdefault(agent_id, role)
             grouped[step].append(
                 {
                     "time": time,
