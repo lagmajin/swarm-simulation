@@ -283,6 +283,22 @@ def test_blender_trajectory_loaders_accept_utf8_bom(
     assert 0 in frames
 
 
+def test_swarm_trajectory_ignores_blank_lines_between_records(tmp_path, monkeypatch):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    path.write_text(
+        "step,time,agent_id,x,y,z,v_x,v_y,v_z\n"
+        "0,0.0,1,1,2,3,4,5,6\n"
+        "\n"
+        "1,0.1,1,2,3,4,5,6,7\n",
+        encoding="utf-8",
+    )
+
+    frames = module.load_trajectory(path)
+
+    assert sorted(frames) == [0, 1]
+
+
 @pytest.mark.parametrize(
     ("loader_name", "header"),
     [

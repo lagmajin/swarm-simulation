@@ -127,7 +127,10 @@ def _validate_csv_row(row: dict, row_number: int, source: str) -> None:
 
 def _iter_csv_rows(reader: csv.DictReader, path: Path, source: str):
     try:
-        yield from reader
+        for row in reader:
+            if None not in row and all(value is None for value in row.values()):
+                continue
+            yield row
     except UnicodeDecodeError as error:
         raise ValueError(f"{source} trajectory {path} is not valid UTF-8") from error
 
