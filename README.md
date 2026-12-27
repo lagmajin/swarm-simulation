@@ -103,7 +103,7 @@ python scripts/run_flight_experiment.py --config experiments/flying_3d.json --st
 
 出力は `results/flight/<config>/seed<SEED>/` 以下の `trajectory.csv`、`metrics.csv`、`metadata.json`。
 
-3D軌跡はBlenderで昆虫群集として描画できます（手続き生成の低ポリゴン昆虫に脚・触角・翅脈を含み、速度由来の姿勢と決定的な翅ばたきを付与。質感の精緻化と種固有の実測モデルはまだありません）。
+3D軌跡はBlenderで昆虫群集として描画できます（手続き生成の低ポリゴン昆虫に脚・触角・翅脈を含み、速度由来の姿勢と決定的な翅ばたきを付与。ハエ型・蚊型の種別プロファイル `src/swarm_sim/species.py` で体格・翅・脚・羽ばたきを描き分け、既定で混合表示する。質感の精緻化と実測ベースの種モデルはまだありません）。
 
 ```powershell
 blender --background --python scripts/blender_render_flight.py -- `

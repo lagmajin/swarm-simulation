@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from swarm_sim.cg_animation import individual_scale, wing_flap_angle  # noqa: E402
+from swarm_sim.species import PROFILES, SpeciesProfile, assign_species  # noqa: E402
 
 SCALE = 0.12
 CENTER = Vector((25.0, 25.0, 12.0))
@@ -43,7 +44,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--end-step", type=int, default=59)
     parser.add_argument("--width", type=int, default=960)
     parser.add_argument("--height", type=int, default=540)
-    parser.add_argument("--flap-hz", type=float, default=8.0)
+    parser.add_argument("--flap-hz", type=float, default=None, help="override species flap frequencies when set")
+    parser.add_argument("--species-mode", choices=("mixed", "fly", "mosquito"), default="mixed")
+    parser.add_argument("--mosquito-fraction", type=float, default=0.35)
     parser.add_argument("--camera-scale", type=float, default=1.0, help="multiply the default camera distance (smaller = closer)")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--stills", type=str, default=None, help="comma-separated steps to render as stills instead of an animation")
@@ -127,29 +130,32 @@ def tapered_mesh(name: str, length: float, max_radius: float) -> bpy.types.Mesh:
     return mesh
 
 
-def wing_mesh(name: str, side: int) -> bpy.types.Mesh:
+def wing_mesh(name: str, side: int, span: float = 0.88, chord: float = 1.0) -> bpy.types.Mesh:
     sign = 1.0 if side > 0 else -1.0
-    vertices = [
+    y_scale = span / 0.88
+    base_points = [
         (0.14, 0.0, 0.0),
-        (-0.02, sign * 0.28, 0.01),
-        (-0.30, sign * 0.70, 0.02),
-        (-0.08, sign * 0.88, 0.02),
-        (0.08, sign * 0.62, 0.01),
+        (-0.02, 0.28, 0.01),
+        (-0.30, 0.70, 0.02),
+        (-0.08, 0.88, 0.02),
+        (0.08, 0.62, 0.01),
     ]
+    vertices = [(x * chord, sign * y * y_scale, z) for x, y, z in base_points]
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(vertices, [], [(0, 1, 2, 3, 4)])
     mesh.update()
     return mesh
 
 
-def wing_vein_mesh(name: str, side: int) -> bpy.types.Mesh:
+def wing_vein_mesh(name: str, side: int, span: float = 0.88, chord: float = 1.0) -> bpy.types.Mesh:
     """Thin raised strips on the wing membrane: one main vein and two branches."""
     sign = 1.0 if side > 0 else -1.0
-    root = Vector((0.10, 0.0))
+    y_scale = span / 0.88
+    root = Vector((0.10 * chord, 0.0))
     targets = [
-        Vector((-0.08, sign * 0.84)),
-        Vector((-0.28, sign * 0.68)),
-        Vector((0.06, sign * 0.58)),
+        Vector((-0.08 * chord, sign * 0.84 * y_scale)),
+        Vector((-0.28 * chord, sign * 0.68 * y_scale)),
+        Vector((0.06 * chord, sign * 0.58 * y_scale)),
     ]
     vertices: list[tuple[float, float, float]] = []
     faces: list[tuple[int, ...]] = []
@@ -195,24 +201,59 @@ def clear_scene() -> None:
                 collection.remove(item)
 
 
+def make_species_assets(profile: SpeciesProfile) -> tuple[dict[str, bpy.types.Mesh], dict[str, bpy.types.Material]]:
+    """Build shared meshes/materials for one species archetype."""
+    prefix = profile.name
+    meshes = {
+        "thorax": ellipsoid_mesh(f"{prefix}_Thorax", profile.thorax_radii),
+        "abdomen": tapered_mesh(f"{prefix}_Abdomen", profile.abdomen_length, profile.abdomen_radius),
+        "head": ellipsoid_mesh(f"{prefix}_Head", profile.head_radii),
+        "eye": ellipsoid_mesh(f"{prefix}_Eye", profile.eye_radii, segments=10, rings=7),
+        "wing_L": wing_mesh(f"{prefix}_WingL", 1, profile.wing_span, profile.wing_chord),
+        "wing_R": wing_mesh(f"{prefix}_WingR", -1, profile.wing_span, profile.wing_chord),
+        "vein_L": wing_vein_mesh(f"{prefix}_WingVeinsL", 1, profile.wing_span, profile.wing_chord),
+        "vein_R": wing_vein_mesh(f"{prefix}_WingVeinsR", -1, profile.wing_span, profile.wing_chord),
+        "leg": ellipsoid_mesh(f"{prefix}_Leg", (0.17, 0.015, 0.015), segments=8, rings=5),
+    }
+    dark = tuple(component * 0.7 for component in profile.body_color)
+    materials = {
+        "body": make_material(f"{prefix}_Body", profile.body_color, roughness=0.5),
+        "abdomen": make_material(f"{prefix}_Abdomen", profile.abdomen_color, roughness=0.55),
+        "eye": make_material(f"{prefix}_Eyes", profile.eye_color, roughness=0.18),
+        "leg": make_material(f"{prefix}_Legs", dark, roughness=0.6),
+        "vein": make_material(f"{prefix}_WingVeins", (0.13, 0.14, 0.15), roughness=0.6),
+    }
+    wing_material = make_material(
+        f"{prefix}_Wings", profile.wing_color, roughness=0.35, alpha=profile.wing_alpha
+    )
+    meshes["wing_L"].materials.append(wing_material)
+    meshes["wing_R"].materials.append(wing_material)
+    meshes["vein_L"].materials.append(materials["vein"])
+    meshes["vein_R"].materials.append(materials["vein"])
+    meshes["leg"].materials.append(materials["leg"])
+    return meshes, materials
+
+
 def build_insect(
     agent_id: int,
     meshes: dict[str, bpy.types.Mesh],
     materials: dict[str, bpy.types.Material],
     collection: bpy.context.collection,
+    profile: SpeciesProfile,
 ) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.Object]:
     parent = bpy.data.objects.new(f"agent_{agent_id}", None)
     collection.objects.link(parent)
     parent.empty_display_size = 0.1
     parent.rotation_mode = "QUATERNION"
-    parent.scale = (individual_scale(agent_id),) * 3
+    parent.scale = (individual_scale(agent_id) * profile.body_scale,) * 3
 
+    eye_x, eye_y, eye_z = profile.eye_offset
     parts = [
         ("thorax", meshes["thorax"], materials["body"], (-0.02, 0.0, 0.0)),
         ("abdomen", meshes["abdomen"], materials["abdomen"], (-0.14, 0.0, 0.0)),
-        ("head", meshes["head"], materials["body"], (0.23, 0.0, 0.01)),
-        ("eye_L", meshes["eye"], materials["eye"], (0.29, 0.055, 0.035)),
-        ("eye_R", meshes["eye"], materials["eye"], (0.29, -0.055, 0.035)),
+        ("head", meshes["head"], materials["body"], (profile.head_x, 0.0, 0.01)),
+        ("eye_L", meshes["eye"], materials["eye"], (eye_x, eye_y, eye_z)),
+        ("eye_R", meshes["eye"], materials["eye"], (eye_x, -eye_y, eye_z)),
     ]
     for suffix, mesh, material, location in parts:
         obj = bpy.data.objects.new(f"agent_{agent_id}_{suffix}", mesh)
@@ -232,9 +273,10 @@ def build_insect(
             )
             collection.objects.link(leg)
             leg.parent = parent
-            leg.location = Vector((hip_x, side * 0.09, -0.04)) + direction * 0.09
+            leg.location = Vector((hip_x, side * profile.leg_hip_y, -0.04)) + direction * 0.09
             leg.rotation_mode = "QUATERNION"
             leg.rotation_quaternion = direction.to_track_quat("X", "Z")
+            leg.scale = (profile.leg_length, 1.0, 1.0)
 
     # Short antennae angled forward and outward from the head.
     for side_name, side in (("L", 1), ("R", -1)):
@@ -244,10 +286,10 @@ def build_insect(
         )
         collection.objects.link(antenna)
         antenna.parent = parent
-        antenna.location = Vector((0.28, side * 0.04, 0.06)) + direction * 0.05
+        antenna.location = Vector((profile.head_x + 0.05, side * 0.04, 0.06)) + direction * 0.05
         antenna.rotation_mode = "QUATERNION"
         antenna.rotation_quaternion = direction.to_track_quat("X", "Z")
-        antenna.scale = (0.55, 0.8, 0.8)
+        antenna.scale = (0.55 * profile.antenna_length, 0.8, 0.8)
 
     wings: dict[str, bpy.types.Object] = {}
     for side_name, side in (("L", 1), ("R", -1)):
@@ -329,33 +371,26 @@ def main() -> None:
     scene.frame_end = args.end_step
     scene.render.fps = 24
 
-    meshes = {
-        "thorax": ellipsoid_mesh("Thorax", (0.22, 0.10, 0.11)),
-        "abdomen": tapered_mesh("Abdomen", 0.46, 0.09),
-        "head": ellipsoid_mesh("Head", (0.09, 0.09, 0.09)),
-        "eye": ellipsoid_mesh("Eye", (0.038, 0.032, 0.04), segments=10, rings=7),
-        "wing_L": wing_mesh("WingL", 1),
-        "wing_R": wing_mesh("WingR", -1),
-        "vein_L": wing_vein_mesh("WingVeinsL", 1),
-        "vein_R": wing_vein_mesh("WingVeinsR", -1),
-        "leg": ellipsoid_mesh("Leg", (0.17, 0.015, 0.015), segments=8, rings=5),
-    }
-    materials = {
-        "body": make_material("Body", (0.07, 0.055, 0.035), roughness=0.5),
-        "abdomen": make_material("Abdomen", (0.11, 0.085, 0.05), roughness=0.55),
-        "eye": make_material("Eyes", (0.015, 0.01, 0.008), roughness=0.18),
-        "leg": make_material("Legs", (0.05, 0.04, 0.028), roughness=0.6),
-        "vein": make_material("WingVeins", (0.13, 0.14, 0.15), roughness=0.6),
-    }
-    wing_material = make_material("Wings", (0.38, 0.46, 0.52), roughness=0.35, alpha=0.30)
-    meshes["wing_L"].materials.append(wing_material)
-    meshes["wing_R"].materials.append(wing_material)
-    meshes["vein_L"].materials.append(materials["vein"])
-    meshes["vein_R"].materials.append(materials["vein"])
-    meshes["leg"].materials.append(materials["leg"])
-
     agent_ids = sorted({row["id"] for step in steps for row in data[step]})[: args.agents]
-    insects = {agent_id: build_insect(agent_id, meshes, materials, bpy.context.collection) for agent_id in agent_ids}
+    species_by_agent = {
+        agent_id: assign_species(
+            agent_id, args.species_mode, args.mosquito_fraction, args.seed
+        )
+        for agent_id in agent_ids
+    }
+    assets = {
+        name: make_species_assets(PROFILES[name])
+        for name in sorted(set(species_by_agent.values()))
+    }
+    insects = {
+        agent_id: build_insect(
+            agent_id,
+            *assets[species_by_agent[agent_id]],
+            bpy.context.collection,
+            PROFILES[species_by_agent[agent_id]],
+        )
+        for agent_id in agent_ids
+    }
 
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
     for step in steps:
@@ -371,15 +406,18 @@ def main() -> None:
                 parent.rotation_quaternion = velocity.to_track_quat("X", "Z")
             parent.keyframe_insert(data_path="location", frame=frame)
             parent.keyframe_insert(data_path="rotation_quaternion", frame=frame)
+            profile = PROFILES[species_by_agent[agent_id]]
             for wing, side in ((wing_l, "left"), (wing_r, "right")):
                 wing.rotation_euler = (
                     wing_flap_angle(
                         row["time"],
                         agent_id,
                         side,
-                        flap_frequency_hz=args.flap_hz,
-                        amplitude=0.55,
-                        base_angle=0.15,
+                        flap_frequency_hz=(
+                            args.flap_hz if args.flap_hz is not None else profile.flap_frequency_hz
+                        ),
+                        amplitude=profile.flap_amplitude,
+                        base_angle=profile.flap_base_angle,
                         seed=args.seed,
                     ),
                     0.0,

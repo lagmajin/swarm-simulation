@@ -42,6 +42,8 @@ python scripts/export_cg_points.py --trajectory results/flight/flying_3d/seed0/t
 
 `scripts/blender_render_flight.py` は3D軌跡から、手続き生成の低ポリゴン昆虫（頭・胸・腹・目・左右翅・6本の脚・触角・翅脈）を個体ごとに配置する。姿勢は速度から、羽ばたきと個体サイズ差は `src/swarm_sim/cg_animation.py` の決定的な視覚パラメータから決める。質感の精緻化は未実装。`--camera-scale` でカメラ距離を変えられる（小さいほど寄る）。
 
+種別プロファイルは `src/swarm_sim/species.py` に定義する視覚原型であり、実測値ではない。ハエ型は太い胸部・短い腹・幅広い翅・短い脚、蚊型は細い体・長い腹・細長い翅・長い脚として描き分ける。羽ばたき周波数・振幅も種ごとに変える（`--flap-hz` を指定すれば全種共通で上書き）。既定では `--species-mode mixed` で個体ごとに決定的に割り当てる。
+
 ```powershell
 # 静止画
 blender --background --python scripts/blender_render_flight.py -- `
