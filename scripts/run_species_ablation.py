@@ -75,8 +75,10 @@ def main() -> None:
         ) from error
     if any(seed < 0 for seed in seeds):
         raise SystemExit("--seeds must contain only non-negative integers")
-    if args.steps < 0:
-        raise SystemExit("--steps must be non-negative")
+    if args.steps <= 0:
+        raise SystemExit("--steps must be positive")
+    if args.n is not None and args.n <= 0:
+        raise SystemExit("--n must be positive")
     base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
     if args.n is not None:
         base = replace(base, n=args.n)
