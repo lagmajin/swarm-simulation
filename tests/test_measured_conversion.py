@@ -78,6 +78,29 @@ def test_source_parser_rejects_duplicate_frames_with_row_context(tmp_path):
         module.read_source(source)
 
 
+@pytest.mark.parametrize(
+    ("second_row", "message"),
+    [
+        ("0.1,0.0,0.2,1.0,0.1,0.0,0.01,9", "row 3 has frame 9 out of order"),
+        ("0.1,0.0,0.2,1.0,0.1,0.0,-0.01,11", "row 3 has time -0.01 out of order"),
+    ],
+)
+def test_source_parser_rejects_out_of_order_frame_or_time(
+    tmp_path, second_row, message
+):
+    source = tmp_path / "out_of_order.csv"
+    source.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame\n"
+        "0.0,0.0,0.2,1.0,0.1,0.0,0.0,10\n"
+        + second_row
+        + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match=message):
+        module.read_source(source)
+
+
 def test_source_parser_accepts_utf8_bom(tmp_path):
     source = tmp_path / "bom_source.csv"
     source.write_text(

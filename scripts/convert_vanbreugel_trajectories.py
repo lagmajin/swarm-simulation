@@ -54,6 +54,8 @@ def read_source(path: Path) -> list[dict[str, float]]:
             "time": "time",
         }
         seen_frames: set[int] = set()
+        previous_frame: int | None = None
+        previous_time: float | None = None
         for row_number, row in enumerate(reader, start=2):
             record: dict[str, float] = {}
             for output_name, source_name in columns.items():
@@ -92,7 +94,19 @@ def read_source(path: Path) -> list[dict[str, float]]:
                 raise ValueError(
                     f"{path.name}: row {row_number} duplicates frame {frame}"
                 )
+            if previous_frame is not None and frame < previous_frame:
+                raise ValueError(
+                    f"{path.name}: row {row_number} has frame {frame} out of order "
+                    f"after frame {previous_frame}"
+                )
+            if previous_time is not None and record["time"] < previous_time:
+                raise ValueError(
+                    f"{path.name}: row {row_number} has time {record['time']} "
+                    f"out of order after {previous_time}"
+                )
             seen_frames.add(frame)
+            previous_frame = frame
+            previous_time = record["time"]
             record["frame"] = frame
             records.append(record)
         return records
