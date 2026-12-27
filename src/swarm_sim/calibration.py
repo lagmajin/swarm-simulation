@@ -78,6 +78,8 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
     """Load a trajectory CSV in the schema described in the module docstring."""
     path = Path(path)
     if assume_species is not None:
+        if not isinstance(assume_species, str):
+            raise ValueError("assume_species must be a non-empty string")
         assume_species = assume_species.strip()
         if not assume_species:
             raise ValueError("assume_species must be a non-empty string")

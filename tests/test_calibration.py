@@ -106,6 +106,15 @@ def test_assume_species_must_not_be_empty(tmp_path):
         load_trajectory(path, assume_species="  ")
 
 
+@pytest.mark.parametrize("assume_species", [0, False, ["fly"]])
+def test_assume_species_rejects_non_string_values(tmp_path, assume_species):
+    path = tmp_path / "circles.csv"
+    write_circle_trajectory(path, with_species=False)
+
+    with pytest.raises(ValueError, match="assume_species must be a non-empty string"):
+        load_trajectory(path, assume_species=assume_species)
+
+
 def test_empty_species_value_requires_explicit_assumption(tmp_path):
     path = tmp_path / "empty_species.csv"
     path.write_text(
