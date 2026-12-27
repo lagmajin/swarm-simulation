@@ -279,6 +279,13 @@ class FlightParams:
             "mixed",
         }:
             raise ValueError("species_mode must be 'uniform' or 'mixed'")
+        base_perception = (
+            max(FLY.perception, MOSQUITO.perception)
+            if self.species_mode == "mixed"
+            else self.perception
+        )
+        if self.perception_scale > np.finfo(float).max / base_perception:
+            raise ValueError("scaled perception must be finite")
         if not 0.0 <= self.mosquito_fraction <= 1.0:
             raise ValueError("mosquito_fraction must be in [0, 1]")
         if self.predator_speed <= 0 or self.predator_max_acceleration <= 0:

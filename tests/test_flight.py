@@ -1129,6 +1129,16 @@ def test_perception_scale_multiplies_per_agent_perceptions():
         FlightParams(perception_scale=0.0)
 
 
+def test_flight_params_rejects_overflowing_scaled_perception():
+    with pytest.raises(ValueError, match="scaled perception must be finite"):
+        FlightParams(
+            n=2,
+            dimensions=2,
+            species_mode="mixed",
+            perception_scale=1e308,
+        )
+
+
 def test_invalid_dimensions_and_boundary_raise():
     with pytest.raises(ValueError):
         FlightParams(dimensions=4)
