@@ -145,6 +145,20 @@ def test_preview_rejects_invalid_predator_rows_even_outside_requested_step(
         )
 
 
+def test_preview_rejects_invalid_utf8_in_predator_rows(tmp_path):
+    trajectory = tmp_path / "trajectory.csv"
+    predator = tmp_path / "predator.csv"
+    write_trajectory(trajectory)
+    predator.write_bytes(
+        b"step,time,x,y,z,v_x,v_y,v_z\n0,0,3,3,3,0,0,0\n1,1,\xff,3,3,0,0,0\n"
+    )
+
+    with pytest.raises(ValueError, match="predator trajectory .* is not valid UTF-8"):
+        render_flight_preview(
+            trajectory, tmp_path / "preview.png", step=0, predator_path=predator
+        )
+
+
 def test_render_flight_preview_rejects_missing_step(tmp_path):
     trajectory = tmp_path / "trajectory.csv"
     write_trajectory(trajectory)

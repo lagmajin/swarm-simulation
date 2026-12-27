@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterator
 import os
 from pathlib import Path
 import tempfile
@@ -17,6 +18,15 @@ _SPECIES_COLORS = {
     "fly": "#4c78a8",
     "mosquito": "#f58518",
 }
+
+
+def _iter_predator_rows(
+    reader: csv.DictReader, path: Path
+) -> Iterator[dict[str | None, str | None]]:
+    try:
+        yield from reader
+    except UnicodeDecodeError as error:
+        raise ValueError(f"predator trajectory {path} is not valid UTF-8") from error
 
 
 def _predator_position(path: Path, step: int, dimensions: int) -> np.ndarray:
@@ -47,7 +57,7 @@ def _predator_position(path: Path, step: int, dimensions: int) -> np.ndarray:
 
         found: np.ndarray | None = None
         seen_steps: set[int] = set()
-        for row_number, row in enumerate(reader, start=2):
+        for row_number, row in enumerate(_iter_predator_rows(reader, path), start=2):
             if None in row or any(value is None for value in row.values()):
                 raise ValueError(
                     f"predator trajectory row {row_number} has a different "
