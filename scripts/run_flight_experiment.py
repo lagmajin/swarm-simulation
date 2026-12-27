@@ -83,6 +83,8 @@ def main() -> None:
             metrics_file,
             fieldnames=[
                 "step",
+                "wall_collision_rate",
+                "velocity_persistence",
                 "predator_distance_mean",
                 "predator_distance_min",
                 "within_avoidance_fraction",

@@ -95,6 +95,7 @@ scripts/run_leader_velocity_ablation.py # リーダー速度整列項の有無�
 scripts/run_leader_removal_recovery.py # リーダー除去後の回復実験
 scripts/run_waypoint_speed_sweep.py     # ウェイポイント角速度の掃引
 scripts/run_rebound_ablation.py         # 除去後リバウンドの機構分解
+scripts/run_rebound_mechanism.py        # 壁衝突率・持続性つき機構分解(ノイズ/旋回)
 experiments/default.json    # 実験パラメータ
 experiments/flying_*.json   # 2D/3D点群の初期設定
 tests/                      # pytest

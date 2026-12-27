@@ -368,6 +368,32 @@ def test_midrun_boundary_switch_to_open_lets_agents_leave():
     assert sim.positions[0, 0] > sim.params.world_size[0]
 
 
+def test_wall_collision_rate_and_velocity_persistence_metrics():
+    sim = FlightSimulation(
+        FlightParams(
+            n=3,
+            dimensions=2,
+            world_size=(4.0, 4.0),
+            boundary="reflect",
+            min_speed=1.0,
+            max_speed=1.0,
+            noise=0.0,
+            separation_weight=0.0,
+            dt=0.5,
+        ),
+        seed=8,
+    )
+    assert math.isnan(sim.metrics()["velocity_persistence"])
+    sim.positions[:] = [[3.9, 2.0], [2.0, 2.0], [1.0, 1.0]]
+    sim.velocities[:] = [[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]]
+    sim.step()
+    metrics = sim.metrics()
+    # One agent crossed a wall and flipped one velocity component.
+    assert metrics["wall_collision_rate"] == pytest.approx(1 / 3)
+    # Straight flight for two agents, one flipped: mean cosine = ( -1 + 1 + 1 )/3.
+    assert metrics["velocity_persistence"] == pytest.approx(1 / 3)
+
+
 def test_invalid_leader_params_raise():
     with pytest.raises(ValueError):
         FlightParams(leader_enabled=True, leader_fraction=1.5)

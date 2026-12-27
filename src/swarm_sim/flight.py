@@ -127,6 +127,8 @@ class FlightSimulation:
         self.rng = np.random.default_rng(seed)
         self.seed = seed
         self.steps = 0
+        self.wall_flips_last_step = 0
+        self._prev_velocities: np.ndarray | None = None
         p = self.params
         size = np.asarray(p.world_size)
         self.positions = self.rng.uniform(0.05 * size, 0.95 * size, size=(p.n, p.dimensions))
@@ -223,6 +225,8 @@ class FlightSimulation:
         return waypoint
 
     def step(self) -> None:
+        self.wall_flips_last_step = 0
+        self._prev_velocities = self.velocities.copy()
         p = self.params
         delta = pairwise_deltas(self.positions, p.world_size, p.boundary == "wrap")
         distance = np.linalg.norm(delta, axis=-1)
@@ -364,6 +368,7 @@ class FlightSimulation:
             reflected = np.where(folded <= size, folded, 2 * size - folded)
             crossed = (positions < 0) | (positions > size)
             velocities[crossed] *= -1
+            self.wall_flips_last_step += int(crossed.sum())
             positions[:] = reflected
         # "open" intentionally leaves escaped points outside the observation box.
 
@@ -434,8 +439,25 @@ class FlightSimulation:
         else:
             leader_distance_mean = leader_reach_fraction = float("nan")
             follower_leader_alignment = follower_waypoint_alignment = float("nan")
+        if self._prev_velocities is None or len(self._prev_velocities) != len(self.velocities):
+            velocity_persistence = float("nan")
+        else:
+            current_norm = np.maximum(
+                np.linalg.norm(self.velocities, axis=1, keepdims=True), 1e-12
+            )
+            previous_norm = np.maximum(
+                np.linalg.norm(self._prev_velocities, axis=1, keepdims=True), 1e-12
+            )
+            cosines = np.sum(
+                (self.velocities / current_norm)
+                * (self._prev_velocities / previous_norm),
+                axis=1,
+            )
+            velocity_persistence = float(np.clip(cosines, -1.0, 1.0).mean())
         return {
             "step": float(self.steps),
+            "wall_collision_rate": float(self.wall_flips_last_step / max(len(self.velocities), 1)),
+            "velocity_persistence": velocity_persistence,
             "predator_distance_mean": predator_mean,
             "predator_distance_min": predator_min,
             "within_avoidance_fraction": within_avoidance,
