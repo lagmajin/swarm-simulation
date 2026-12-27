@@ -482,7 +482,8 @@ class FlightSimulation:
             folded = np.mod(positions, 2 * size)
             reflected = np.where(folded <= size, folded, 2 * size - folded)
             crossed = (positions < 0) | (positions > size)
-            velocities[crossed] *= -1
+            flipped = folded > size
+            velocities[flipped] *= -1
             self.wall_flips_last_step += int(crossed.sum())
             positions[:] = reflected
         # "open" intentionally leaves escaped points outside the observation box.

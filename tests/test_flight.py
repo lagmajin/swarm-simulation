@@ -66,6 +66,32 @@ def test_reflecting_flight_stays_inside_world(dimensions):
     assert np.all(speed <= params.max_speed + 1e-9)
 
 
+@pytest.mark.parametrize(
+    ("unfolded_x", "expected_velocity_x"),
+    [(25.0, 2.0), (35.0, -2.0)],
+)
+def test_reflection_velocity_direction_tracks_number_of_wall_crossings(
+    unfolded_x, expected_velocity_x
+):
+    sim = FlightSimulation(
+        FlightParams(
+            n=1,
+            dimensions=2,
+            world_size=(10.0, 10.0),
+            boundary="reflect",
+            noise=0.0,
+        ),
+        seed=0,
+    )
+    sim.positions[:] = [[unfolded_x, 5.0]]
+    sim.velocities[:] = [[2.0, 0.0]]
+
+    sim._apply_boundary()
+
+    assert sim.positions[0, 0] == pytest.approx(5.0)
+    assert sim.velocities[0, 0] == pytest.approx(expected_velocity_x)
+
+
 def test_no_interaction_model_has_no_alignment_or_cohesion_force():
     params = FlightParams(
         n=12,
