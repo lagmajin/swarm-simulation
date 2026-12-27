@@ -56,6 +56,10 @@ python scripts/run_downsample_check.py --trajectory results/external-vanbreugel/
 python scripts/run_downsample_check.py --trajectory results/external-mosquito/converted_mosquito.csv
 ```
 
+```powershell
+python scripts/run_downsample_check.py --trajectory results/external-mosquito/converted_mosquito_regular.csv
+```
+
 fly（stride 1/5/10/20）:
 
 - stride=1 (100 Hz): speed_median=0.257, turn_median=3.66, turn_p95=18.11
@@ -146,6 +150,15 @@ python scripts/convert_mosquito_trajectories.py --input results/external-mosquit
 | acceleration_p95 | max_acceleration 0.25 | 66.26 | 265.1 |
 
 速度・旋回・加速度とも全データと同方向の偏り（速度中央値が0.537→0.365と減少）で、実測が現在のプロファイル上限を支持しないという結論は変わらない。
+
+`scripts/run_downsample_check.py` によるこのサブセットの間引き検証:
+
+- stride=1 (100 Hz): speed_median=0.365, turn_p95=214.98
+- stride=5 (20 Hz): speed_median=0.358, turn_p95=59.03
+- stride=10 (10 Hz): speed_median=0.398, turn_p95=30.01
+- stride=20 (5 Hz): speed_median=0.424, turn_p95=11.67
+
+turn_p95 は間引きで減少（過小評価）するが、速度中央値は一定から大きく外れる。
 
 ### レンダリング
 
