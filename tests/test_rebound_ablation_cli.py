@@ -1,13 +1,32 @@
 import importlib.util
 from argparse import Namespace
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "run_rebound_ablation.py"
 spec = importlib.util.spec_from_file_location("run_rebound_ablation_cli", SCRIPT)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+
+
+def test_rebound_alignment_uses_wrapped_nearest_leader():
+    sim = SimpleNamespace(
+        positions=np.asarray([[0.1, 5.0], [9.9, 5.0], [5.0, 5.0]]),
+        velocities=np.asarray([[1.0, 0.0], [1.0, 0.0], [-1.0, 0.0]]),
+        params=module.FlightParams(
+            n=3,
+            dimensions=2,
+            world_size=(10.0, 10.0),
+            boundary="wrap",
+        ),
+    )
+
+    alignment = module.former_leader_alignment(sim, np.asarray([False, True, True]))
+
+    assert alignment == pytest.approx(1.0)
 
 
 def test_rebound_run_condition_always_snapshots_final_step():
