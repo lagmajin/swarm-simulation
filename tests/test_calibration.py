@@ -197,6 +197,23 @@ def test_loader_rejects_malformed_headers(tmp_path, header, message):
 
 
 @pytest.mark.parametrize(
+    "row",
+    [
+        "0,0.0,0,fly,1,2",  # too few fields
+        "0,0.0,0,fly,1,2,0,0,unexpected",  # too many fields
+    ],
+)
+def test_loader_rejects_rows_with_wrong_number_of_values(tmp_path, row):
+    path = tmp_path / "wrong_width.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n" + row + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="row 2 has a different number of values"):
+        load_trajectory(path)
+
+
+@pytest.mark.parametrize(
     ("header", "row", "missing"),
     [
         ("step,time,agent_id,species,x,y,v_x", "0,0.0,0,fly,1,2,0", "v_y"),
