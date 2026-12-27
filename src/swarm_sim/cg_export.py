@@ -77,87 +77,87 @@ def _read_3d_trajectory_rows(
     grouped: dict[int, list[tuple[int, np.ndarray, np.ndarray]]],
     seen: set[tuple[int, int]],
 ) -> dict[int, list[tuple[int, np.ndarray, np.ndarray]]]:
-        """Parse a validated stream of CSV rows into step groups."""
-        required = {"step", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
-        raw_fieldnames = reader.fieldnames or []
-        if not raw_fieldnames or any(
-            not name or not name.strip() for name in raw_fieldnames
-        ):
-            raise ValueError(f"{path.name}: trajectory header contains an empty column name")
-        fieldnames = [name.strip() for name in raw_fieldnames]
-        duplicates = sorted(
-            name for name, count in Counter(fieldnames).items() if count > 1
+    """Parse a validated stream of CSV rows into step groups."""
+    required = {"step", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
+    raw_fieldnames = reader.fieldnames or []
+    if not raw_fieldnames or any(
+        not name or not name.strip() for name in raw_fieldnames
+    ):
+        raise ValueError(f"{path.name}: trajectory header contains an empty column name")
+    fieldnames = [name.strip() for name in raw_fieldnames]
+    duplicates = sorted(
+        name for name, count in Counter(fieldnames).items() if count > 1
+    )
+    if duplicates:
+        raise ValueError(
+            f"{path.name}: trajectory header contains duplicate columns: {duplicates}"
         )
-        if duplicates:
+    reader.fieldnames = fieldnames
+    missing = required - set(fieldnames)
+    if missing:
+        raise ValueError(
+            f"{path.name}: trajectory must contain columns: {sorted(missing)}"
+        )
+    row_number = 1
+    for row in reader:
+        row_number += 1
+        if row.get(None) is None and all(
+            value is None or not value.strip() for value in row.values()
+        ):
+            continue
+        if None in row or any(value is None for value in row.values()):
             raise ValueError(
-                f"{path.name}: trajectory header contains duplicate columns: {duplicates}"
+                f"{path.name}: row {row_number} has a different number of values "
+                "than the header"
             )
-        reader.fieldnames = fieldnames
-        missing = required - set(fieldnames)
-        if missing:
+        try:
+            step = int(row["step"])
+            agent_id = int(row["agent_id"])
+        except (TypeError, ValueError) as error:
             raise ValueError(
-                f"{path.name}: trajectory must contain columns: {sorted(missing)}"
+                f"{path.name}: row {row_number} has invalid integer step or agent_id"
+            ) from error
+        if str(step) != row["step"].strip() or str(agent_id) != row["agent_id"].strip():
+            raise ValueError(
+                f"{path.name}: row {row_number} has invalid integer step or agent_id"
             )
-        row_number = 1
-        for row in reader:
-            row_number += 1
-            if row.get(None) is None and all(
-                value is None or not value.strip() for value in row.values()
-            ):
-                continue
-            if None in row or any(value is None for value in row.values()):
-                raise ValueError(
-                    f"{path.name}: row {row_number} has a different number of values "
-                    "than the header"
-                )
+        if step < 0 or agent_id < 0:
+            raise ValueError(
+                f"{path.name}: row {row_number} has negative step or agent_id"
+            )
+        key = (step, agent_id)
+        if key in seen:
+            raise ValueError(
+                f"{path.name}: row {row_number} duplicates agent {agent_id} "
+                f"at step {step}"
+            )
+        seen.add(key)
+        components: dict[str, float] = {}
+        for field in ("x", "y", "z", "v_x", "v_y", "v_z"):
             try:
-                step = int(row["step"])
-                agent_id = int(row["agent_id"])
+                components[field] = float(row[field])
             except (TypeError, ValueError) as error:
                 raise ValueError(
-                    f"{path.name}: row {row_number} has invalid integer step or agent_id"
+                    f"{path.name}: row {row_number} has invalid numeric {field} "
+                    f"{row[field]!r}"
                 ) from error
-            if str(step) != row["step"].strip() or str(agent_id) != row["agent_id"].strip():
-                raise ValueError(
-                    f"{path.name}: row {row_number} has invalid integer step or agent_id"
-                )
-            if step < 0 or agent_id < 0:
-                raise ValueError(
-                    f"{path.name}: row {row_number} has negative step or agent_id"
-                )
-            key = (step, agent_id)
-            if key in seen:
-                raise ValueError(
-                    f"{path.name}: row {row_number} duplicates agent {agent_id} "
-                    f"at step {step}"
-                )
-            seen.add(key)
-            components: dict[str, float] = {}
-            for field in ("x", "y", "z", "v_x", "v_y", "v_z"):
-                try:
-                    components[field] = float(row[field])
-                except (TypeError, ValueError) as error:
+        position = np.array([components["x"], components["y"], components["z"]])
+        velocity = np.array(
+            [components["v_x"], components["v_y"], components["v_z"]]
+        )
+        if not np.all(np.isfinite(position)) or not np.all(np.isfinite(velocity)):
+            for field, value in components.items():
+                if not math.isfinite(value):
                     raise ValueError(
-                        f"{path.name}: row {row_number} has invalid numeric {field} "
+                        f"{path.name}: row {row_number} has non-finite numeric {field} "
                         f"{row[field]!r}"
-                    ) from error
-            position = np.array([components["x"], components["y"], components["z"]])
-            velocity = np.array(
-                [components["v_x"], components["v_y"], components["v_z"]]
-            )
-            if not np.all(np.isfinite(position)) or not np.all(np.isfinite(velocity)):
-                for field, value in components.items():
-                    if not math.isfinite(value):
-                        raise ValueError(
-                            f"{path.name}: row {row_number} has non-finite numeric {field} "
-                            f"{row[field]!r}"
-                        )
-            grouped[step].append((agent_id, position, velocity))
-        if not grouped:
-            raise ValueError(f"{path.name}: trajectory contains no rows")
-        for agents in grouped.values():
-            agents.sort(key=lambda item: item[0])
-        return dict(grouped)
+                    )
+        grouped[step].append((agent_id, position, velocity))
+    if not grouped:
+        raise ValueError(f"{path.name}: trajectory contains no rows")
+    for agents in grouped.values():
+        agents.sort(key=lambda item: item[0])
+    return dict(grouped)
 
 
 def _agent_vertices(position: np.ndarray, velocity: np.ndarray, radius: float) -> np.ndarray:
