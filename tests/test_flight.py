@@ -180,6 +180,25 @@ def test_mixed_species_respect_per_species_speed_bounds():
     assert speed[~fly].mean() < speed[fly].mean()
 
 
+def test_mixed_species_initial_speed_clamp_handles_large_finite_values():
+    sim = FlightSimulation(
+        FlightParams(
+            n=20,
+            dimensions=2,
+            species_mode="mixed",
+            max_speed=1e200,
+        ),
+        seed=5,
+    )
+    speed = np.hypot.reduce(np.abs(sim.velocities), axis=1)
+    fly = np.asarray([name == "fly" for name in sim.agent_species])
+
+    assert np.all(speed[fly] >= FLY.min_speed - 1e-12)
+    assert np.all(speed[fly] <= FLY.max_speed + 1e-12)
+    assert np.all(speed[~fly] >= MOSQUITO.min_speed - 1e-12)
+    assert np.all(speed[~fly] <= MOSQUITO.max_speed + 1e-12)
+
+
 @pytest.mark.parametrize("fraction, expected", [(0.0, "fly"), (1.0, "mosquito")])
 def test_species_fraction_endpoints_are_single_species(fraction, expected):
     params = FlightParams(

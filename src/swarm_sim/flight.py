@@ -281,7 +281,7 @@ class FlightSimulation:
             self.perceptions = per_agent(FLY.perception, MOSQUITO.perception)
             self.separation_radii = per_agent(FLY.separation_radius, MOSQUITO.separation_radius)
             # Bring initial speeds inside each archetype's own range.
-            speed = np.maximum(np.linalg.norm(self.velocities, axis=1, keepdims=True), 1e-12)
+            speed = np.maximum(_stable_norm(self.velocities, axis=1)[:, None], 1e-12)
             clipped = np.clip(speed[:, 0], self.min_speeds, self.max_speeds) / speed[:, 0]
             self.velocities *= clipped[:, None]
         else:
