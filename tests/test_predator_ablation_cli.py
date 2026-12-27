@@ -93,7 +93,7 @@ def test_predator_ablation_spread_tail_matches_metric_tail(monkeypatch):
             value = float(self.step_index)
             return {
                 "polarization": value,
-                "mean_speed": value,
+                "mean_speed": float("nan") if self.step_index == 2 else value,
                 "mean_nearest_distance": value,
                 "mean_neighbors": value,
                 "inside_fraction": value,
@@ -115,5 +115,5 @@ def test_predator_ablation_spread_tail_matches_metric_tail(monkeypatch):
 
     summary = module.run_condition(params=object(), seed=0, steps=4)
 
-    assert summary["mean_speed_tail_mean"] == pytest.approx(3.0)
+    assert summary["mean_speed_tail_mean"] == pytest.approx(3.5)
     assert summary["spread_tail_mean"] == pytest.approx(3.0)

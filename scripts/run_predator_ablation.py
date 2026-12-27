@@ -77,21 +77,21 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
     tail_start_step = max(0, len(history) // 2)
     tail = history[tail_start_step:]
     tail_spreads = spreads[max(0, tail_start_step - 1):]
+
+    def tail_mean(key: str) -> float:
+        values = [row[key] for row in tail if np.isfinite(row[key])]
+        return float(np.mean(values)) if values else float("nan")
+
     summary: dict[str, float] = {
-        "polarization_tail_mean": float(np.mean([row["polarization"] for row in tail])),
-        "mean_speed_tail_mean": float(np.mean([row["mean_speed"] for row in tail])),
-        "mean_nearest_tail_mean": float(
-            np.mean([row["mean_nearest_distance"] for row in tail])
-        ),
-        "mean_neighbors_tail_mean": float(
-            np.mean([row["mean_neighbors"] for row in tail])
-        ),
+        "polarization_tail_mean": tail_mean("polarization"),
+        "mean_speed_tail_mean": tail_mean("mean_speed"),
+        "mean_nearest_tail_mean": tail_mean("mean_nearest_distance"),
+        "mean_neighbors_tail_mean": tail_mean("mean_neighbors"),
         "spread_tail_mean": float(np.mean(tail_spreads)) if tail_spreads else float("nan"),
         "inside_fraction_final": float(history[-1]["inside_fraction"]),
     }
     for key in ("predator_distance_mean", "predator_distance_min", "within_avoidance_fraction"):
-        values = [row[key] for row in tail if np.isfinite(row[key])]
-        summary[f"{key}_tail_mean"] = float(np.mean(values)) if values else float("nan")
+        summary[f"{key}_tail_mean"] = tail_mean(key)
     return summary
 
 

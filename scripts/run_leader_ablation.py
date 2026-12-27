@@ -85,12 +85,15 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
         for step, distance in centroid_distances
         if step >= tail_start_step
     ]
+
+    def tail_mean(key: str) -> float:
+        values = [row[key] for row in tail if np.isfinite(row[key])]
+        return float(np.mean(values)) if values else float("nan")
+
     summary: dict[str, float] = {
-        "polarization_tail_mean": float(np.mean([row["polarization"] for row in tail])),
-        "mean_speed_tail_mean": float(np.mean([row["mean_speed"] for row in tail])),
-        "mean_nearest_tail_mean": float(
-            np.mean([row["mean_nearest_distance"] for row in tail])
-        ),
+        "polarization_tail_mean": tail_mean("polarization"),
+        "mean_speed_tail_mean": tail_mean("mean_speed"),
+        "mean_nearest_tail_mean": tail_mean("mean_nearest_distance"),
         "spread_tail_mean": float(np.mean(tail_spreads)) if tail_spreads else float("nan"),
         "leader_count": float(history[-1]["leader_count"]),
         "follower_centroid_to_waypoint_tail_mean": (
@@ -103,8 +106,7 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
         "follower_leader_velocity_alignment",
         "follower_waypoint_velocity_alignment",
     ):
-        values = [row[key] for row in tail if np.isfinite(row[key])]
-        summary[f"{key}_tail_mean"] = float(np.mean(values)) if values else float("nan")
+        summary[f"{key}_tail_mean"] = tail_mean(key)
     return summary
 
 
