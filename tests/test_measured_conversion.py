@@ -132,6 +132,26 @@ def test_source_parser_rejects_duplicate_header_columns(tmp_path):
         module.read_source(source)
 
 
+@pytest.mark.parametrize(
+    "row",
+    [
+        "0.0,0.0,0.2,1.0,0.1,0.0,0.0,10,unexpected",
+        "0.0,0.0,0.2,1.0,0.1,0.0,0.0",
+    ],
+)
+def test_source_parser_rejects_rows_with_wrong_field_count(tmp_path, row):
+    source = tmp_path / "wrong_field_count.csv"
+    source.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame\n" + row + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError, match="row 2 has a different number of fields"
+    ):
+        module.read_source(source)
+
+
 def test_conversion_rejects_output_equal_to_source_without_truncating_it(tmp_path):
     source = tmp_path / "source.csv"
     write_source(source, 10)

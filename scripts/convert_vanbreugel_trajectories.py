@@ -74,6 +74,11 @@ def read_source(path: Path) -> list[dict[str, float]]:
         previous_frame: int | None = None
         previous_time: float | None = None
         for row_number, row in enumerate(reader, start=2):
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(
+                    f"{path.name}: row {row_number} has a different number of "
+                    "fields than the source header"
+                )
             record: dict[str, float] = {}
             for output_name, source_name in columns.items():
                 try:
