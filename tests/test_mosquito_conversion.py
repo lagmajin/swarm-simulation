@@ -102,6 +102,21 @@ def test_converter_refuses_to_overwrite_source_file(tmp_path):
     assert source.read_bytes() == original_bytes
 
 
+def test_converter_refuses_metadata_path_that_aliases_source(tmp_path):
+    source = tmp_path / "source.metadata.json"
+    write_source(source)
+    original_bytes = source.read_bytes()
+    output = tmp_path / "source.csv"
+
+    with pytest.raises(
+        ValueError, match="metadata output path must be different from input"
+    ):
+        module.convert_source(source, output)
+
+    assert source.read_bytes() == original_bytes
+    assert not output.exists()
+
+
 def test_converter_rejects_nonfinite_derived_velocity_before_writing(tmp_path):
     source = tmp_path / "overflow_velocity.csv"
     source.write_text(

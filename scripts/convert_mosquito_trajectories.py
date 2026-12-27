@@ -183,6 +183,9 @@ def convert_source(
     output = Path(output)
     if path.resolve() == output.resolve():
         raise ValueError("input and output paths must be different")
+    metadata_path = output.with_suffix(".metadata.json")
+    if path.resolve() == metadata_path.resolve():
+        raise ValueError("metadata output path must be different from input")
     if not isinstance(species, str) or not species.strip():
         raise ValueError("species must be a non-empty string")
     species = species.strip()
@@ -284,8 +287,6 @@ def convert_source(
         "source_file": path.name,
         "source_sha256": source_sha256,
     }
-    metadata_path = output.with_suffix(".metadata.json")
-
     def write_metadata(handle: TextIO) -> None:
         handle.write(json.dumps(provenance, indent=2) + "\n")
 
