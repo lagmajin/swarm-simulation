@@ -136,6 +136,8 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
     if any(Path(path).resolve() == resolved_output for path in paths):
         raise ValueError("output path must be different from every source CSV")
     source_files = [(Path(path), read_source(Path(path))) for path in paths]
+    if not source_files or not any(source_rows for _path, source_rows in source_files):
+        raise ValueError("at least one source trajectory row is required")
     rows_written = 0
     step_offset = 0
     file_info: list[dict[str, object]] = []

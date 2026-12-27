@@ -159,3 +159,23 @@ def test_conversion_validates_all_sources_before_truncating_existing_output(tmp_
         module.convert_files([valid, invalid], output)
 
     assert output.read_text(encoding="utf-8") == "previous complete conversion\n"
+
+
+@pytest.mark.parametrize("source_count", [0, 1])
+def test_conversion_rejects_empty_source_set_without_creating_output(
+    tmp_path, source_count
+):
+    sources = []
+    if source_count:
+        empty = tmp_path / "empty.csv"
+        empty.write_text(
+            "x,y,z,xvel,yvel,zvel,time,frame\n",
+            encoding="utf-8",
+        )
+        sources.append(empty)
+    output = tmp_path / "converted.csv"
+
+    with pytest.raises(ValueError, match="at least one source trajectory row"):
+        module.convert_files(sources, output)
+
+    assert not output.exists()
