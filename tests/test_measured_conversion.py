@@ -125,6 +125,37 @@ def test_source_parser_accepts_utf8_bom(tmp_path):
     assert records[0]["frame"] == 10
 
 
+def test_source_parser_normalizes_header_whitespace(tmp_path):
+    source = tmp_path / "spaced_header.csv"
+    source.write_text(
+        " x , y,z,xvel,yvel,zvel,time,frame \n"
+        "0.0,0.0,0.2,1.0,0.1,0.0,0.0,10\n",
+        encoding="utf-8",
+    )
+
+    records = module.read_source(source)
+
+    assert len(records) == 1
+    assert records[0]["frame"] == 10
+
+
+@pytest.mark.parametrize(
+    ("header", "message"),
+    [
+        ("x,y,z,xvel,yvel,zvel,time,frame,", "empty column name"),
+        ("x, x ,y,z,xvel,yvel,zvel,time,frame", "duplicate columns"),
+    ],
+)
+def test_source_parser_rejects_empty_or_normalized_duplicate_headers(
+    tmp_path, header, message
+):
+    source = tmp_path / "bad_header.csv"
+    source.write_text(header + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=message):
+        module.read_source(source)
+
+
 def test_source_parser_rejects_duplicate_header_columns(tmp_path):
     source = tmp_path / "duplicate_header.csv"
     source.write_text(

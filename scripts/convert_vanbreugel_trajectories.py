@@ -47,7 +47,12 @@ def read_source(path: Path) -> list[dict[str, float]]:
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         required = {"x", "y", "z", "xvel", "yvel", "zvel", "time", "frame"}
-        fieldnames = reader.fieldnames or []
+        raw_fieldnames = reader.fieldnames or []
+        if not raw_fieldnames or any(
+            not name or not name.strip() for name in raw_fieldnames
+        ):
+            raise ValueError(f"{path.name}: source header contains an empty column name")
+        fieldnames = [name.strip() for name in raw_fieldnames]
         duplicates = sorted(
             {name for name in fieldnames if fieldnames.count(name) > 1}
         )
@@ -55,6 +60,7 @@ def read_source(path: Path) -> list[dict[str, float]]:
             raise ValueError(
                 f"{path.name}: source header contains duplicate columns {duplicates}"
             )
+        reader.fieldnames = fieldnames
         if not fieldnames or not required.issubset(fieldnames):
             raise ValueError(
                 f"{path.name}: expected columns {sorted(required)}, "
