@@ -50,6 +50,12 @@ def test_pairwise_deltas_rejects_invalid_position_shape(positions):
         pairwise_deltas(positions, (10.0, 10.0), wrap=True)
 
 
+@pytest.mark.parametrize("wrap", ["false", 0, 1, None])
+def test_pairwise_deltas_rejects_non_boolean_wrap_option(wrap):
+    with pytest.raises(ValueError, match="wrap must be a boolean"):
+        pairwise_deltas(np.zeros((2, 2)), (10.0, 10.0), wrap=wrap)
+
+
 def test_pairwise_deltas_rejects_nonnumeric_positions_with_value_error():
     positions = np.asarray([["not-a-coordinate", "0"], ["1", "2"]], dtype=object)
 

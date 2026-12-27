@@ -226,6 +226,8 @@ def pairwise_deltas(positions: np.ndarray, world_size: tuple[float, ...], wrap: 
     Positions must have shape ``(agents, dimensions)``. Wrapped distances
     require one finite, positive world length per coordinate.
     """
+    if not isinstance(wrap, (bool, np.bool_)):
+        raise ValueError("wrap must be a boolean")
     try:
         positions = np.asarray(positions, dtype=float)
     except (OverflowError, TypeError, ValueError) as error:
