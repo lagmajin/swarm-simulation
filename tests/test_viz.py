@@ -152,6 +152,28 @@ def test_plot_metrics_rejects_invalid_step_order_and_value_types(
         plot_metrics(history, tmp_path / "metrics.png")
 
 
+def test_plot_metrics_closes_figure_when_png_write_fails(tmp_path, monkeypatch):
+    history = [
+        {
+            "step": 0.0,
+            "polarization": 0.2,
+            "mean_nn_distance": 1.0,
+            "mean_neighbors": 2.0,
+        }
+    ]
+    initial_figures = set(viz.plt.get_fignums())
+
+    def fail_savefig(*_args, **_kwargs):
+        raise OSError("simulated plot write failure")
+
+    monkeypatch.setattr(viz.plt.Figure, "savefig", fail_savefig)
+
+    with pytest.raises(OSError, match="simulated plot write failure"):
+        plot_metrics(history, tmp_path / "metrics.png")
+
+    assert set(viz.plt.get_fignums()) == initial_figures
+
+
 def test_save_snapshot_closes_figure_when_png_write_fails(tmp_path, monkeypatch):
     sim = Boids(BoidsParams(n=2), seed=1)
     initial_figures = set(viz.plt.get_fignums())

@@ -129,11 +129,13 @@ def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
                     f"metric history record {index} has a non-numeric {key}"
                 )
     fig, axes = plt.subplots(len(panels), 1, figsize=(7, 7), sharex=True)
-    for ax, (key, label) in zip(axes, panels):
-        ax.plot(steps, [record[key] for record in history], lw=1.2)
-        ax.set_ylabel(label)
-        ax.grid(alpha=0.3)
-    axes[-1].set_xlabel("step")
-    fig.tight_layout(h_pad=2.0)
-    fig.savefig(path, dpi=150)
-    plt.close(fig)
+    try:
+        for ax, (key, label) in zip(axes, panels):
+            ax.plot(steps, [record[key] for record in history], lw=1.2)
+            ax.set_ylabel(label)
+            ax.grid(alpha=0.3)
+        axes[-1].set_xlabel("step")
+        fig.tight_layout(h_pad=2.0)
+        fig.savefig(path, dpi=150)
+    finally:
+        plt.close(fig)
