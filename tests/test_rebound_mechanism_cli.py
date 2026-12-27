@@ -1,0 +1,66 @@
+import importlib.util
+from argparse import Namespace
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "run_rebound_mechanism.py"
+spec = importlib.util.spec_from_file_location("run_rebound_mechanism_cli", SCRIPT)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+@pytest.mark.parametrize(
+    "seeds",
+    ["", "0,,2", "0,not-an-int", "0,-2", "+1", "1_0", "0x10"],
+)
+def test_rebound_mechanism_rejects_invalid_seed_lists_before_loading_config(
+    monkeypatch, seeds
+):
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds=seeds,
+            steps=10,
+            removal_step=5,
+            snapshot_every=1,
+            config=Path("missing.json"),
+            output=Path("unused"),
+        ),
+    )
+
+    with pytest.raises(
+        SystemExit, match="comma-separated list of non-negative integers"
+    ):
+        module.main()
+
+
+@pytest.mark.parametrize(
+    ("steps", "removal_step", "snapshot_every", "message"),
+    [
+        (0, 1, 1, "--steps must be positive"),
+        (-1, 1, 1, "--steps must be positive"),
+        (5, 0, 1, "--removal-step must be positive and less than --steps"),
+        (5, 5, 1, "--removal-step must be positive and less than --steps"),
+        (5, 1, 0, "--snapshot-every must be positive"),
+    ],
+)
+def test_rebound_mechanism_rejects_invalid_run_bounds_before_loading_config(
+    monkeypatch, steps, removal_step, snapshot_every, message
+):
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds="0",
+            steps=steps,
+            removal_step=removal_step,
+            snapshot_every=snapshot_every,
+            config=Path("missing.json"),
+            output=Path("unused"),
+        ),
+    )
+
+    with pytest.raises(SystemExit, match=message):
+        module.main()

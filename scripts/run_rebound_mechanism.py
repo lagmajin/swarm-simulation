@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -124,9 +125,18 @@ def save_trajectory(path, snapshots, params, seed):
 
 def main() -> None:
     args = parse_args()
-    seeds = [int(value) for value in args.seeds.split(",") if value.strip()]
-    if args.steps < 1 or not (0 < args.removal_step < args.steps) or not seeds:
-        raise SystemExit("require 0 < removal-step < steps and at least one seed")
+    seed_texts = [value.strip() for value in args.seeds.split(",")]
+    if not seed_texts or any(
+        not value or re.fullmatch(r"[0-9]+", value) is None for value in seed_texts
+    ):
+        raise SystemExit(
+            "--seeds must be a comma-separated list of non-negative integers"
+        )
+    seeds = [int(value) for value in seed_texts]
+    if args.steps <= 0:
+        raise SystemExit("--steps must be positive")
+    if not 0 < args.removal_step < args.steps:
+        raise SystemExit("--removal-step must be positive and less than --steps")
     if args.snapshot_every < 1:
         raise SystemExit("--snapshot-every must be positive")
     base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
