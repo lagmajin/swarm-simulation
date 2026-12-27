@@ -138,6 +138,15 @@ def _derive_velocities(data: TrajectoryData) -> None:
                     velocity = (data.frames[nxt][agent_id][0] - position) / span
                 else:
                     velocity = np.zeros(data.dimensions)
+            elif index > 0:
+                prev = steps[index - 1]
+                span = data.times[step] - data.times[prev]
+                if span > 0:
+                    velocity = (
+                        position - data.frames[prev][agent_id][0]
+                    ) / span
+                else:
+                    velocity = np.zeros(data.dimensions)
             else:
                 velocity = data.frames[step][agent_id][1]
             data.frames[step][agent_id] = (position, velocity)

@@ -60,6 +60,19 @@ def test_velocities_derived_from_positions_when_missing(tmp_path):
     assert data.velocity_derived
     stats = estimate_species_stats(data)
     assert stats["fly"]["speed_mean"] == pytest.approx(2.0, abs=0.1)
+    final_step = max(data.steps)
+    final_velocity = data.frames[final_step][0][1]
+    assert np.linalg.norm(final_velocity) == pytest.approx(2.0, abs=0.1)
+
+
+def test_single_sample_velocity_derivation_stays_zero(tmp_path):
+    path = tmp_path / "single.csv"
+    path.write_text(
+        "step,time,agent_id,species,x,y\n0,0.0,0,fly,1.0,2.0\n",
+        encoding="utf-8",
+    )
+    data = load_trajectory(path)
+    assert np.allclose(data.frames[0][0][1], np.zeros(2))
 
 
 def test_assume_species_when_column_missing(tmp_path):
