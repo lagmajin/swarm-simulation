@@ -171,6 +171,24 @@ def test_converter_trims_source_header_whitespace(tmp_path):
     assert load_trajectory(output).species_by_agent == {0: "mosquito"}
 
 
+def test_converter_skips_blank_and_whitespace_only_source_rows(tmp_path):
+    source = tmp_path / "blank_rows.csv"
+    source.write_text(
+        "id,datetime,x_cm,y_cm,z_cm\n"
+        "a,2025-01-31 17:00:00.000000,0,0,100\n"
+        "\n"
+        "   \n"
+        "a,2025-01-31 17:00:00.010000,1,0,100\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "converted.csv"
+
+    provenance = module.convert_source(source, output)
+
+    assert provenance["rows_written"] == 2
+    assert len(load_trajectory(output).steps) == 2
+
+
 def test_converter_rejects_source_header_duplicates_after_trimming(tmp_path):
     source = tmp_path / "duplicate_header.csv"
     source.write_text(

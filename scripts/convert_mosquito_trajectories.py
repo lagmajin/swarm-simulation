@@ -104,8 +104,12 @@ def parse_source(path: Path) -> list[tuple[datetime, int, np.ndarray]]:
             raise ValueError(
                 f"{path.name}: expected columns {sorted(REQUIRED_COLUMNS)}, "
                 f"got {sorted(fieldnames)}"
-            )
+        )
         for row_number, row in enumerate(reader, start=2):
+            if row.get(None) is None and all(
+                value is None or not value.strip() for value in row.values()
+            ):
+                continue
             if None in row or any(value is None for value in row.values()):
                 raise ValueError(
                     f"{path.name}: row {row_number} has a different number of values "
