@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import math
+from collections import Counter
 from collections import defaultdict
 from numbers import Integral, Real
 from pathlib import Path
@@ -33,8 +34,15 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
         required = {"step", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
-        if reader.fieldnames is None or not required.issubset(reader.fieldnames):
-            raise ValueError(f"trajectory must contain columns: {sorted(required)}")
+        fieldnames = reader.fieldnames or []
+        if not fieldnames or any(not name or not name.strip() for name in fieldnames):
+            raise ValueError("trajectory header contains an empty column name")
+        duplicates = sorted(name for name, count in Counter(fieldnames).items() if count > 1)
+        if duplicates:
+            raise ValueError(f"trajectory header contains duplicate columns: {duplicates}")
+        missing = required - set(fieldnames)
+        if missing:
+            raise ValueError(f"trajectory must contain columns: {sorted(missing)}")
         seen: set[tuple[int, int]] = set()
         for row_number, row in enumerate(reader, start=2):
             if None in row or any(value is None for value in row.values()):

@@ -119,3 +119,25 @@ def test_load_3d_trajectory_rejects_wrong_row_width(tmp_path, row):
     )
     with pytest.raises(ValueError, match="row 2 has a different number of values"):
         load_3d_trajectory(trajectory)
+
+
+@pytest.mark.parametrize(
+    ("header", "row", "message"),
+    [
+        (
+            "step,agent_id,x,y,z,v_x,v_y,v_z,x",
+            "0,0,1,2,3,1,0,0,1",
+            "header contains duplicate columns",
+        ),
+        (
+            "step,agent_id,x,y,z,v_x,v_y,",
+            "0,0,1,2,3,1,0,0",
+            "header contains an empty column name",
+        ),
+    ],
+)
+def test_load_3d_trajectory_rejects_malformed_headers(tmp_path, header, row, message):
+    trajectory = tmp_path / "bad_header.csv"
+    trajectory.write_text(header + "\n" + row + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        load_3d_trajectory(trajectory)
