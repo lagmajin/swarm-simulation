@@ -91,9 +91,17 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
 
 
 def _agent_vertices(position: np.ndarray, velocity: np.ndarray, radius: float) -> np.ndarray:
-    forward = velocity.copy()
-    norm = np.linalg.norm(forward)
-    forward = forward / norm if norm > 1e-12 else np.array([1.0, 0.0, 0.0])
+    velocity_scale = np.max(np.abs(velocity))
+    if velocity_scale == 0:
+        forward = np.array([1.0, 0.0, 0.0])
+    else:
+        scaled_velocity = velocity / velocity_scale
+        scaled_norm = np.linalg.norm(scaled_velocity)
+        # Preserve the prior zero-speed fallback without overflowing the norm.
+        if velocity_scale <= 1e-12 / scaled_norm:
+            forward = np.array([1.0, 0.0, 0.0])
+        else:
+            forward = scaled_velocity / scaled_norm
     helper = np.array([0.0, 1.0, 0.0])
     if abs(np.dot(forward, helper)) > 0.9:
         helper = np.array([1.0, 0.0, 0.0])

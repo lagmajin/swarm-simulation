@@ -45,6 +45,25 @@ def test_write_step_obj_handles_zero_velocity(tmp_path):
     assert "o agent_3" in output.read_text(encoding="utf-8")
 
 
+def test_write_step_obj_preserves_direction_for_extreme_finite_velocity(tmp_path):
+    output = tmp_path / "extreme_velocity.obj"
+    write_step_obj(
+        output,
+        [(0, np.zeros(3), np.array([1e308, 1e308, 0.0]))],
+        radius=0.25,
+    )
+    vertices = [
+        [float(component) for component in line.split()[1:]]
+        for line in output.read_text(encoding="utf-8").splitlines()
+        if line.startswith("v ")
+    ]
+    # The first and second points are stretched along the normalized velocity.
+    assert vertices[0][0] == pytest.approx(vertices[0][1])
+    assert vertices[1][0] == pytest.approx(vertices[1][1])
+    assert vertices[0][0] > 0
+    assert vertices[1][0] < 0
+
+
 def test_load_3d_trajectory_rejects_2d_csv(tmp_path):
     trajectory = tmp_path / "trajectory.csv"
     trajectory.write_text(
