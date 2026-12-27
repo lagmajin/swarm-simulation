@@ -23,7 +23,13 @@ def _validate_identity(agent_id: int, seed: int) -> None:
 def _validate_finite(name: str, value: float) -> None:
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must be numeric")
-    if not math.isfinite(value):
+    if isinstance(value, Integral):
+        return
+    try:
+        finite = math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        finite = False
+    if not finite:
         raise ValueError(f"{name} must be finite")
 
 
@@ -87,7 +93,10 @@ def wing_flap_angle(
         raise ValueError("flap frequency and amplitude must be non-negative")
     cycles = _fractional_product(flap_frequency_hz, time)
     phase = deterministic_phase(agent_id, seed) + 2.0 * math.pi * cycles
-    angle = base_angle + amplitude * math.sin(phase)
+    try:
+        angle = base_angle + amplitude * math.sin(phase)
+    except OverflowError as error:
+        raise ValueError("computed wing angle must be finite") from error
     if not math.isfinite(angle):
         raise ValueError("computed wing angle must be finite")
     return angle if side == "left" else -angle
