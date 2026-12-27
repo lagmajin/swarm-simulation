@@ -89,7 +89,7 @@ def run_condition(base, condition, seed, steps, removal_step, snapshot_every):
                 "mean_speed": float(metrics["mean_speed"]),
             }
         )
-        if step % snapshot_every == 0:
+        if step % snapshot_every == 0 or step == steps:
             snapshots.append(
                 (
                     step,
