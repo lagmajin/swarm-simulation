@@ -557,6 +557,25 @@ def test_wall_collision_rate_and_velocity_persistence_metrics():
     assert metrics["velocity_persistence"] == pytest.approx(1 / 3)
 
 
+def test_wall_collision_rate_counts_agents_not_crossed_axes():
+    sim = FlightSimulation(
+        FlightParams(
+            n=2,
+            dimensions=3,
+            world_size=(10.0, 10.0, 10.0),
+            boundary="reflect",
+            noise=0.0,
+        ),
+        seed=4,
+    )
+    sim.positions[:] = [[11.0, 12.0, 5.0], [4.0, 5.0, 6.0]]
+
+    sim._apply_boundary()
+
+    assert sim.wall_flips_last_step == 1
+    assert sim.metrics()["wall_collision_rate"] == pytest.approx(0.5)
+
+
 def test_invalid_leader_params_raise():
     with pytest.raises(ValueError):
         FlightParams(leader_enabled=True, leader_fraction=1.5)

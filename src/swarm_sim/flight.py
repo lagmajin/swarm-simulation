@@ -486,7 +486,7 @@ class FlightSimulation:
             crossed = (positions < 0) | (positions > size)
             flipped = folded > size
             velocities[flipped] *= -1
-            self.wall_flips_last_step += int(crossed.sum())
+            self.wall_flips_last_step += int(np.count_nonzero(np.any(crossed, axis=1)))
             positions[:] = reflected
         # "open" intentionally leaves escaped points outside the observation box.
 
