@@ -14,6 +14,13 @@ from numbers import Real
 import numpy as np
 
 
+def _contains_only_finite(values: np.ndarray) -> bool:
+    try:
+        return bool(np.all(np.isfinite(values)))
+    except (TypeError, ValueError):
+        return False
+
+
 def pairwise_deltas(positions: np.ndarray, width: float, height: float) -> np.ndarray:
     """All pairwise displacements ``r_j - r_i`` with the shortest torus offset.
 
@@ -144,8 +151,8 @@ class Boids:
         expected_shape = (p.n, 2)
         if self.positions.shape != expected_shape or self.velocities.shape != expected_shape:
             raise ValueError(f"positions and velocities must have shape {expected_shape}")
-        if not np.all(np.isfinite(self.positions)) or not np.all(
-            np.isfinite(self.velocities)
+        if not _contains_only_finite(self.positions) or not _contains_only_finite(
+            self.velocities
         ):
             raise ValueError("positions and velocities must be finite")
         delta = self.pairwise_deltas()

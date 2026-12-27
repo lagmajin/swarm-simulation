@@ -147,6 +147,11 @@ def test_pairwise_deltas_rejects_invalid_inputs(positions, width, height, messag
         ("velocities", np.zeros((1, 2)), "must have shape"),
         ("positions", np.asarray([[np.inf, 0.0], [0.0, 0.0]]), "must be finite"),
         ("velocities", np.asarray([[np.nan, 0.0], [0.0, 0.0]]), "must be finite"),
+        (
+            "positions",
+            np.asarray([["invalid", 0.0], [0.0, 0.0]], dtype=object),
+            "must be finite",
+        ),
     ],
 )
 def test_step_rejects_invalid_mutated_state_without_advancing(field, value, message):
@@ -229,6 +234,11 @@ def test_polarization_rejects_invalid_velocity_arrays(velocities, message):
         ("velocities", np.zeros((3, 2)), "must have shape"),
         ("positions", np.asarray([[np.nan, 0.0], [0.0, 0.0]]), "must be finite"),
         ("velocities", np.asarray([[np.inf, 0.0], [0.0, 0.0]]), "must be finite"),
+        (
+            "velocities",
+            np.asarray([["invalid", 0.0], [0.0, 0.0]], dtype=object),
+            "must be finite",
+        ),
     ],
 )
 def test_summary_rejects_invalid_simulation_state(field, value, message):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .boids import Boids, pairwise_deltas
+from .boids import Boids, _contains_only_finite, pairwise_deltas
 
 
 def _stable_speed(velocities: np.ndarray) -> np.ndarray:
@@ -67,8 +67,8 @@ def summary(sim: Boids) -> dict[str, float]:
     expected_shape = (p.n, 2)
     if sim.positions.shape != expected_shape or sim.velocities.shape != expected_shape:
         raise ValueError(f"simulation positions and velocities must have shape {expected_shape}")
-    if not np.all(np.isfinite(sim.positions)) or not np.all(
-        np.isfinite(sim.velocities)
+    if not _contains_only_finite(sim.positions) or not _contains_only_finite(
+        sim.velocities
     ):
         raise ValueError("simulation positions and velocities must be finite")
     nn = nearest_neighbor_distances(sim.positions, p.width, p.height)
