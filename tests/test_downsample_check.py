@@ -71,6 +71,23 @@ def test_downsample_statistics_handle_large_finite_velocities(tmp_path):
     assert turn_p95 == pytest.approx(math.pi / 2)
 
 
+def test_downsample_turn_rate_preserves_headings_when_norm_overflows(tmp_path):
+    trajectory = tmp_path / "overflowing_norm.csv"
+    trajectory.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n"
+        "0,0.0,0,fly,0,0,1.7e308,1.7e308\n"
+        "1,1.0,0,fly,0,0,1.7e308,0\n",
+        encoding="utf-8",
+    )
+
+    _speed_median, turn_median, turn_p95 = module.summarise(
+        load_trajectory(trajectory), 1
+    )
+
+    assert turn_median == pytest.approx(math.pi / 4)
+    assert turn_p95 == pytest.approx(math.pi / 4)
+
+
 @pytest.mark.parametrize("stride", [0, -1, 1.5, True])
 def test_downsample_check_rejects_invalid_stride(tmp_path, stride):
     trajectory = tmp_path / "trajectory.csv"

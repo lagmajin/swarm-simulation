@@ -24,7 +24,17 @@ from swarm_sim.calibration import load_trajectory
 
 def _stable_norm(vector: np.ndarray) -> float:
     """Return a Euclidean norm without overflowing while squaring components."""
-    return float(np.hypot.reduce(np.abs(vector)))
+    with np.errstate(over="ignore"):
+        return float(np.hypot.reduce(np.abs(vector)))
+
+
+def _unit_direction(vector: np.ndarray) -> np.ndarray:
+    """Normalize a heading even when its true norm exceeds float range."""
+    scale = float(np.max(np.abs(vector)))
+    if scale == 0.0:
+        return np.zeros_like(vector)
+    scaled = vector / scale
+    return scaled / np.hypot.reduce(np.abs(scaled))
 
 
 def summarise(data, stride: int) -> tuple[float, float, float]:
@@ -45,7 +55,9 @@ def summarise(data, stride: int) -> tuple[float, float, float]:
             first_speed = _stable_norm(first)
             second_speed = _stable_norm(second)
             if first_speed > 1e-9 and second_speed > 1e-9:
-                cosine = float(np.dot(first / first_speed, second / second_speed))
+                cosine = float(
+                    np.dot(_unit_direction(first), _unit_direction(second))
+                )
                 angle = float(np.arccos(np.clip(cosine, -1.0, 1.0)))
                 elapsed = second_time - first_time
                 if elapsed > 0:
