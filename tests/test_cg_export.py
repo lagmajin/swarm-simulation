@@ -173,7 +173,11 @@ def test_write_step_obj_rejects_invalid_radius(tmp_path, radius):
         ),
         (
             "0,0,nan,2,3,1,0,0",
-            "non-finite position or velocity",
+            "non-finite numeric x",
+        ),
+        (
+            "0,0,1,2,3,1,invalid,0",
+            "invalid numeric v_y",
         ),
         (
             "-1,0,1,2,3,1,0,0",

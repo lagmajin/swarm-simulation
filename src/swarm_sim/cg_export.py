@@ -58,6 +58,7 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
     """Load a flight trajectory CSV grouped by step; 3D columns are required."""
     path = Path(path)
     grouped: dict[int, list[tuple[int, np.ndarray, np.ndarray]]] = defaultdict(list)
+    seen: set[tuple[int, int]] = set()
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         required = {"step", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
@@ -76,7 +77,6 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
         missing = required - set(fieldnames)
         if missing:
             raise ValueError(f"trajectory must contain columns: {sorted(missing)}")
-        seen: set[tuple[int, int]] = set()
         row_number = 1
         for row in reader:
             row_number += 1
@@ -109,21 +109,26 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
                     f"row {row_number} duplicates agent {agent_id} at step {step}"
                 )
             seen.add(key)
-            try:
-                position = np.array(
-                    [float(row["x"]), float(row["y"]), float(row["z"])]
-                )
-                velocity = np.array(
-                    [float(row["v_x"]), float(row["v_y"]), float(row["v_z"])]
-                )
-            except (TypeError, ValueError) as error:
-                raise ValueError(
-                    f"row {row_number} has invalid position or velocity"
-                ) from error
+            components: dict[str, float] = {}
+            for field in ("x", "y", "z", "v_x", "v_y", "v_z"):
+                try:
+                    components[field] = float(row[field])
+                except (TypeError, ValueError) as error:
+                    raise ValueError(
+                        f"row {row_number} has invalid numeric {field} "
+                        f"{row[field]!r}"
+                    ) from error
+            position = np.array([components["x"], components["y"], components["z"]])
+            velocity = np.array(
+                [components["v_x"], components["v_y"], components["v_z"]]
+            )
             if not np.all(np.isfinite(position)) or not np.all(np.isfinite(velocity)):
-                raise ValueError(
-                    f"row {row_number} has non-finite position or velocity"
-                )
+                for field, value in components.items():
+                    if not math.isfinite(value):
+                        raise ValueError(
+                            f"row {row_number} has non-finite numeric {field} "
+                            f"{row[field]!r}"
+                        )
             grouped[step].append((agent_id, position, velocity))
     if not grouped:
         raise ValueError("trajectory contains no rows")
