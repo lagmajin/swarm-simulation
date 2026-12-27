@@ -371,6 +371,12 @@ def test_flight_params_rejects_non_sequence_vectors(field, value):
         FlightParams(**{field: value})
 
 
+@pytest.mark.parametrize("field", ["species_seed", "leader_seed"])
+def test_flight_params_rejects_negative_deterministic_seeds(field):
+    with pytest.raises(ValueError, match=f"{field} must be non-negative"):
+        FlightParams(**{field: -1})
+
+
 def test_waypoint_speed_matches_radius_times_angular_speed():
     sim = FlightSimulation(
         FlightParams(

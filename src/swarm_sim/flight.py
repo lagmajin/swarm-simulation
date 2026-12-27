@@ -68,6 +68,8 @@ class FlightParams:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
                 raise ValueError(f"{name} must be an integer")
+            if name in {"species_seed", "leader_seed"} and value < 0:
+                raise ValueError(f"{name} must be non-negative")
         for name, value in self.__dict__.items():
             if isinstance(value, bool) and name not in {"predator_enabled", "leader_enabled"}:
                 raise ValueError(f"{name} must be numeric, not boolean")
