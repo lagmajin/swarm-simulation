@@ -92,7 +92,7 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
         values = [row[key] for row in tail if np.isfinite(row[key])]
         return float(np.mean(values)) if values else float("nan")
 
-    return {
+    summary = {
         "follower_waypoint_alignment_tail": tail_mean(
             "follower_waypoint_velocity_alignment"
         ),
@@ -107,6 +107,23 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
         ),
         "spread_tail": float(np.mean(tail_spreads)) if tail_spreads else float("nan"),
     }
+    for key in (
+        "follower_waypoint_velocity_alignment",
+        "follower_leader_velocity_alignment",
+        "polarization",
+        "leader_reach_fraction",
+        "mean_speed",
+    ):
+        summary[f"{key}_tail_valid_samples"] = float(
+            sum(np.isfinite(row[key]) for row in tail)
+        )
+    summary["leader_waypoint_error_tail_valid_samples"] = float(
+        sum(np.isfinite(value) for value in tail_errors)
+    )
+    summary["spread_tail_valid_samples"] = float(
+        sum(np.isfinite(value) for value in tail_spreads)
+    )
+    return summary
 
 
 def main() -> None:

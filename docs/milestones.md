@@ -51,6 +51,12 @@ Blender実行ファイルはこの環境にないため、Blender固有のscene�
 - [ ] tail範囲・欠損値ポリシー・有効サンプル数を各runnerで調査する。
 - [ ] 意味が一致する処理のみ共通化し、異常な非有限値が隠れないことを検証する。
 
+進捗: `run_waypoint_speed_sweep.py`は後半tailのmetricsについて有限サンプル数を
+`*_tail_valid_samples`列に出す。leader waypoint errorとspreadにも有限値数を出す。
+これは既存平均のポリシーを変えず、NaNが仕様上の未定義値（例: leaderなし）か、
+測定異常かを結果利用者が区別するための観測性改善。その他のrunnerへの展開と、
+非有限値の発生理由の棚卸しは未完了。
+
 ## M4: ワークフローと仕様の文書化
 
 - [ ] 実験・集計・Blenderの手順とCSV仕様をREADMEに整理する。

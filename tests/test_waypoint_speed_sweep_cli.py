@@ -102,7 +102,7 @@ def test_waypoint_sweep_spread_tail_matches_metric_tail(monkeypatch):
             return {
                 "follower_waypoint_velocity_alignment": value,
                 "follower_leader_velocity_alignment": value,
-                "polarization": value,
+                "polarization": float("nan") if self.step_index == 2 else value,
                 "leader_reach_fraction": value,
                 "mean_speed": value,
             }
@@ -122,3 +122,8 @@ def test_waypoint_sweep_spread_tail_matches_metric_tail(monkeypatch):
 
     assert summary["mean_speed_tail"] == pytest.approx(3.0)
     assert summary["spread_tail"] == pytest.approx(3.0)
+    assert summary["polarization_tail"] == pytest.approx(3.5)
+    assert summary["polarization_tail_valid_samples"] == 2.0
+    assert summary["mean_speed_tail_valid_samples"] == 3.0
+    assert summary["spread_tail_valid_samples"] == 3.0
+    assert summary["leader_waypoint_error_tail_valid_samples"] == 0.0
