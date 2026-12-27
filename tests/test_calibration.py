@@ -313,6 +313,8 @@ def test_rate_estimates_use_each_agents_actual_elapsed_time(tmp_path):
         ({"wrap": True, "world_size": (10.0,)}, "world_size must have 2 values"),
         ({"wrap": True, "world_size": (10.0, 0.0)}, "finite and positive"),
         ({"wrap": True, "world_size": (10.0, float("inf"))}, "finite and positive"),
+        ({"wrap": True, "world_size": (10.0, "10")}, "finite and positive"),
+        ({"wrap": True, "world_size": (10.0, True)}, "finite and positive"),
     ],
 )
 def test_estimator_rejects_invalid_subsampling_and_wrap_options(tmp_path, kwargs, message):

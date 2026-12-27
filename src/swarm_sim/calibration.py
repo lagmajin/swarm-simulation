@@ -20,7 +20,7 @@ import csv
 from collections import Counter
 from collections import defaultdict
 from dataclasses import dataclass, field
-from numbers import Integral
+from numbers import Integral, Real
 from pathlib import Path
 
 import numpy as np
@@ -236,7 +236,13 @@ def estimate_species_stats(
             raise ValueError(
                 f"world_size must have {data.dimensions} values for this trajectory"
             )
-        if any(not np.isfinite(value) or value <= 0 for value in world_size):
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, Real)
+            or not np.isfinite(value)
+            or value <= 0
+            for value in world_size
+        ):
             raise ValueError("world_size values must be finite and positive")
     speeds: dict[str, list[float]] = defaultdict(list)
     turn_rates: dict[str, list[float]] = defaultdict(list)
