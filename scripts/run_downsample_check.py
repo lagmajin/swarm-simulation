@@ -123,6 +123,8 @@ def main() -> None:
         if stride <= 0:
             raise SystemExit(f"invalid stride {stride}: expected a positive integer")
         strides.append(stride)
+    if len(set(strides)) != len(strides):
+        raise SystemExit("--strides must not contain duplicates")
 
     data = load_trajectory(args.trajectory)
     for stride in strides:

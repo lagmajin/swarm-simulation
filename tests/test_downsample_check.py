@@ -116,6 +116,20 @@ def test_downsample_cli_rejects_empty_or_invalid_list_before_loading(
         module.main()
 
 
+@pytest.mark.parametrize("strides", ["1,1", "2,1,2"])
+def test_downsample_cli_rejects_duplicate_strides_before_loading(
+    monkeypatch, strides
+):
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(strides=strides, trajectory=Path("does-not-exist.csv")),
+    )
+
+    with pytest.raises(SystemExit, match="--strides must not contain duplicates"):
+        module.main()
+
+
 def test_downsample_cli_reports_frequency_from_trajectory_dt(tmp_path, monkeypatch, capsys):
     trajectory = tmp_path / "slow_sampling.csv"
     trajectory.write_text(
