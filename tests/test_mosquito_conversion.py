@@ -81,12 +81,23 @@ def test_regular_dt_filter_keeps_only_uniform_agents(tmp_path):
     assert set(data.species_by_agent) == {0}
 
 
-@pytest.mark.parametrize("regular_dt", [0.0, -0.01, float("nan"), float("inf")])
+@pytest.mark.parametrize(
+    "regular_dt",
+    [0.0, -0.01, float("nan"), float("inf"), True, "0.01"],
+)
 def test_regular_dt_requires_finite_positive_interval(tmp_path, regular_dt):
     source = tmp_path / "mosquito.csv"
     write_source(source)
     with pytest.raises(ValueError, match="finite positive"):
         module.convert_source(tmp_path / "mosquito.csv", tmp_path / "out.csv", regular_dt=regular_dt)
+
+
+@pytest.mark.parametrize("species", ["", "   ", None])
+def test_converter_requires_nonempty_species_label(tmp_path, species):
+    source = tmp_path / "mosquito.csv"
+    write_source(source)
+    with pytest.raises(ValueError, match="species must be a non-empty string"):
+        module.convert_source(source, tmp_path / "out.csv", species=species)
 
 
 def test_regular_dt_no_match_fails_without_writing_empty_csv(tmp_path):

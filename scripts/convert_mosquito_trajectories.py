@@ -33,6 +33,7 @@ import math
 from collections import Counter
 from collections import defaultdict
 from datetime import datetime
+from numbers import Real
 from pathlib import Path
 
 import numpy as np
@@ -118,7 +119,15 @@ def convert_source(
     When ``regular_dt`` is given, only agents whose consecutive sample
     intervals are all equal to ``regular_dt`` (seconds) are kept.
     """
-    if regular_dt is not None and (not math.isfinite(regular_dt) or regular_dt <= 0):
+    if not isinstance(species, str) or not species.strip():
+        raise ValueError("species must be a non-empty string")
+    species = species.strip()
+    if regular_dt is not None and (
+        isinstance(regular_dt, bool)
+        or not isinstance(regular_dt, Real)
+        or not math.isfinite(regular_dt)
+        or regular_dt <= 0
+    ):
         raise ValueError("regular_dt must be a finite positive number")
     records = parse_source(path)
     if not records:
