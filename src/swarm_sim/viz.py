@@ -17,6 +17,7 @@ from .boids import Boids, BoidsParams
 
 def _savefig_atomic(fig: plt.Figure, path: Path, dpi: int) -> None:
     path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -114,6 +115,7 @@ def save_animation(
         ax.set_title(f"frame {frame}")
 
     path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
     try:
         anim = FuncAnimation(fig, update, frames=len(positions), blit=False)

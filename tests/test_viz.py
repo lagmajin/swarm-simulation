@@ -80,6 +80,22 @@ def test_save_animation_atomically_writes_valid_gif(tmp_path):
     assert sorted(path.name for path in tmp_path.iterdir()) == ["animation.gif"]
 
 
+def test_visualization_saves_create_missing_parent_directories(tmp_path):
+    sim = Boids(BoidsParams(n=2), seed=7)
+    snapshot = tmp_path / "nested" / "snapshots" / "frame.png"
+    animation = tmp_path / "nested" / "animations" / "run.gif"
+    positions = [sim.positions.copy()]
+    velocities = [sim.velocities.copy()]
+
+    viz.save_snapshot(snapshot, sim)
+    save_animation(animation, positions, velocities, sim.params)
+
+    assert snapshot.is_file()
+    assert snapshot.read_bytes().startswith(b"\x89PNG")
+    assert animation.is_file()
+    assert animation.read_bytes().startswith(b"GIF")
+
+
 @pytest.mark.parametrize(
     ("positions", "velocities", "message"),
     [
