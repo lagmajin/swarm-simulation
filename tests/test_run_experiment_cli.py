@@ -98,3 +98,23 @@ def test_boids_load_params_accepts_utf8_bom(tmp_path):
     params = module.load_params(config)
 
     assert params.n == 12
+
+
+def test_boids_experiment_runs_end_to_end_and_writes_outputs(tmp_path, monkeypatch):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"n": 6}), encoding="utf-8")
+    output = tmp_path / "out"
+    args = _valid_args(config, output)
+    args.steps = 3
+    monkeypatch.setattr(module, "parse_args", lambda: args)
+
+    module.main()
+
+    run_dir = output / "seed0"
+    metrics = run_dir / "metrics.csv"
+    assert metrics.exists()
+    lines = metrics.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 5  # header plus one row per recorded step (0..3)
+    assert "mean_nn_distance" in lines[0]
+    assert (run_dir / "metrics.png").exists()
+    assert (run_dir / "final_state.png").exists()
