@@ -79,12 +79,28 @@ python scripts/run_experiment.py --config experiments/default.json --n 1000 --st
 ```
 src/swarm_sim/
   boids.py     # シミュレーション本体(近傍探索・操舵規則)
+  flight.py    # 2D/3D 飛翔昆虫向け点群キネマティクス
   metrics.py   # 秩序パラメータ・診断指標
   viz.py       # スナップショット・アニメーション・グラフ
 scripts/run_experiment.py   # 実験ランナー
+scripts/run_flight_experiment.py # 2D/3D点群軌跡・指標エクスポート
+scripts/export_cg_points.py     # 3D軌跡をステップ別OBJプロキシへ変換
 experiments/default.json    # 実験パラメータ
+experiments/flying_*.json   # 2D/3D点群の初期設定
 tests/                      # pytest
+research/                   # テーマ別研究メモ(boids/vicsek/捕食者/リーダー追従)
 ```
+
+### 飛翔点群の実験
+
+2D/3Dの点群モデルは既存Boidsと分離してあります。規則は仮説として個別に設定し、初期設定では整列・凝集を無効にしています。
+
+```powershell
+python scripts/run_flight_experiment.py --config experiments/flying_2d.json --steps 300 --seed 0
+python scripts/run_flight_experiment.py --config experiments/flying_3d.json --steps 300 --seed 0
+```
+
+出力は `results/flight/<config>/seed<SEED>/` 以下の `trajectory.csv`、`metrics.csv`、`metadata.json`。3DCGの専用インポーター・レンダラーや種固有の実測モデルはまだありません。
 
 ## ライセンス
 

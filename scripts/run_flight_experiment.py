@@ -1,0 +1,87 @@
+#!/usr/bin/env python
+"""Run a 2D/3D point-flight experiment and export CG-ready trajectories.
+
+Example:
+    python scripts/run_flight_experiment.py --config experiments/flying_3d.json --steps 300
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from dataclasses import asdict, replace
+from pathlib import Path
+
+from swarm_sim.flight import FlightParams, FlightSimulation
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--steps", type=int, default=300)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--n", type=int)
+    parser.add_argument("--snapshot-every", type=int, default=1)
+    parser.add_argument("--output", type=Path, default=ROOT / "results" / "flight")
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    if args.steps < 0 or args.snapshot_every < 1:
+        raise SystemExit("--steps must be non-negative and --snapshot-every must be positive")
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    params = FlightParams(**config)
+    if args.n is not None:
+        params = replace(params, n=args.n)
+    sim = FlightSimulation(params, seed=args.seed)
+    out = args.output / args.config.stem / f"seed{args.seed}"
+    out.mkdir(parents=True, exist_ok=True)
+
+    metadata = {
+        "model": "swarm_sim.flight.FlightSimulation",
+        "seed": args.seed,
+        "steps": args.steps,
+        "record_every": args.snapshot_every,
+        "units": "arbitrary simulation units",
+        "coordinate_system": "right-handed; dimensions ordered x,y[,z]",
+        "params": asdict(params),
+    }
+    (out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    dim_names = ("x", "y", "z")[: params.dimensions]
+    with (out / "trajectory.csv").open("w", newline="", encoding="utf-8") as trajectory_file, (
+        out / "metrics.csv"
+    ).open("w", newline="", encoding="utf-8") as metrics_file:
+        trajectory = csv.writer(trajectory_file)
+        trajectory.writerow(["run_id", "step", "time", "agent_id", *dim_names, *[f"v_{d}" for d in dim_names]])
+        metrics = csv.DictWriter(
+            metrics_file,
+            fieldnames=[
+                "step",
+                "polarization",
+                "mean_speed",
+                "mean_nearest_distance",
+                "mean_neighbors",
+                "inside_fraction",
+            ],
+        )
+        metrics.writeheader()
+        for step in range(args.steps + 1):
+            metrics.writerow(sim.metrics())
+            if step % args.snapshot_every == 0:
+                time = step * params.dt
+                for agent_id, (position, velocity) in enumerate(zip(sim.positions, sim.velocities)):
+                    trajectory.writerow(
+                        [f"seed{args.seed}", step, time, agent_id, *position.tolist(), *velocity.tolist()]
+                    )
+            if step < args.steps:
+                sim.step()
+    print(f"saved trajectories and metrics to {out}")
+    print(f"final: {sim.metrics()}")
+
+
+if __name__ == "__main__":
+    main()
