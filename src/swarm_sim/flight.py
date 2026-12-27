@@ -204,6 +204,8 @@ class FlightSimulation:
     """Reproducible kinematic point-agent flight simulation."""
 
     def __init__(self, params: FlightParams | None = None, seed: int | None = None) -> None:
+        if params is not None and not isinstance(params, FlightParams):
+            raise ValueError("params must be a FlightParams instance or None")
         if seed is not None and (
             isinstance(seed, bool) or not isinstance(seed, (int, np.integer))
         ):

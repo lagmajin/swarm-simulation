@@ -588,6 +588,12 @@ def test_simulation_accepts_numpy_integer_seed():
     assert sim.seed == 7
 
 
+@pytest.mark.parametrize("params", [1, {}, "flight", object()])
+def test_simulation_rejects_invalid_params_type(params):
+    with pytest.raises(ValueError, match="params must be a FlightParams instance or None"):
+        FlightSimulation(params=params)
+
+
 def test_simulation_rejects_negative_seed_with_clear_error():
     with pytest.raises(ValueError, match="seed must be non-negative"):
         FlightSimulation(seed=-1)
