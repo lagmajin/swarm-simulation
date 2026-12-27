@@ -28,10 +28,12 @@ def test_calibration_cli_rejects_invalid_world_size_before_loading(
         "parse_args",
         lambda: Namespace(
             wrap=True,
-            world_size=world_size,
-            trajectory=Path("missing.csv"),
-            assume_species=None,
-        ),
+                world_size=world_size,
+                trajectory=Path("missing.csv"),
+                assume_species=None,
+                max_frames=0,
+                max_agents_nn=0,
+            ),
     )
     monkeypatch.setattr(
         module,
@@ -79,3 +81,34 @@ def test_calibration_cli_serializes_unavailable_stats_as_standard_null(tmp_path,
     stats_csv = (output_dir / "species_stats.csv").read_text(encoding="utf-8")
     assert ",nan" not in stats_csv.lower()
     assert ",," in stats_csv
+
+
+@pytest.mark.parametrize(
+    ("option", "value", "message"),
+    [
+        ("max_frames", -1, "--max-frames must be zero or positive"),
+        ("max_agents_nn", -3, "--max-agents-nn must be zero or positive"),
+    ],
+)
+def test_calibration_cli_rejects_negative_subsampling_before_loading(
+    monkeypatch, option, value, message
+):
+    args = {
+        "wrap": False,
+        "world_size": None,
+        "trajectory": Path("missing.csv"),
+        "assume_species": None,
+        "max_frames": 0,
+        "max_agents_nn": 0,
+        "output": None,
+    }
+    args[option] = value
+    monkeypatch.setattr(module, "parse_args", lambda: Namespace(**args))
+    monkeypatch.setattr(
+        module,
+        "load_trajectory",
+        lambda *_args, **_kwargs: pytest.fail("trajectory should not be loaded"),
+    )
+
+    with pytest.raises(SystemExit, match=message):
+        module.main()

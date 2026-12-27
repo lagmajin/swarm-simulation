@@ -44,6 +44,12 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    for option, value in (
+        ("--max-frames", args.max_frames),
+        ("--max-agents-nn", args.max_agents_nn),
+    ):
+        if value < 0:
+            raise SystemExit(f"{option} must be zero or positive")
     world_size = None
     if args.wrap:
         if not args.world_size:
