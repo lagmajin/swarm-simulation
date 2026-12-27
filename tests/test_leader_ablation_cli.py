@@ -61,3 +61,30 @@ def test_leader_ablation_rejects_invalid_run_sizes_before_loading_config(
 
     with pytest.raises(SystemExit, match=message):
         module.main()
+
+
+def test_leader_ablation_runs_end_to_end_and_writes_summary(tmp_path, monkeypatch):
+    config = tmp_path / "config.json"
+    config.write_text('{"n": 4, "dimensions": 2}', encoding="utf-8")
+    output = tmp_path / "out"
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            steps=2,
+            seeds="0",
+            n=None,
+            config=config,
+            output=output,
+        ),
+    )
+
+    module.main()
+
+    summary = output / "summary.csv"
+    assert summary.exists()
+    lines = summary.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 3  # header plus leader_absent and leader_present rows
+    assert "leader_absent" in lines[1]
+    assert "leader_present" in lines[2]
+    assert (output / "metadata.json").exists()
