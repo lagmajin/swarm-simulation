@@ -69,6 +69,21 @@ def test_polarization_bounds():
     assert 0.0 <= phi <= 1.0
 
 
+@pytest.mark.parametrize("magnitude", [1e-300, 1e308])
+def test_polarization_normalizes_extreme_finite_velocity_directions(magnitude):
+    velocities = np.asarray(
+        [[magnitude, magnitude], [magnitude / 2.0, magnitude / 2.0]]
+    )
+
+    assert polarization(velocities) == pytest.approx(1.0)
+
+
+def test_polarization_extreme_opposite_velocities_cancel():
+    velocities = np.asarray([[1e308, -1e308], [-1e308, 1e308]])
+
+    assert polarization(velocities) == pytest.approx(0.0, abs=1e-15)
+
+
 def test_invalid_params_raise():
     with pytest.raises(ValueError):
         BoidsParams(n=0)

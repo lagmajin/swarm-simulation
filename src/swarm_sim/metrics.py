@@ -25,8 +25,20 @@ def polarization(velocities: np.ndarray) -> float:
         raise ValueError("velocities must have non-empty shape (agents, 2)")
     if not np.all(np.isfinite(velocities)):
         raise ValueError("velocities must contain only finite values")
-    speed = _stable_speed(velocities)[:, None]
-    headings = velocities / np.maximum(speed, 1e-12)
+    component_scale = np.max(np.abs(velocities), axis=1, keepdims=True)
+    scaled = np.divide(
+        velocities,
+        component_scale,
+        out=np.zeros_like(velocities),
+        where=component_scale > 0.0,
+    )
+    scaled_speed = np.hypot.reduce(np.abs(scaled), axis=1, keepdims=True)
+    headings = np.divide(
+        scaled,
+        scaled_speed,
+        out=np.zeros_like(scaled),
+        where=scaled_speed > 0.0,
+    )
     return float(np.linalg.norm(headings.mean(axis=0)))
 
 
