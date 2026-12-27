@@ -155,7 +155,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
     grouped: dict[int, list[dict]] = defaultdict(list)
     frame_times: dict[int, float] = {}
     frame_agent_ids: dict[int, set[int]] = defaultdict(set)
-    with path.open(newline="", encoding="utf-8") as handle:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         reader.fieldnames = _validate_csv_header(reader.fieldnames, "trajectory")
         required = {"step", "time", "agent_id", "x", "y", "z", "v_x", "v_y", "v_z"}
@@ -211,7 +211,7 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
 def load_predator_trajectory(path: Path) -> dict[int, dict]:
     """Load predator.csv written by run_flight_experiment.py."""
     frames: dict[int, dict] = {}
-    with path.open(newline="", encoding="utf-8") as handle:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         reader.fieldnames = _validate_csv_header(reader.fieldnames, "predator")
         required = {"step", "time", "x", "y", "v_x", "v_y"}

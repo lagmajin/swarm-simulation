@@ -196,6 +196,31 @@ def test_blender_trajectory_loaders_reject_wrong_row_width(
 
 
 @pytest.mark.parametrize(
+    ("loader_name", "csv_text"),
+    [
+        (
+            "load_trajectory",
+            "step,time,agent_id,x,y,z,v_x,v_y,v_z\n0,0.0,1,1,2,3,4,5,6\n",
+        ),
+        (
+            "load_predator_trajectory",
+            "step,time,x,y,v_x,v_y\n0,0.0,1,2,3,4\n",
+        ),
+    ],
+)
+def test_blender_trajectory_loaders_accept_utf8_bom(
+    tmp_path, monkeypatch, loader_name, csv_text
+):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    path.write_text(csv_text, encoding="utf-8-sig")
+
+    frames = getattr(module, loader_name)(path)
+
+    assert 0 in frames
+
+
+@pytest.mark.parametrize(
     ("loader_name", "header", "row", "message"),
     [
         (
