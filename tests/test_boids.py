@@ -137,3 +137,20 @@ def test_metrics_keep_large_finite_velocity_norms_stable():
 def test_polarization_rejects_invalid_velocity_arrays(velocities, message):
     with pytest.raises(ValueError, match=message):
         polarization(velocities)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("positions", np.zeros((1, 2)), "must have shape"),
+        ("velocities", np.zeros((3, 2)), "must have shape"),
+        ("positions", np.asarray([[np.nan, 0.0], [0.0, 0.0]]), "must be finite"),
+        ("velocities", np.asarray([[np.inf, 0.0], [0.0, 0.0]]), "must be finite"),
+    ],
+)
+def test_summary_rejects_invalid_simulation_state(field, value, message):
+    sim = Boids(BoidsParams(n=2), seed=2)
+    setattr(sim, field, value)
+
+    with pytest.raises(ValueError, match=message):
+        summary(sim)

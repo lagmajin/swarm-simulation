@@ -50,6 +50,13 @@ def neighbor_counts(sim: Boids) -> np.ndarray:
 def summary(sim: Boids) -> dict[str, float]:
     """Current diagnostics of the simulation, as a flat record."""
     p = sim.params
+    expected_shape = (p.n, 2)
+    if sim.positions.shape != expected_shape or sim.velocities.shape != expected_shape:
+        raise ValueError(f"simulation positions and velocities must have shape {expected_shape}")
+    if not np.all(np.isfinite(sim.positions)) or not np.all(
+        np.isfinite(sim.velocities)
+    ):
+        raise ValueError("simulation positions and velocities must be finite")
     nn = nearest_neighbor_distances(sim.positions, p.width, p.height)
     speeds = _stable_speed(sim.velocities)
     speed_scale = float(np.max(speeds)) if len(speeds) else 0.0
