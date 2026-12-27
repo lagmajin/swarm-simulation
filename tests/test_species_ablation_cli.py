@@ -16,7 +16,10 @@ spec.loader.exec_module(module)
         ("", "comma-separated list of non-negative integers"),
         ("0,,2", "comma-separated list of non-negative integers"),
         ("0,not-an-int", "comma-separated list of non-negative integers"),
-        ("0,-2", "only non-negative integers"),
+        ("+1", "comma-separated list of non-negative integers"),
+        ("1_0", "comma-separated list of non-negative integers"),
+        (" 0x10 ", "comma-separated list of non-negative integers"),
+        ("0,-2", "comma-separated list of non-negative integers"),
     ],
 )
 def test_species_ablation_rejects_invalid_seeds_before_loading_config(

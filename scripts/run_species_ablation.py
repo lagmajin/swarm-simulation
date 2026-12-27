@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -66,6 +67,8 @@ def main() -> None:
     args = parse_args()
     seed_texts = [value.strip() for value in args.seeds.split(",")]
     if not seed_texts or any(not value for value in seed_texts):
+        raise SystemExit("--seeds must be a comma-separated list of non-negative integers")
+    if any(re.fullmatch(r"[0-9]+", value) is None for value in seed_texts):
         raise SystemExit("--seeds must be a comma-separated list of non-negative integers")
     try:
         seeds = [int(value) for value in seed_texts]
