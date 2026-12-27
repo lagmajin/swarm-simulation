@@ -99,6 +99,21 @@ def test_loader_accepts_utf8_bom_in_csv_header(tmp_path):
     np.testing.assert_allclose(data.frames[0][0][0], [1.0, 2.0])
 
 
+def test_loader_trims_whitespace_around_csv_header_names(tmp_path):
+    path = tmp_path / "spaced_header.csv"
+    path.write_text(
+        " step , time , agent_id , species , x , y , v_x , v_y \n"
+        "0,0.0,0,fly,1.0,2.0,0.5,0.0\n",
+        encoding="utf-8",
+    )
+
+    data = load_trajectory(path)
+
+    assert data.steps == [0]
+    assert data.species_by_agent == {0: "fly"}
+    np.testing.assert_allclose(data.frames[0][0][0], [1.0, 2.0])
+
+
 def test_assume_species_must_not_be_empty(tmp_path):
     path = tmp_path / "circles.csv"
     write_circle_trajectory(path, with_species=False)
@@ -259,6 +274,10 @@ def test_loader_rejects_negative_step_and_agent_id(tmp_path, row, message):
     [
         (
             "step,time,agent_id,species,x,y,x",
+            "trajectory header contains duplicate columns",
+        ),
+        (
+            "step, step ,agent_id,species,x,y",
             "trajectory header contains duplicate columns",
         ),
         (

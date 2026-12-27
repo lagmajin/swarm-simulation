@@ -91,6 +91,8 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
         fieldnames = reader.fieldnames or []
         if not fieldnames or any(not name or not name.strip() for name in fieldnames):
             raise ValueError("trajectory header contains an empty column name")
+        fieldnames = [name.strip() for name in fieldnames]
+        reader.fieldnames = fieldnames
         duplicates = sorted(
             name for name, count in Counter(fieldnames).items() if count > 1
         )
