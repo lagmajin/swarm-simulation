@@ -57,6 +57,10 @@ def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.n
                 raise ValueError(
                     f"row {row_number} has invalid integer step or agent_id"
                 ) from error
+            if str(step) != row["step"].strip() or str(agent_id) != row["agent_id"].strip():
+                raise ValueError(
+                    f"row {row_number} has invalid integer step or agent_id"
+                )
             if step < 0 or agent_id < 0:
                 raise ValueError(
                     f"row {row_number} has negative step or agent_id"

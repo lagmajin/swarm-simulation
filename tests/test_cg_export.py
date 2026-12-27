@@ -94,6 +94,14 @@ def test_write_step_obj_rejects_invalid_radius(tmp_path, radius):
             "-1,0,1,2,3,1,0,0",
             "negative step or agent_id",
         ),
+        (
+            "0.5,0,1,2,3,1,0,0",
+            "invalid integer step or agent_id",
+        ),
+        (
+            "0,2.5,1,2,3,1,0,0",
+            "invalid integer step or agent_id",
+        ),
     ],
 )
 def test_load_3d_trajectory_rejects_invalid_samples(tmp_path, rows, message):
