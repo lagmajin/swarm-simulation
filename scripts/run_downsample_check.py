@@ -22,6 +22,11 @@ import numpy as np
 from swarm_sim.calibration import load_trajectory
 
 
+def _stable_norm(vector: np.ndarray) -> float:
+    """Return a Euclidean norm without overflowing while squaring components."""
+    return float(np.hypot.reduce(np.abs(vector)))
+
+
 def summarise(data, stride: int) -> tuple[float, float, float]:
     """Return (speed_median, turn_median, turn_p95) for the given stride."""
     if isinstance(stride, bool) or not isinstance(stride, Integral) or stride <= 0:
@@ -35,19 +40,28 @@ def summarise(data, stride: int) -> tuple[float, float, float]:
             for step in steps
         ]
         velocities = [velocity for _time, velocity in samples]
-        speeds.extend(float(np.linalg.norm(velocity)) for velocity in velocities)
+        speeds.extend(_stable_norm(velocity) for velocity in velocities)
         for (first_time, first), (second_time, second) in zip(samples[:-1], samples[1:]):
-            first_speed = float(np.linalg.norm(first))
-            second_speed = float(np.linalg.norm(second))
+            first_speed = _stable_norm(first)
+            second_speed = _stable_norm(second)
             if first_speed > 1e-9 and second_speed > 1e-9:
-                cosine = float(
-                    np.dot(first, second) / (first_speed * second_speed)
-                )
+                cosine = float(np.dot(first / first_speed, second / second_speed))
                 angle = float(np.arccos(np.clip(cosine, -1.0, 1.0)))
                 elapsed = second_time - first_time
                 if elapsed > 0:
                     turns.append(angle / elapsed)
-    speed_median = float(np.median(speeds)) if speeds else float("nan")
+    if speeds:
+        speed_scale = max(speeds)
+        if not np.isfinite(speed_scale):
+            speed_median = float(np.median(speeds))
+        elif speed_scale:
+            speed_median = float(
+                np.median(np.asarray(speeds) / speed_scale) * speed_scale
+            )
+        else:
+            speed_median = 0.0
+    else:
+        speed_median = float("nan")
     if turns:
         turns_array = np.asarray(turns)
         turn_median = float(np.median(turns_array))
