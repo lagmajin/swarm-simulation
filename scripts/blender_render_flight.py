@@ -193,6 +193,48 @@ def make_material(name: str, color: tuple[float, ...], roughness: float = 0.55, 
     return material
 
 
+def make_banded_material(
+    name: str,
+    base_color: tuple[float, float, float],
+    band_color: tuple[float, float, float],
+    band_scale: float,
+    direction: str,
+    roughness: float = 0.55,
+) -> bpy.types.Material:
+    """Procedural banded/striped material driven by object coordinates.
+
+    A sine wave texture (bands along one object axis) is mapped through a
+    colour ramp between the band and base colours, with a subtle bump.
+    This is a stylised surface pattern, not a measured texture.
+    """
+    material = make_material(name, base_color, roughness=roughness)
+    nodes = material.node_tree.nodes
+    links = material.node_tree.links
+    principled = nodes["Principled BSDF"]
+    texcoord = nodes.new("ShaderNodeTexCoord")
+    wave = nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "BANDS"
+    wave.bands_direction = direction
+    wave.wave_profile = "SIN"
+    wave.inputs["Scale"].default_value = band_scale
+    if "Distortion" in wave.inputs:
+        wave.inputs["Distortion"].default_value = 0.0
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.3
+    ramp.color_ramp.elements[0].color = (*band_color, 1.0)
+    ramp.color_ramp.elements[1].position = 0.7
+    ramp.color_ramp.elements[1].color = (*base_color, 1.0)
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.08
+    bump.inputs["Distance"].default_value = 0.01
+    links.new(texcoord.outputs["Object"], wave.inputs["Vector"])
+    links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+    links.new(ramp.outputs["Color"], principled.inputs["Base Color"])
+    links.new(wave.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], principled.inputs["Normal"])
+    return material
+
+
 def clear_scene() -> None:
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
@@ -218,8 +260,22 @@ def make_species_assets(profile: SpeciesProfile) -> tuple[dict[str, bpy.types.Me
     }
     dark = tuple(component * 0.7 for component in profile.body_color)
     materials = {
-        "body": make_material(f"{prefix}_Body", profile.body_color, roughness=0.5),
-        "abdomen": make_material(f"{prefix}_Abdomen", profile.abdomen_color, roughness=0.55),
+        "body": make_banded_material(
+            f"{prefix}_Body",
+            profile.body_color,
+            profile.thorax_stripe_color,
+            profile.thorax_stripe_scale,
+            "Y",
+            roughness=0.5,
+        ),
+        "abdomen": make_banded_material(
+            f"{prefix}_Abdomen",
+            profile.abdomen_color,
+            profile.abdomen_band_color,
+            profile.abdomen_band_scale,
+            "X",
+            roughness=0.55,
+        ),
         "eye": make_material(f"{prefix}_Eyes", profile.eye_color, roughness=0.18),
         "leg": make_material(f"{prefix}_Legs", dark, roughness=0.6),
         "vein": make_material(f"{prefix}_WingVeins", (0.13, 0.14, 0.15), roughness=0.6),

@@ -16,6 +16,10 @@ def test_profiles_encode_distinct_fly_and_mosquito_archetypes():
     assert MOSQUITO.max_speed < FLY.max_speed
     assert MOSQUITO.max_turn_rate < FLY.max_turn_rate
     assert MOSQUITO.perception < FLY.perception
+    # Procedural texture hypotheses differ per species.
+    assert MOSQUITO.abdomen_band_color != FLY.abdomen_band_color
+    assert MOSQUITO.abdomen_band_scale > 0 and FLY.abdomen_band_scale > 0
+    assert MOSQUITO.thorax_stripe_color != FLY.thorax_stripe_color
 
 
 def test_assignment_modes_are_deterministic():

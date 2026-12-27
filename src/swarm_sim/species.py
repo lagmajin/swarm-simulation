@@ -41,6 +41,12 @@ class SpeciesProfile:
     eye_color: tuple[float, float, float]
     wing_color: tuple[float, float, float]
     wing_alpha: float
+    # Procedural texture hypotheses (rendering only): transverse abdomen
+    # banding and longitudinal thorax stripes.
+    abdomen_band_color: tuple[float, float, float]
+    abdomen_band_scale: float
+    thorax_stripe_color: tuple[float, float, float]
+    thorax_stripe_scale: float
     # Flight-simulation hypotheses (arbitrary simulation units).
     min_speed: float
     max_speed: float
@@ -80,6 +86,8 @@ class SpeciesProfile:
             raise ValueError("flight parameters must be positive")
         if self.min_speed > self.max_speed:
             raise ValueError("min_speed must not exceed max_speed")
+        if self.abdomen_band_scale <= 0 or self.thorax_stripe_scale <= 0:
+            raise ValueError("texture band scales must be positive")
 
 
 FLY = SpeciesProfile(
@@ -105,6 +113,10 @@ FLY = SpeciesProfile(
     eye_color=(0.25, 0.05, 0.03),
     wing_color=(0.45, 0.50, 0.55),
     wing_alpha=0.32,
+    abdomen_band_color=(0.085, 0.07, 0.05),
+    abdomen_band_scale=8.0,
+    thorax_stripe_color=(0.03, 0.03, 0.03),
+    thorax_stripe_scale=7.0,
     min_speed=0.5,
     max_speed=2.4,
     max_acceleration=0.5,
@@ -136,6 +148,10 @@ MOSQUITO = SpeciesProfile(
     eye_color=(0.02, 0.015, 0.01),
     wing_color=(0.50, 0.55, 0.60),
     wing_alpha=0.28,
+    abdomen_band_color=(0.34, 0.27, 0.17),
+    abdomen_band_scale=11.0,
+    thorax_stripe_color=(0.30, 0.22, 0.13),
+    thorax_stripe_scale=9.0,
     min_speed=0.25,
     max_speed=1.1,
     max_acceleration=0.25,
