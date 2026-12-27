@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+import swarm_sim.cg_export as cg_export
 from swarm_sim.cg_export import export_trajectory_obj, load_3d_trajectory, write_step_obj
 
 
@@ -82,6 +83,21 @@ def test_write_step_obj_preserves_sub_micro_unit_geometry(tmp_path):
     assert vertices[0, 0] == pytest.approx(2.0 * radius, rel=1e-14)
     assert vertices[2, 2] == pytest.approx(radius, rel=1e-14)
     assert np.any(vertices != 0.0)
+
+
+def test_write_step_obj_keeps_previous_file_when_atomic_replace_fails(tmp_path, monkeypatch):
+    output = tmp_path / "frame.obj"
+    output.write_text("previous frame\n", encoding="utf-8")
+
+    def fail_replace(source, destination):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(cg_export.os, "replace", fail_replace)
+    with pytest.raises(OSError, match="simulated replace failure"):
+        write_step_obj(output, [(0, np.zeros(3), np.ones(3))])
+
+    assert output.read_text(encoding="utf-8") == "previous frame\n"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["frame.obj"]
 
 
 def test_load_3d_trajectory_rejects_2d_csv(tmp_path):

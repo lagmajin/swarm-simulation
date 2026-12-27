@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import csv
 import math
+import os
+import tempfile
 from collections import Counter
 from collections import defaultdict
 from numbers import Integral, Real
@@ -26,6 +28,30 @@ _OCTAHEDRON_FACES = (
     (1, 3, 5),
     (0, 1, 5),
 )
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    """Replace a text file atomically, leaving any prior file intact on error."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.ndarray]]]:
@@ -142,8 +168,7 @@ def write_step_obj(path: Path, agents: list[tuple[int, np.ndarray, np.ndarray]],
         or radius <= 0
     ):
         raise ValueError("radius must be finite and positive")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_step_obj_text(agents, radius), encoding="utf-8")
+    _atomic_write_text(path, _step_obj_text(agents, radius))
 
 
 def _step_obj_text(
@@ -198,5 +223,5 @@ def export_trajectory_obj(trajectory: Path, output_dir: Path, radius: float = 0.
     ]
     output_dir.mkdir(parents=True, exist_ok=True)
     for output, text in outputs:
-        output.write_text(text, encoding="utf-8")
+        _atomic_write_text(output, text)
     return [output for output, _ in outputs]
