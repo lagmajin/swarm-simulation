@@ -74,7 +74,7 @@ class FlightParams:
             if isinstance(value, (int, float, np.integer, np.floating)):
                 if not np.isfinite(value):
                     raise ValueError(f"{name} must be finite")
-            elif isinstance(value, tuple):
+            elif isinstance(value, (tuple, list)):
                 for component in value:
                     if isinstance(component, bool):
                         raise ValueError(f"{name} values must be numeric, not boolean")
@@ -90,12 +90,16 @@ class FlightParams:
             raise ValueError("boundary must be 'reflect', 'wrap', or 'open'")
         if self.world_size is None:
             object.__setattr__(self, "world_size", (50.0,) * self.dimensions)
+        if not isinstance(self.world_size, (tuple, list)):
+            raise ValueError("world_size must be a sequence of numeric values")
         if len(self.world_size) != self.dimensions or any(x <= 0 for x in self.world_size):
             raise ValueError("world_size must contain one positive value per dimension")
-        if self.target is not None and len(self.target) != self.dimensions:
-            raise ValueError("target must contain one value per dimension")
-        if self.wind is not None and len(self.wind) != self.dimensions:
-            raise ValueError("wind must contain one value per dimension")
+        for name in ("target", "wind"):
+            vector = getattr(self, name)
+            if vector is not None and not isinstance(vector, (tuple, list)):
+                raise ValueError(f"{name} must be a sequence of numeric values")
+            if vector is not None and len(vector) != self.dimensions:
+                raise ValueError(f"{name} must contain one value per dimension")
         if self.perception <= 0 or self.separation_radius <= 0:
             raise ValueError("perception and separation_radius must be positive")
         if self.perception_scale <= 0:

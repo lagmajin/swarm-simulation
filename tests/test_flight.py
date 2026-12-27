@@ -362,6 +362,15 @@ def test_flight_params_rejects_nonnumeric_tuple_components(field, value):
         FlightParams(**{field: value})
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("world_size", 50.0), ("target", 1.0), ("wind", "north")],
+)
+def test_flight_params_rejects_non_sequence_vectors(field, value):
+    with pytest.raises(ValueError, match=f"{field} must be a sequence"):
+        FlightParams(**{field: value})
+
+
 def test_waypoint_speed_matches_radius_times_angular_speed():
     sim = FlightSimulation(
         FlightParams(
