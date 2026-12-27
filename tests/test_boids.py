@@ -24,6 +24,15 @@ def test_pairwise_deltas_uses_shortest_torus_offset():
     np.testing.assert_allclose(delta[0, 0], [0.0, 0.0])
 
 
+def test_pairwise_deltas_are_antisymmetric_at_half_world_ties():
+    positions = np.asarray([[0.0, 0.0], [5.0, 5.0]])
+
+    delta = pairwise_deltas(positions, width=10.0, height=10.0)
+
+    np.testing.assert_array_equal(delta[0, 1], [5.0, 5.0])
+    np.testing.assert_array_equal(delta[1, 0], [-5.0, -5.0])
+
+
 def test_pairwise_deltas_handles_large_finite_positions_without_overflow():
     positions = np.asarray([[1e308, -1e308], [-1e308, 1e308]])
 

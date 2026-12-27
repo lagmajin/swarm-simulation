@@ -24,6 +24,15 @@ def test_wrap_pairwise_delta_uses_shortest_offset_in_3d():
     np.testing.assert_allclose(delta[0, 1], [-2.0, 0.0, 0.0])
 
 
+def test_wrapped_pairwise_deltas_are_antisymmetric_at_half_world_ties():
+    positions = np.asarray([[0.0, 0.0], [5.0, 5.0]])
+
+    delta = pairwise_deltas(positions, (10.0, 10.0), wrap=True)
+
+    np.testing.assert_array_equal(delta[0, 1], [5.0, 5.0])
+    np.testing.assert_array_equal(delta[1, 0], [-5.0, -5.0])
+
+
 def test_wrap_pairwise_delta_handles_large_finite_coordinates():
     points = np.asarray([[1e308, -1e308], [-1e308, 1e308]])
 

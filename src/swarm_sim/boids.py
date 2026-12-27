@@ -36,7 +36,16 @@ def pairwise_deltas(positions: np.ndarray, width: float, height: float) -> np.nd
     wrapped = np.remainder(positions, size)
     delta = wrapped[None, :, :] - wrapped[:, None, :]
     delta = np.remainder(delta, size)
-    return np.where(delta >= size / 2.0, delta - size, delta)
+    half = size / 2.0
+    indices = np.arange(len(positions))
+    tie_direction = np.where(
+        indices[None, :] > indices[:, None], 1.0, -1.0
+    )[:, :, None]
+    return np.where(
+        delta == half,
+        half * tie_direction,
+        np.where(delta > half, delta - size, delta),
+    )
 
 
 @dataclass(frozen=True)
