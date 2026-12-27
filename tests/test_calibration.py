@@ -309,6 +309,7 @@ def test_rate_estimates_use_each_agents_actual_elapsed_time(tmp_path):
         ({"max_agents_nn": -1}, "max_agents_nn must be a non-negative integer"),
         ({"max_agents_nn": 2.5}, "max_agents_nn must be a non-negative integer"),
         ({"max_agents_nn": False}, "max_agents_nn must be a non-negative integer"),
+        ({"wrap": True}, "world_size is required when wrap is enabled"),
         ({"wrap": True, "world_size": (10.0,)}, "world_size must have 2 values"),
         ({"wrap": True, "world_size": (10.0, 0.0)}, "finite and positive"),
         ({"wrap": True, "world_size": (10.0, float("inf"))}, "finite and positive"),

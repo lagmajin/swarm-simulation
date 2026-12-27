@@ -229,7 +229,9 @@ def estimate_species_stats(
     ):
         if isinstance(value, bool) or not isinstance(value, Integral) or value < 0:
             raise ValueError(f"{name} must be a non-negative integer")
-    if wrap and world_size is not None:
+    if wrap and world_size is None:
+        raise ValueError("world_size is required when wrap is enabled")
+    if wrap:
         if len(world_size) != data.dimensions:
             raise ValueError(
                 f"world_size must have {data.dimensions} values for this trajectory"
