@@ -45,6 +45,34 @@ def test_conversion_produces_loadable_nonoverlapping_trajectories(tmp_path):
     assert stats["fly"]["speed_mean"] > 0.9
 
 
+def test_conversion_keeps_times_increasing_when_snippet_sampling_rates_differ(
+    tmp_path,
+):
+    slow = tmp_path / "slow.csv"
+    fast = tmp_path / "fast.csv"
+    slow_rows = ["x,y,z,xvel,yvel,zvel,time,frame"]
+    for frame in range(12):
+        slow_rows.append(
+            f"0,0,0,1,0,0,{frame * 100:.1f},{frame}"
+        )
+    slow.write_text("\n".join(slow_rows) + "\n", encoding="utf-8")
+    fast.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame\n"
+        "0,0,0,1,0,0,0,0\n"
+        "0.01,0,0,1,0,0,0.01,1\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "mixed_dt.csv"
+
+    module.convert_files([slow, fast], output)
+    data = load_trajectory(output)
+
+    assert all(
+        data.times[step] > data.times[previous]
+        for previous, step in zip(data.steps, data.steps[1:])
+    )
+
+
 @pytest.mark.parametrize(
     ("row", "message"),
     [

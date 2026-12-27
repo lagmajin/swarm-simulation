@@ -154,6 +154,7 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
         raise ValueError("at least one source trajectory row is required")
     rows_written = 0
     step_offset = 0
+    last_global_time: float | None = None
     file_info: list[dict[str, object]] = []
     with output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
@@ -172,11 +173,14 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
             local_steps = (frames - first_frame).astype(int)
             time_offset = step_offset * dt
             base_time = float(times[np.argmin(frames)])
+            if last_global_time is not None:
+                time_offset = max(time_offset, last_global_time + dt)
             for row, local_step in zip(source_rows, local_steps):
+                global_time = (row["time"] - base_time) + time_offset
                 writer.writerow(
                     [
                         int(local_step + step_offset),
-                        (row["time"] - base_time) + time_offset,
+                        global_time,
                         agent_id,
                         species,
                         row["x"],
@@ -188,6 +192,7 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
                     ]
                 )
                 rows_written += 1
+                last_global_time = global_time
             file_info.append(
                 {
                     "file": path.name,
