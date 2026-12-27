@@ -24,6 +24,7 @@ class FlightParams:
     world_size: tuple[float, ...] | None = None
     boundary: str = "reflect"
     perception: float = 8.0
+    perception_scale: float = 1.0
     separation_radius: float = 2.0
     min_speed: float = 0.4
     max_speed: float = 2.0
@@ -78,6 +79,8 @@ class FlightParams:
             raise ValueError("wind must contain one value per dimension")
         if self.perception <= 0 or self.separation_radius <= 0:
             raise ValueError("perception and separation_radius must be positive")
+        if self.perception_scale <= 0:
+            raise ValueError("perception_scale must be positive")
         if not 0 <= self.min_speed <= self.max_speed:
             raise ValueError("require 0 <= min_speed <= max_speed")
         if self.max_acceleration <= 0 or self.max_turn_rate <= 0 or self.dt <= 0:
@@ -170,6 +173,7 @@ class FlightSimulation:
             self.max_turn_rates = np.full(p.n, p.max_turn_rate)
             self.perceptions = np.full(p.n, p.perception)
             self.separation_radii = np.full(p.n, p.separation_radius)
+        self.perceptions = self.perceptions * p.perception_scale
 
     def _init_leader_parameters(self) -> None:
         p = self.params

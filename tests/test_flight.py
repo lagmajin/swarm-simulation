@@ -267,6 +267,16 @@ def test_invalid_leader_params_raise():
         FlightParams(leader_enabled=True, leader_waypoint_speed=-1.0)
 
 
+def test_perception_scale_multiplies_per_agent_perceptions():
+    plain = FlightSimulation(FlightParams(n=10, dimensions=2), seed=1)
+    scaled = FlightSimulation(
+        FlightParams(n=10, dimensions=2, perception_scale=2.0), seed=1
+    )
+    np.testing.assert_allclose(scaled.perceptions, plain.perceptions * 2.0)
+    with pytest.raises(ValueError):
+        FlightParams(perception_scale=0.0)
+
+
 def test_invalid_dimensions_and_boundary_raise():
     with pytest.raises(ValueError):
         FlightParams(dimensions=4)
