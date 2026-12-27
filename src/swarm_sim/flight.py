@@ -121,7 +121,11 @@ class FlightParams:
             if isinstance(value, (int, float, np.integer, np.floating)):
                 if not np.isfinite(value):
                     raise ValueError(f"{name} must be finite")
-        if self.boundary not in {"reflect", "wrap", "open"}:
+        if not isinstance(self.boundary, str) or self.boundary not in {
+            "reflect",
+            "wrap",
+            "open",
+        }:
             raise ValueError("boundary must be 'reflect', 'wrap', or 'open'")
         if self.perception <= 0 or self.separation_radius <= 0:
             raise ValueError("perception and separation_radius must be positive")
@@ -143,7 +147,10 @@ class FlightParams:
             )
         ):
             raise ValueError("steering weights must be non-negative")
-        if self.species_mode not in {"uniform", "mixed"}:
+        if not isinstance(self.species_mode, str) or self.species_mode not in {
+            "uniform",
+            "mixed",
+        }:
             raise ValueError("species_mode must be 'uniform' or 'mixed'")
         if not 0.0 <= self.mosquito_fraction <= 1.0:
             raise ValueError("mosquito_fraction must be in [0, 1]")

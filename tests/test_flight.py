@@ -501,6 +501,20 @@ def test_invalid_dimensions_and_boundary_raise():
 
 
 @pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("boundary", 1, "boundary must be"),
+        ("boundary", None, "boundary must be"),
+        ("species_mode", 1, "species_mode must be"),
+        ("species_mode", None, "species_mode must be"),
+    ],
+)
+def test_flight_params_rejects_non_string_modes(field, value, message):
+    with pytest.raises(ValueError, match=message):
+        FlightParams(**{field: value})
+
+
+@pytest.mark.parametrize(
     ("kwargs", "message"),
     [
         ({"dt": float("nan")}, "dt must be finite"),
