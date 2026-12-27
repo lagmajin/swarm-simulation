@@ -56,8 +56,9 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
         sim.step()
         history.append(sim.metrics())
         spreads.append(mean_spatial_spread(sim.positions, params))
-    tail = history[max(0, len(history) // 2):]
-    tail_spreads = spreads[max(0, len(spreads) // 2):]
+    tail_start_step = max(0, len(history) // 2)
+    tail = history[tail_start_step:]
+    tail_spreads = spreads[max(0, tail_start_step - 1):]
 
     def tail_mean(key: str) -> float:
         values = [row[key] for row in tail if np.isfinite(row[key])]

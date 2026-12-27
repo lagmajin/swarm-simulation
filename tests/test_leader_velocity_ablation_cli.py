@@ -65,3 +65,39 @@ def test_leader_velocity_ablation_rejects_invalid_run_sizes_before_loading_confi
 
     with pytest.raises(SystemExit, match=message):
         module.main()
+
+
+def test_leader_velocity_ablation_spread_tail_matches_metric_tail(monkeypatch):
+    class StepSimulation:
+        def __init__(self, params, seed):
+            self.params = params
+            self.seed = seed
+            self.step_index = 0
+            self.positions = [0.0]
+
+        def metrics(self):
+            value = float(self.step_index)
+            return {
+                "follower_leader_velocity_alignment": value,
+                "follower_waypoint_velocity_alignment": value,
+                "leader_reach_fraction": value,
+                "polarization": value,
+                "mean_speed": value,
+                "mean_nearest_distance": value,
+            }
+
+        def step(self):
+            self.step_index += 1
+            self.positions = [float(self.step_index)]
+
+    monkeypatch.setattr(module, "FlightSimulation", StepSimulation)
+    monkeypatch.setattr(
+        module,
+        "mean_spatial_spread",
+        lambda positions, _params: positions[0],
+    )
+
+    summary = module.run_condition(params=object(), seed=0, steps=4)
+
+    assert summary["mean_speed_tail"] == pytest.approx(3.0)
+    assert summary["spread_tail"] == pytest.approx(3.0)
