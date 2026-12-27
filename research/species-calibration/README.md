@@ -56,9 +56,21 @@ python scripts/run_downsample_check.py --trajectory results/external-vanbreugel/
 python scripts/run_downsample_check.py --trajectory results/external-mosquito/converted_mosquito.csv
 ```
 
-fly: speed_median は 0.257 で安定（間引きでほぼ不変）、turn_p95 は間引きで減少（18.11 → 16.94 for stride=10）、旋回率は間引きで過小評価される。
+fly（stride 1/5/10/20）:
 
-mosquito: speed_median は 0.537 → 0.531 とほぼ不変、turn_p95 は間引きで減少（93.41 → 11.36 for stride=20）、旋回率は間引きで過小評価される。
+- stride=1 (100 Hz): speed_median=0.257, turn_median=3.66, turn_p95=18.11
+- stride=5 (20 Hz): speed_median=0.257, turn_median=3.29, turn_p95=18.03
+- stride=10 (10 Hz): speed_median=0.256, turn_median=3.12, turn_p95=16.94
+- stride=20 (5 Hz): speed_median=0.256, turn_median=2.81, turn_p95=11.26
+
+mosquito（同 stride）:
+
+- stride=1 (100 Hz): speed_median=0.537, turn_median=12.58, turn_p95=93.41
+- stride=5 (20 Hz): speed_median=0.534, turn_median=6.24, turn_p95=38.11
+- stride=10 (10 Hz): speed_median=0.532, turn_median=5.16, turn_p95=23.76
+- stride=20 (5 Hz): speed_median=0.531, turn_median=3.26, turn_p95=11.36
+
+速度中央値は両データでほぼ不変、turn_p95 は間引きで減少（旋回率は間引きで過小評価される）。
 
 したがって、実測データは現在の種別プロファイルの上限を支持しない。
 プロファイルは仮説のままで、較正は未反映（プロファイル更新は今後の課題）。
