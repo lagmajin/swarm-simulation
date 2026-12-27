@@ -62,3 +62,14 @@ def test_source_parser_rejects_non_finite_values_and_fractional_frames(
 
     with pytest.raises(ValueError, match=message):
         module.read_source(source)
+
+
+def test_conversion_rejects_output_equal_to_source_without_truncating_it(tmp_path):
+    source = tmp_path / "source.csv"
+    write_source(source, 10)
+    original = source.read_bytes()
+
+    with pytest.raises(ValueError, match="output path must be different"):
+        module.convert_files([source], source)
+
+    assert source.read_bytes() == original

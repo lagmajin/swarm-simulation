@@ -88,6 +88,10 @@ def read_source(path: Path) -> list[dict[str, float]]:
 
 def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict:
     """Convert source files to the calibration schema; return provenance."""
+    output = Path(output)
+    resolved_output = output.resolve()
+    if any(Path(path).resolve() == resolved_output for path in paths):
+        raise ValueError("output path must be different from every source CSV")
     rows_written = 0
     step_offset = 0
     file_info: list[dict[str, object]] = []
