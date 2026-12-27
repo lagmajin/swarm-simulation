@@ -72,3 +72,25 @@ def test_downsample_cli_rejects_empty_or_invalid_list_before_loading(
     )
     with pytest.raises(SystemExit, match="stride"):
         module.main()
+
+
+def test_downsample_cli_reports_frequency_from_trajectory_dt(tmp_path, monkeypatch, capsys):
+    trajectory = tmp_path / "slow_sampling.csv"
+    trajectory.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n"
+        "0,0.0,0,fly,0,0,1,0\n"
+        "1,0.1,0,fly,0.1,0,1,0\n"
+        "2,0.2,0,fly,0.2,0,1,0\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(strides="1,2", trajectory=trajectory),
+    )
+
+    module.main()
+
+    output = capsys.readouterr().out
+    assert "stride=1 (10 Hz nominal)" in output
+    assert "stride=2 (5 Hz nominal)" in output

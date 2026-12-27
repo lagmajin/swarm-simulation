@@ -89,8 +89,9 @@ def main() -> None:
     data = load_trajectory(args.trajectory)
     for stride in strides:
         speed_median, turn_median, turn_p95 = summarise(data, stride)
+        nominal_hz = 1.0 / (data.dt * stride)
         print(
-            f"stride={stride} ({100 / stride:.0f} Hz): "
+            f"stride={stride} ({nominal_hz:.0f} Hz nominal): "
             f"speed_median={speed_median:.3f} turn_median={turn_median:.2f} "
             f"turn_p95={turn_p95:.2f}"
         )
