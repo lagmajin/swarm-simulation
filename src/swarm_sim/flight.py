@@ -64,6 +64,16 @@ class FlightParams:
     leader_waypoint_speed: float = 0.2
 
     def __post_init__(self) -> None:
+        for name, value in self.__dict__.items():
+            if isinstance(value, (int, float, np.integer, np.floating)):
+                if not np.isfinite(value):
+                    raise ValueError(f"{name} must be finite")
+            elif isinstance(value, tuple) and any(
+                isinstance(component, (int, float, np.integer, np.floating))
+                and not np.isfinite(component)
+                for component in value
+            ):
+                raise ValueError(f"{name} values must be finite")
         if self.dimensions not in (2, 3):
             raise ValueError("dimensions must be 2 or 3")
         if self.n < 1:

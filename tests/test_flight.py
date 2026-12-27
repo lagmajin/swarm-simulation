@@ -420,3 +420,18 @@ def test_invalid_dimensions_and_boundary_raise():
         FlightParams(dimensions=4)
     with pytest.raises(ValueError):
         FlightParams(boundary="teleport")
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"dt": float("nan")}, "dt must be finite"),
+        ({"noise": float("inf")}, "noise must be finite"),
+        ({"world_size": (20.0, float("nan"))}, "world_size values must be finite"),
+        ({"target": (0.0, float("inf"))}, "target values must be finite"),
+        ({"wind": (float("-inf"), 0.0)}, "wind values must be finite"),
+    ],
+)
+def test_flight_params_reject_nonfinite_numeric_values(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        FlightParams(**kwargs)
