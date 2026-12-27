@@ -47,17 +47,26 @@ def _draw(
     velocities: np.ndarray,
     params: BoidsParams,
 ) -> None:
-    speed = np.hypot.reduce(np.abs(velocities), axis=1)
-    moving = speed > 0
+    component_scale = np.max(np.abs(velocities), axis=1)
+    moving = component_scale > 0
     if np.any(moving):
-        heading = velocities[moving] / speed[moving, None]
+        scaled_velocity = velocities[moving] / component_scale[moving, None]
+        scaled_speed = np.hypot.reduce(np.abs(scaled_velocity), axis=1)
+        heading = scaled_velocity / scaled_speed[:, None]
+        color_speed = (
+            np.minimum(
+                component_scale[moving],
+                params.max_speed / scaled_speed,
+            )
+            * scaled_speed
+        )
         arrow = heading * (params.perception * 0.35)
         ax.quiver(
             positions[moving, 0],
             positions[moving, 1],
             arrow[:, 0],
             arrow[:, 1],
-            speed[moving],
+            color_speed,
             cmap="viridis",
             clim=(params.min_speed, params.max_speed),
             pivot="middle",

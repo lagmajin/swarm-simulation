@@ -346,12 +346,14 @@ def test_draw_preserves_heading_for_large_finite_velocities():
     fig, ax = viz.plt.subplots()
     try:
         positions = np.asarray([[1.0, 2.0], [3.0, 4.0]])
-        velocities = np.asarray([[1e200, 0.0], [0.0, 1e200]])
+        velocities = np.asarray([[1.7e308, 1.7e308], [0.0, -1.7e308]])
 
         viz._draw(ax, positions, velocities, BoidsParams(n=2))
 
         quiver = ax.collections[0]
-        assert quiver.U == pytest.approx([2.8, 0.0])
-        assert quiver.V == pytest.approx([0.0, 2.8])
+        assert quiver.U == pytest.approx([2.8 / np.sqrt(2.0), 0.0])
+        assert quiver.V == pytest.approx([2.8 / np.sqrt(2.0), -2.8])
+        assert np.all(np.isfinite(quiver.get_array()))
+        assert np.all(quiver.get_array() <= BoidsParams(n=2).max_speed)
     finally:
         viz.plt.close(fig)
