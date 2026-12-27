@@ -64,9 +64,19 @@ def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, floa
 
 def main() -> None:
     args = parse_args()
-    seeds = [int(value) for value in args.seeds.split(",") if value.strip()]
-    if args.steps < 0 or not seeds:
-        raise SystemExit("--steps must be non-negative and at least one seed is required")
+    seed_texts = [value.strip() for value in args.seeds.split(",")]
+    if not seed_texts or any(not value for value in seed_texts):
+        raise SystemExit("--seeds must be a comma-separated list of non-negative integers")
+    try:
+        seeds = [int(value) for value in seed_texts]
+    except ValueError as error:
+        raise SystemExit(
+            "--seeds must be a comma-separated list of non-negative integers"
+        ) from error
+    if any(seed < 0 for seed in seeds):
+        raise SystemExit("--seeds must contain only non-negative integers")
+    if args.steps < 0:
+        raise SystemExit("--steps must be non-negative")
     base = FlightParams(**json.loads(args.config.read_text(encoding="utf-8")))
     if args.n is not None:
         base = replace(base, n=args.n)
