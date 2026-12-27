@@ -84,7 +84,7 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
     frames: dict[int, Frame] = defaultdict(dict)
     times: dict[int, float] = {}
     species_by_agent: dict[int, str] = {}
-    with path.open(newline="", encoding="utf-8") as handle:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         fieldnames = reader.fieldnames or []
         if not fieldnames or any(not name or not name.strip() for name in fieldnames):
