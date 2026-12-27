@@ -30,6 +30,16 @@ def test_assignment_modes_are_deterministic():
     assert "fly" in mixed and "mosquito" in mixed
 
 
+def test_species_profile_freezes_mutable_vector_inputs():
+    body_color = list(FLY.body_color)
+    profile = SpeciesProfile(**{**FLY.__dict__, "body_color": body_color})
+
+    body_color[0] = 0.99
+
+    assert profile.body_color == FLY.body_color
+    assert isinstance(profile.body_color, tuple)
+
+
 def test_invalid_species_arguments_raise():
     with pytest.raises(ValueError):
         assign_species(1, mode="bee")

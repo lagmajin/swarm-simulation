@@ -75,6 +75,10 @@ class SpeciesProfile:
             "eye_offset",
             *color_fields,
         )
+        for name in vector_fields:
+            value = getattr(self, name)
+            if isinstance(value, list):
+                object.__setattr__(self, name, tuple(value))
         for name, value in self.__dict__.items():
             if name == "name":
                 continue
