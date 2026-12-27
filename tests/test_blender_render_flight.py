@@ -440,6 +440,22 @@ def test_swarm_trajectory_rejects_unknown_recorded_species(tmp_path, monkeypatch
         module.load_trajectory(path)
 
 
+def test_swarm_trajectory_rejects_unknown_recorded_role(tmp_path, monkeypatch):
+    module = load_blender_script(monkeypatch)
+    path = tmp_path / "trajectory.csv"
+    path.write_text(
+        "step,time,agent_id,role,x,y,z,v_x,v_y,v_z\n"
+        "0,0.0,1,supervisor,1,2,3,4,5,6\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="trajectory row 2 has unknown role 'supervisor'",
+    ):
+        module.load_trajectory(path)
+
+
 def test_swarm_trajectory_rejects_duplicate_agent_in_a_frame(tmp_path, monkeypatch):
     module = load_blender_script(monkeypatch)
     path = tmp_path / "trajectory.csv"

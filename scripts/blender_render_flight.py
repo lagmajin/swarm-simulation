@@ -34,6 +34,7 @@ from swarm_sim.species import PROFILES, SpeciesProfile, assign_species  # noqa: 
 
 SCALE = 0.12
 CENTER = Vector((25.0, 25.0, 12.0))
+VALID_ROLES = frozenset({"none", "follower", "leader", "removed_leader"})
 
 
 def parse_args() -> argparse.Namespace:
@@ -256,12 +257,18 @@ def load_trajectory(path: Path) -> dict[int, list[dict]]:
                     f"trajectory row {row_number} has unknown species {species!r}; "
                     f"expected one of {sorted(PROFILES)}"
                 )
+            role = (row.get("role") or "").strip() or None
+            if role is not None and role not in VALID_ROLES:
+                raise ValueError(
+                    f"trajectory row {row_number} has unknown role {role!r}; "
+                    f"expected one of {sorted(VALID_ROLES)}"
+                )
             grouped[step].append(
                 {
                     "time": time,
                     "id": agent_id,
                     "species": species,
-                    "role": (row.get("role") or "").strip() or None,
+                    "role": role,
                     "pos": Vector(
                         tuple(
                             _finite_float(row, field, row_number, "trajectory")
