@@ -187,6 +187,27 @@ def validate_still_steps(still_steps: list[int] | None, selected_steps: list[int
         )
 
 
+def validate_agent_frame_coverage(
+    steps: list[int], frames: dict[int, list[dict]], agent_limit: int
+) -> None:
+    if not steps:
+        return
+    agent_ids = sorted({row["id"] for step in steps for row in frames[step]})[
+        :agent_limit
+    ]
+    for step in steps:
+        present = {row["id"] for row in frames[step]}
+        missing = [agent_id for agent_id in agent_ids if agent_id not in present]
+        if missing:
+            preview = ", ".join(str(agent_id) for agent_id in missing[:5])
+            if len(missing) > 5:
+                preview += ", ..."
+            raise ValueError(
+                f"trajectory step {step} is missing {len(missing)} selected "
+                f"agent(s): {preview}"
+            )
+
+
 def load_trajectory(path: Path) -> dict[int, list[dict]]:
     grouped: dict[int, list[dict]] = defaultdict(list)
     frame_times: dict[int, float] = {}
@@ -674,6 +695,7 @@ def main() -> None:
     if not steps:
         raise SystemExit("no trajectory steps in requested range")
     validate_still_steps(still_steps, steps)
+    validate_agent_frame_coverage(steps, data, args.agents)
 
     clear_scene()
     setup_scene(args.width, args.height, args.camera_scale)

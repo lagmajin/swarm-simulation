@@ -104,6 +104,30 @@ def test_blender_stills_accept_valid_selected_steps(monkeypatch):
     module.validate_still_steps(still_steps, [2, 3, 5])
 
 
+def test_agent_frame_coverage_rejects_missing_selected_sample(monkeypatch):
+    module = load_blender_script(monkeypatch)
+    frames = {
+        0: [{"id": 1}, {"id": 2}],
+        1: [{"id": 1}],
+    }
+
+    with pytest.raises(
+        ValueError,
+        match="trajectory step 1 is missing 1 selected agent\\(s\\): 2",
+    ):
+        module.validate_agent_frame_coverage([0, 1], frames, agent_limit=2)
+
+
+def test_agent_frame_coverage_accepts_complete_selected_tracks(monkeypatch):
+    module = load_blender_script(monkeypatch)
+    frames = {
+        0: [{"id": 1}, {"id": 2}],
+        1: [{"id": 2}, {"id": 1}],
+    }
+
+    module.validate_agent_frame_coverage([0, 1], frames, agent_limit=2)
+
+
 def test_predator_trajectory_rejects_duplicate_steps(tmp_path, monkeypatch):
     module = load_blender_script(monkeypatch)
     path = tmp_path / "predator.csv"
