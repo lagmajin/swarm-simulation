@@ -154,3 +154,26 @@ def test_summary_rejects_invalid_simulation_state(field, value, message):
 
     with pytest.raises(ValueError, match=message):
         summary(sim)
+
+
+@pytest.mark.parametrize("params", [1, {}, "boids", object()])
+def test_boids_constructor_rejects_invalid_params_type(params):
+    with pytest.raises(ValueError, match="params must be a BoidsParams instance or None"):
+        Boids(params=params)
+
+
+@pytest.mark.parametrize("seed", [1.5, True, "7"])
+def test_boids_constructor_rejects_non_integer_seed(seed):
+    with pytest.raises(ValueError, match="seed must be an integer or None"):
+        Boids(seed=seed)
+
+
+def test_boids_constructor_rejects_negative_seed():
+    with pytest.raises(ValueError, match="seed must be non-negative"):
+        Boids(seed=-1)
+
+
+def test_boids_constructor_accepts_numpy_integer_seed():
+    sim = Boids(seed=np.int64(7))
+
+    assert sim.rng.bit_generator is not None

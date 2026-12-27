@@ -97,7 +97,15 @@ class Boids:
     """
 
     def __init__(self, params: BoidsParams | None = None, seed: int | None = None) -> None:
-        self.params = params or BoidsParams()
+        if params is not None and not isinstance(params, BoidsParams):
+            raise ValueError("params must be a BoidsParams instance or None")
+        if seed is not None and (
+            isinstance(seed, bool) or not isinstance(seed, (int, np.integer))
+        ):
+            raise ValueError("seed must be an integer or None")
+        if seed is not None and seed < 0:
+            raise ValueError("seed must be non-negative")
+        self.params = params if params is not None else BoidsParams()
         self.rng = np.random.default_rng(seed)
         self.steps = 0
         p = self.params
