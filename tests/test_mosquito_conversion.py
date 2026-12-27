@@ -79,3 +79,20 @@ def test_regular_dt_filter_keeps_only_uniform_agents(tmp_path):
     assert provenance["regular_dt_seconds"] == pytest.approx(0.01)
     data = load_trajectory(str(output))
     assert set(data.species_by_agent) == {0}
+
+
+@pytest.mark.parametrize("regular_dt", [0.0, -0.01, float("nan"), float("inf")])
+def test_regular_dt_requires_finite_positive_interval(tmp_path, regular_dt):
+    source = tmp_path / "mosquito.csv"
+    write_source(source)
+    with pytest.raises(ValueError, match="finite positive"):
+        module.convert_source(tmp_path / "mosquito.csv", tmp_path / "out.csv", regular_dt=regular_dt)
+
+
+def test_regular_dt_no_match_fails_without_writing_empty_csv(tmp_path):
+    source = tmp_path / "mosquito.csv"
+    write_source(source)
+    output = tmp_path / "empty.csv"
+    with pytest.raises(ValueError, match="no agents"):
+        module.convert_source(source, output, regular_dt=0.02)
+    assert not output.exists()

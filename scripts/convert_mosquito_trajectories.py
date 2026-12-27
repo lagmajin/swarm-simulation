@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -78,6 +79,8 @@ def convert_source(
     When ``regular_dt`` is given, only agents whose consecutive sample
     intervals are all equal to ``regular_dt`` (seconds) are kept.
     """
+    if regular_dt is not None and (not math.isfinite(regular_dt) or regular_dt <= 0):
+        raise ValueError("regular_dt must be a finite positive number")
     records = parse_source(path)
     if not records:
         raise ValueError(f"{path.name}: no rows")
@@ -97,9 +100,13 @@ def convert_source(
             if all(
                 abs((items[index + 1][0] - items[index][0]).total_seconds() - regular_dt) < 1e-6
                 for index in range(len(items) - 1)
-            ):
+            ) and len(items) >= 2:
                 filtered[agent_id] = items
         per_agent = filtered
+        if not per_agent:
+            raise ValueError(
+                f"no agents have at least two consecutive samples at {regular_dt:g} s"
+            )
 
     # Derive per-sample velocities from successive positions of the same
     # agent.  The last sample of each agent has no successor and keeps a
