@@ -97,7 +97,15 @@ def mean_spatial_spread(positions: np.ndarray, params: FlightParams) -> float:
         )
         spread = scale * np.sqrt(np.mean(scaled * scaled, axis=0))
     else:
-        spread = np.std(positions, axis=0)
+        axis_scale = np.max(np.abs(positions), axis=0)
+        scaled_positions = np.divide(
+            positions,
+            axis_scale,
+            out=np.zeros_like(positions),
+            where=axis_scale > 0.0,
+        )
+        with np.errstate(over="ignore"):
+            spread = np.std(scaled_positions, axis=0) * axis_scale
     axis_scale = float(np.max(np.abs(spread)))
     if axis_scale == 0.0:
         return 0.0

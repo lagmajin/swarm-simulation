@@ -67,6 +67,22 @@ def test_mean_spatial_spread_preserves_linear_behavior_without_wrap():
     assert spread == pytest.approx(2.0)
 
 
+def test_open_spatial_spread_avoids_overflow_from_large_coordinate_offsets():
+    params = FlightParams(
+        n=2,
+        dimensions=2,
+        world_size=(10.0, 10.0),
+        boundary="open",
+    )
+    positions = np.asarray([[1.0e308, 0.0], [1.1e308, 0.0]])
+
+    with np.errstate(over="raise", invalid="raise"):
+        spread = mean_spatial_spread(positions, params)
+
+    assert np.isfinite(spread)
+    assert spread == pytest.approx(2.5e306, rel=1e-12)
+
+
 def test_wrap_pairwise_delta_handles_large_finite_coordinates():
     points = np.asarray([[1e308, -1e308], [-1e308, 1e308]])
 
