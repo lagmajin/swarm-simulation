@@ -8,6 +8,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_size_bootstrap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_gap_correlation.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_scaling.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_weighted_gap_bootstrap.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_null_spread_bootstrap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -257,4 +258,13 @@ end
         [0.2], [0.1], [0.4], [0.2])
     @test_throws ArgumentError VicsekWeightedGapBootstrap.paired_weighting_gap_difference(
         [0.2,NaN], [0.1,0.1], [0.4,0.5], [0.2,0.2])
+end
+
+@testset "Vicsek permutation null-spread bootstrap" begin
+    result = VicsekNullSpreadBootstrap.paired_null_spread_difference(
+        [0.4,0.5,0.6], [0.1,0.2,0.3]; replicates=200, seed=23)
+    @test result.mean_difference ≈ 0.3
+    @test result.lower ≈ 0.3
+    @test result.upper ≈ 0.3
+    @test result.replicates == 200
 end

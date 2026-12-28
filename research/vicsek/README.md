@@ -860,6 +860,12 @@ noise 1.85の追加seed 280–289を含め、seed 270–289の20本で再bootstr
 
 前回と独立した10 seedでも同じ比較を実施。N=1200では4 scale全て正側（1r 0.019 [0.007, 0.031]、8r 0.049 [0.027, 0.071]）、N=2400でも全scale正側（1r 0.038 [0.029, 0.047]、8r 0.049 [0.029, 0.067]）。N=600は1r/4rが正側だが、2r/8rは区間が0をまたいだ。従って「粒子重みでsize-gapが増える差は大きい系で見えやすい」というパターンは新seedでもおおむね再現。ただしN=600のscale依存と小標本の限界は残り、多重な探索区間を確証的検定として扱わない。
 
+### permutation null spreadのsize依存（seed 300–314）
+
+同じ15 matched seedについて、各snapshotの200 permutationから得たnull SDをseed内平均し、N=300との差をseed-paired bootstrap 20,000回で比較。1r/2r/4rではN=2400のnull SDがN=300より低く、unweighted差はそれぞれ −0.00698 [−0.00750, −0.00644]、−0.00965 [−0.01057, −0.00872]、−0.01477 [−0.01600, −0.01337]。particle-weightedでも各scaleの区間は負側だった。8rではunweighted差は負側だが、particle-weighted差は −0.00121 [−0.00267, 0.00002] と0近傍。
+
+従って大きい系では置換null分布のspreadも短〜中scaleで小さくなる傾向がある一方、8rではweightingによって不確かさが残る。これはnull SD（各200 shuffle）のseed間差であり、null平均のsize gapや方向相関の強さとは別の量。bootstrapはseedを再標本化するがpermutation Monte Carlo誤差を追加伝播しておらず、探索的な記述に留める。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:
