@@ -167,6 +167,47 @@ def test_render_flight_preview_rejects_missing_step(tmp_path):
         render_flight_preview(trajectory, tmp_path / "preview.png", step=9)
 
 
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"width": 0}, "width must be a positive integer"),
+        ({"height": -1}, "height must be a positive integer"),
+        ({"dpi": 1.5}, "dpi must be a positive integer"),
+        ({"width": True}, "width must be a positive integer"),
+    ],
+)
+def test_render_flight_preview_rejects_invalid_dimensions(tmp_path, kwargs, message):
+    trajectory = tmp_path / "trajectory.csv"
+    write_trajectory(trajectory)
+
+    with pytest.raises(ValueError, match=message):
+        render_flight_preview(
+            trajectory, tmp_path / "preview.png", step=0, **kwargs
+        )
+
+
+@pytest.mark.parametrize("overwrite_predator", [False, True])
+def test_render_flight_preview_never_overwrites_input_csv(
+    tmp_path, overwrite_predator
+):
+    trajectory = tmp_path / "trajectory.csv"
+    predator = tmp_path / "predator.csv"
+    write_trajectory(trajectory)
+    write_predator(predator)
+    output = predator if overwrite_predator else trajectory
+    original = output.read_bytes()
+
+    with pytest.raises(ValueError, match="must not overwrite an input trajectory"):
+        render_flight_preview(
+            trajectory,
+            output,
+            step=0,
+            predator_path=predator if overwrite_predator else None,
+        )
+
+    assert output.read_bytes() == original
+
+
 def test_render_failure_preserves_existing_preview_and_cleans_temporary_file(
     tmp_path, monkeypatch
 ):

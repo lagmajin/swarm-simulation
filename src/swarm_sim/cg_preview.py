@@ -129,8 +129,26 @@ def render_flight_preview(
     """Render one flight trajectory step to a PNG without Blender."""
     if isinstance(step, bool) or not isinstance(step, int) or step < 0:
         raise ValueError("step must be a non-negative integer")
-    if width <= 0 or height <= 0 or dpi <= 0:
-        raise ValueError("width, height and dpi must be positive")
+    for name, value in (("width", width), ("height", height), ("dpi", dpi)):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+
+    trajectory_path = Path(trajectory_path)
+    output_path = Path(output_path)
+    source_paths = [trajectory_path]
+    if predator_path is not None:
+        source_paths.append(Path(predator_path))
+    for source_path in source_paths:
+        same_path = output_path.resolve() == source_path.resolve()
+        if not same_path and output_path.exists() and source_path.exists():
+            try:
+                same_path = os.path.samefile(output_path, source_path)
+            except OSError:
+                same_path = False
+        if same_path:
+            raise ValueError(
+                f"preview output must not overwrite an input trajectory: {source_path}"
+            )
 
     data: TrajectoryData = load_trajectory(trajectory_path, assume_species="fly")
     if step not in data.frames:
@@ -192,7 +210,6 @@ def render_flight_preview(
     axis.legend(loc="best")
     _set_spatial_bounds(axis, bounds_positions, data.dimensions)
 
-    output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
     try:
