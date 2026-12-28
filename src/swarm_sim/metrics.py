@@ -57,7 +57,7 @@ def polarization(velocities: np.ndarray) -> float:
         out=np.zeros_like(scaled),
         where=scaled_speed > 0.0,
     )
-    return float(np.linalg.norm(headings.mean(axis=0)))
+    return float(np.clip(np.linalg.norm(headings.mean(axis=0)), 0.0, 1.0))
 
 
 def nearest_neighbor_distances(

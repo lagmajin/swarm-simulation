@@ -192,6 +192,16 @@ def test_metrics_keep_large_finite_velocity_norms_stable():
     assert metrics["mean_speed"] == pytest.approx(1e200)
 
 
+def test_polarization_respects_unit_interval_under_rounding():
+    heading = np.asarray([-0.6414703941072214, 2.000416546342423])
+    velocities = np.repeat(heading[None, :], 7, axis=0)
+
+    value = polarization(velocities)
+
+    assert value == 1.0
+    assert 0.0 <= value <= 1.0
+
+
 def test_summary_mean_speed_stays_finite_when_one_agent_norm_overflows():
     sim = Boids(BoidsParams(n=2), seed=4)
     sim.velocities[:] = [[1.7e308, 1.7e308], [0.0, 0.0]]
