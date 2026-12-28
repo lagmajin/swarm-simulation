@@ -10,6 +10,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_scaling.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_weighted_gap_bootstrap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_null_spread_bootstrap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_phi_adjusted_size_gap.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_time_slopes.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -282,4 +283,15 @@ end
     @test result.seed_count == 5
     @test_throws ArgumentError VicsekPhiAdjustedSizeGap.conditional_size_effects(
         filter(row -> !(row.n==1200 && row.seed==1),rows); replicates=10)
+end
+
+@testset "Vicsek gap temporal-slope contrast" begin
+    @test VicsekGapTimeSlopes.linear_time_slope([800,1200,1600], [0.1,0.3,0.5]) ≈ 0.0005
+    @test_throws ArgumentError VicsekGapTimeSlopes.linear_time_slope([1,2], [1.0,2.0])
+    @test_throws ArgumentError VicsekGapTimeSlopes.linear_time_slope([1,1,1], [1.0,2,3])
+    result=VicsekGapTimeSlopes.paired_slope_contrast(
+        [0.1,0.2,0.3], [0.05,0.15,0.25]; replicates=200,seed=31)
+    @test result.mean_difference ≈ 0.05
+    @test result.lower ≈ 0.05
+    @test result.upper ≈ 0.05
 end

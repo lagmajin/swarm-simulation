@@ -881,6 +881,12 @@ noise 1.85の追加seed 280–289を含め、seed 270–289の20本で再bootstr
 
 linear Φ調整後も8r contrastは両weightingで正側。短〜中scaleはunweightedで多くの区間が0を含み、weightedは正側に寄るscaleが多い。従って粗視化スケールのsize傾向はglobal Φとの単純な線形共変動だけでは消えない一方、全scale一様のsize差ではない。Φ調整の線形形、interaction、15 seedに依存する探索的結果であり、shuffle nullがglobal角度分布を条件づけることによる統計的結合も残るため、因果解釈や独立有意性とはしない。
 
+### gap時間傾きのサイズ差（seed 300–314、step 800/1200/1600）
+
+各seed・size・scale・statisticで3 snapshotに対するgapの線形時間傾きを計算し、N=300との差をpaired seed bootstrap 20,000回で比較。seed内3点はclusterのまま再標本化した。24 contrasts中、95%区間が0を含まなかったのはunweighted 8r・N=1200のみ（傾き差 −1.76×10⁻⁴/step [−3.25×10⁻⁴, −3.35×10⁻⁵]）。weightedの全区間と他の23 contrastsは0をまたいだ。
+
+従ってこの短い観測窓では、サイズによるgap水準差は前節の通り存在する一方、時間方向の傾き差には一貫した証拠が見られない。3時点・15 seedの探索的比較で、区間多重性や時間自己相関を補正した確証的検定ではない。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:
