@@ -105,7 +105,7 @@ def _set_spatial_bounds(axis, positions: np.ndarray, dimensions: int) -> None:
     maxima = positions.max(axis=0)
     spans = maxima - minima
     spans = np.maximum(spans, 1.0)
-    centers = (minima + maxima) / 2.0
+    centers = minima / 2.0 + maxima / 2.0
     if dimensions == 2:
         half_span = float(spans.max()) * 0.55
         axis.set_xlim(centers[0] - half_span, centers[0] + half_span)

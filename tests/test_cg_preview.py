@@ -4,6 +4,7 @@ from argparse import Namespace
 import importlib.util
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from swarm_sim import cg_preview
@@ -57,6 +58,30 @@ def png_dimensions(path: Path) -> tuple[int, int]:
     assert data[:8] == b"\x89PNG\r\n\x1a\n"
     assert data[12:16] == b"IHDR"
     return struct.unpack(">II", data[16:24])
+
+
+def test_spatial_bounds_keep_finite_center_for_large_same_sign_coordinates():
+    class Axis:
+        def __init__(self):
+            self.limits = []
+
+        def set_xlim(self, lower, upper):
+            self.limits.append((lower, upper))
+
+        def set_ylim(self, lower, upper):
+            self.limits.append((lower, upper))
+
+        def set_aspect(self, *_args, **_kwargs):
+            pass
+
+    axis = Axis()
+    positions = np.asarray([[1.6e308, 1.6e308], [1.7e308, 1.7e308]])
+
+    cg_preview._set_spatial_bounds(axis, positions, dimensions=2)
+
+    assert len(axis.limits) == 2
+    assert all(np.isfinite(limit).all() for limit in axis.limits)
+    assert axis.limits[0][0] < 1.6e308 < 1.7e308 < axis.limits[0][1]
 
 
 @pytest.mark.parametrize("dimensions", [2, 3])
