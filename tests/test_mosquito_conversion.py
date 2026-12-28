@@ -150,7 +150,9 @@ def test_converter_rejects_mixed_timezone_awareness_with_row_context(tmp_path):
     assert not output.exists()
 
 
-def test_converter_keeps_existing_csv_when_atomic_replace_fails(tmp_path, monkeypatch):
+def test_converter_marks_failed_csv_publication_and_keeps_existing_csv(
+    tmp_path, monkeypatch
+):
     source = tmp_path / "source.csv"
     write_source(source)
     output = tmp_path / "converted.csv"
@@ -165,10 +167,45 @@ def test_converter_keeps_existing_csv_when_atomic_replace_fails(tmp_path, monkey
 
     assert output.read_text(encoding="utf-8") == "previous output\n"
     assert not output.with_suffix(".metadata.json").exists()
+    assert (tmp_path / ".converted.csv.conversion-incomplete").is_file()
     assert sorted(path.name for path in tmp_path.iterdir()) == [
+        ".converted.csv.conversion-incomplete",
         "converted.csv",
         "source.csv",
     ]
+
+
+def test_converter_marks_metadata_publication_failure_and_blocks_rerun(
+    tmp_path, monkeypatch
+):
+    source = tmp_path / "source.csv"
+    write_source(source)
+    output = tmp_path / "converted.csv"
+    metadata = output.with_suffix(".metadata.json")
+    output.write_text("previous output\n", encoding="utf-8")
+    metadata.write_text("previous metadata\n", encoding="utf-8")
+    original_replace = module.os.replace
+
+    def fail_metadata_replace(source_path, destination):
+        if Path(destination) == metadata:
+            raise OSError("simulated metadata publication failure")
+        return original_replace(source_path, destination)
+
+    monkeypatch.setattr(module.os, "replace", fail_metadata_replace)
+    with pytest.raises(OSError, match="simulated metadata publication failure"):
+        module.convert_source(source, output)
+
+    marker = tmp_path / ".converted.csv.conversion-incomplete"
+    assert marker.is_file()
+    assert output.read_text(encoding="utf-8").startswith("step,time,agent_id")
+    assert metadata.read_text(encoding="utf-8") == "previous metadata\n"
+    monkeypatch.setattr(
+        module,
+        "parse_source",
+        lambda *_args, **_kwargs: pytest.fail("source parsed before marker check"),
+    )
+    with pytest.raises(RuntimeError, match="incomplete mosquito conversion"):
+        module.convert_source(source, output)
 
 
 def test_converter_trims_source_header_whitespace(tmp_path):

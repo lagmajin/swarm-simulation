@@ -49,6 +49,15 @@ REQUIRED_COLUMNS = {"id", "datetime", "x_cm", "y_cm", "z_cm"}
 
 def _atomic_write(path: Path, write_content: Callable[[TextIO], None]) -> None:
     """Write a complete UTF-8 file before replacing its destination."""
+    temporary_path = _stage_output(path, write_content)
+    try:
+        os.replace(temporary_path, path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
+def _stage_output(path: Path, write_content: Callable[[TextIO], None]) -> Path:
+    """Write a complete UTF-8 sibling file without publishing it yet."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
     try:
@@ -65,10 +74,11 @@ def _atomic_write(path: Path, write_content: Callable[[TextIO], None]) -> None:
             write_content(handle)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary_path, path)
-    finally:
+        return temporary_path
+    except BaseException:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
+        raise
 
 
 def _sha256_file(path: Path) -> str:
@@ -186,6 +196,12 @@ def convert_source(
     metadata_path = output.with_suffix(".metadata.json")
     if path.resolve() == metadata_path.resolve():
         raise ValueError("metadata output path must be different from input")
+    incomplete_marker = output.with_name(f".{output.name}.conversion-incomplete")
+    if incomplete_marker.exists():
+        raise RuntimeError(
+            f"incomplete mosquito conversion detected: {incomplete_marker}; "
+            "inspect or restore the CSV and metadata before removing the marker"
+        )
     if not isinstance(species, str) or not species.strip():
         raise ValueError("species must be a non-empty string")
     species = species.strip()
@@ -275,8 +291,6 @@ def convert_source(
                     ]
                 )
 
-    _atomic_write(output, write_trajectory)
-
     provenance = {
         "source_repository": SOURCE_URL,
         "units": {"position": "m", "velocity": "m/s", "time": "s"},
@@ -290,7 +304,28 @@ def convert_source(
     def write_metadata(handle: TextIO) -> None:
         handle.write(json.dumps(provenance, indent=2) + "\n")
 
-    _atomic_write(metadata_path, write_metadata)
+    temporary_paths: list[Path] = []
+    try:
+        temporary_paths.append(_stage_output(output, write_trajectory))
+        temporary_paths.append(_stage_output(metadata_path, write_metadata))
+        try:
+            with incomplete_marker.open("x", encoding="utf-8") as handle:
+                handle.write(
+                    "Mosquito conversion publication is incomplete. Inspect or "
+                    "restore the converted CSV and metadata before removing "
+                    "this marker.\n"
+                )
+        except FileExistsError as error:
+            raise RuntimeError(
+                f"incomplete mosquito conversion detected: {incomplete_marker}; "
+                "inspect or restore the CSV and metadata before removing the marker"
+            ) from error
+        os.replace(temporary_paths[0], output)
+        os.replace(temporary_paths[1], metadata_path)
+        incomplete_marker.unlink()
+    finally:
+        for temporary_path in temporary_paths:
+            temporary_path.unlink(missing_ok=True)
     return provenance
 
 
