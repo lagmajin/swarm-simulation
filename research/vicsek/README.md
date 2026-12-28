@@ -915,6 +915,12 @@ linear Φ調整後も8r contrastは両weightingで正側。短〜中scaleはunwe
 
 この記述量はsnapshot内の時間変動に比べてseed間の一貫した差がどれほどあるかを表す。大サイズでseed固有のgap水準が相対的に再現される可能性を示すが、10 seedのみで、時間点の自己相関・短いwindow・ICCモデル仮定に依存する。seed固有の物理機構や母集団ICCの確定とは解釈しない。
 
+### seed間gap水準とseed内時間変動の分解（seed 320–329）
+
+ICCの背景を確認するため、N=300との差として (a) seedごとの7時点平均gapのseed間SD差、(b) seedごとの時間SDのseed平均差を別々に計算し、seed pairを単位にbootstrap 20,000回。N=2400のbetween-seed SDは1r/2r/4r/8rのunweightedで +0.006/+0.017/+0.022/+0.051、weightedで +0.013/+0.027/+0.038/+0.052。unweighted 2r/4r/8rとweighted全scaleで区間は正側（例: weighted 4r +0.038 [0.012, 0.057]）。
+
+一方within-seed temporal SDはN=2400で短〜中scaleほど小さく、unweighted 1r/2r/4r差は −0.013/−0.020/−0.029、weighted 1r/2rは −0.018/−0.023で区間が負側。8rはどちらの区間も0を含む。従って大系の高いICCは、seed平均gapのseed間spread増加と短〜中scaleのseed内時間変動縮小の両方が寄与しうる。これらは異なる推定量であり単純な分散の足し算ではない。10 seed・7 snapshotでの探索的分解、snapshot自己相関とpermutation Monte Carlo誤差は未伝播。
+
 ### window別seed reliability（seed 320–329）
 
 7点をearly 800–1400（4点）/late 1600–2000（3点）に分割し、ICC(1,1)のlate−early差をseed cluster paired bootstrap 20,000回で評価。32 size/scale/statistic contrastsは**全区間が0を含んだ**。N=1200は点推定が全scaleで低下（unweighted差 −0.149〜−0.394、weighted −0.311〜−0.420）したが、例えばweighted 1rの95%区間は [−0.993, +0.165] と広い。N=2400も多くの点推定は低下したが、全区間は0をまたいだ。

@@ -16,6 +16,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_positive_gap_persist
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_temporal_spread.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_phi_gap_crosscorr.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_seed_reliability.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_variance_decomposition.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -376,4 +377,18 @@ end
     @test_throws ArgumentError VicsekGapSeedReliability.icc1(ones(1,4))
     @test_throws ArgumentError VicsekGapSeedReliability.bootstrap_icc1_window_difference(
         values;splitindex=1,replicates=20)
+end
+
+@testset "Vicsek gap variance decomposition" begin
+    reference=[0.0 1 0; 1 2 1; 2 3 2; 3 4 3]
+    target=reference .+ reshape([0.0,0.2,0.4,0.6],:,1)
+    result=VicsekGapVarianceDecomposition.paired_components(
+        target,reference;replicates=300,seed=61)
+    @test result.between.difference>0
+    @test result.within.difference≈0.0 atol=1e-12
+    @test result.between.interval.lower<=result.between.difference<=result.between.interval.upper
+    @test result.within.interval.lower≈0.0 atol=1e-12
+    @test result.within.interval.upper≈0.0 atol=1e-12
+    @test_throws ArgumentError VicsekGapVarianceDecomposition.paired_components(
+        ones(1,3),ones(1,3);replicates=10)
 end
