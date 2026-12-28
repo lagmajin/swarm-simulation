@@ -166,3 +166,14 @@ end
     @test_throws ArgumentError VicsekModePersistence.peak_is_ambiguous(0.9)
     @test_throws ArgumentError VicsekModePersistence.mode_switch_count(Tuple{Int,Int}[])
 end
+
+@testset "Vicsek arbitrary-lag autocorrelation" begin
+    series = [1.0, 2, 3, 4, 5]
+    @test VicsekAutocorrelation.lag_correlation(series, 1) ≈
+          VicsekAutocorrelation.lag_one_correlation(series)
+    @test VicsekAutocorrelation.lag_correlation(series, 2) ≈ -0.1
+    @test_throws ArgumentError VicsekAutocorrelation.lag_correlation(series, 0)
+    @test_throws ArgumentError VicsekAutocorrelation.lag_correlation(series, 5)
+    @test_throws ArgumentError VicsekAutocorrelation.lag_correlation(ones(5), 1)
+    @test_throws ArgumentError VicsekAutocorrelation.lag_correlation([1.0, NaN], 1)
+end

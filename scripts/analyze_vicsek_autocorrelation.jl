@@ -2,16 +2,21 @@ module VicsekAutocorrelation
 
 using Statistics
 
-export integrated_autocorrelation_time, lag_one_correlation
+export integrated_autocorrelation_time, lag_one_correlation, lag_correlation
 
-function lag_one_correlation(values::AbstractVector{<:Real})
-    length(values) >= 2 || throw(ArgumentError("at least two values are required"))
+function lag_correlation(values::AbstractVector{<:Real}, lag::Integer)
+    1 <= lag < length(values) ||
+        throw(ArgumentError("lag must be at least 1 and less than series length"))
     x = Float64.(values)
-    μ = mean(x)
-    centered = x .- μ
+    all(isfinite, x) || throw(ArgumentError("series must be finite"))
+    centered = x .- mean(x)
     variance = sum(abs2, centered)
     variance > 0 || throw(ArgumentError("series must have non-zero variance"))
-    return sum(centered[1:end-1] .* centered[2:end]) / variance
+    return sum(centered[1:end-lag] .* centered[lag+1:end]) / variance
+end
+
+function lag_one_correlation(values::AbstractVector{<:Real})
+    return lag_correlation(values, 1)
 end
 
 function integrated_autocorrelation_time(values::AbstractVector{<:Real})
@@ -23,7 +28,7 @@ function integrated_autocorrelation_time(values::AbstractVector{<:Real})
     n = length(x)
     τ = 1.0
     for lag in 1:(n - 1)
-        ρ = sum(centered[1:(n - lag)] .* centered[(lag + 1):n]) / variance
+        ρ = lag_correlation(values, lag)
         ρ <= 0 && break
         τ += 2ρ
     end
