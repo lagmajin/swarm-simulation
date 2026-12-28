@@ -140,6 +140,10 @@ def load_trajectory(path: Path, assume_species: str | None = None) -> Trajectory
         if "species" not in fields and assume_species is None:
             raise ValueError("trajectory has no 'species' column; pass assume_species")
         for row_number, row in enumerate(_iter_decoded_rows(reader, path), start=2):
+            if row.get(None) is None and all(
+                value is None or not value.strip() for value in row.values()
+            ):
+                continue
             if None in row or any(value is None for value in row.values()):
                 raise ValueError(
                     f"row {row_number} has a different number of values than the header"
