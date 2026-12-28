@@ -1,0 +1,47 @@
+module MotionBake
+
+include("vicsek.jl")
+using .VicsekModel
+
+export bake
+
+"""Bake a periodic 2D flock to frame-indexed XYZ points on a chosen plane.
+Frame zero is the initial state; time is in seconds. IDs remain stable.
+"""
+function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
+              seed=0, width=100.0, height=100.0, speed=10.0,
+              radius=5.0, noise=0.5, plane=:xy, scale=1.0, offset=0.0)
+    for (name,value) in (("frames",frames),("substeps",substeps))
+        value isa Integer && !(value isa Bool) && value>0 ||
+            throw(ArgumentError("$name must be a positive integer"))
+    end
+    seed isa Integer && !(seed isa Bool) && seed>=0 ||
+        throw(ArgumentError("seed must be a non-negative integer"))
+    all(v->v isa Real && !(v isa Bool) && isfinite(v) && v>0,(fps,scale)) ||
+        throw(ArgumentError("fps and scale must be finite and positive"))
+    offset isa Real && isfinite(offset) || throw(ArgumentError("offset must be finite"))
+    plane in (:xy,:xz,:yz) || throw(ArgumentError("plane must be xy, xz or yz"))
+    dt=1.0/fps/substeps
+    sim=VicsekSim(VicsekParams(;n,width,height,speed,radius,noise,dt);seed)
+    # Normalize the existing model's initial coordinates into its periodic domain.
+    sim.positions[:,1].=mod.(sim.positions[:,1],width)
+    sim.positions[:,2].=mod.(sim.positions[:,2],height)
+    embed(a,b,c)=plane==:xy ? (a,b,c) : plane==:xz ? (a,c,b) : (c,a,b)
+    println(io,"frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z")
+    for frame in 0:frames-1
+        for id in 1:n
+            a,b=sim.positions[id,:].*scale
+            xyz=embed(a,b,offset)
+            direction=embed(cos(sim.angles[id]),sin(sim.angles[id]),0.0)
+            println(io,join((frame,frame/fps,id,xyz...,direction...),','))
+        end
+        if frame<frames-1
+            for _ in 1:substeps
+                step!(sim)
+            end
+        end
+    end
+    return nothing
+end
+
+end

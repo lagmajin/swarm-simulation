@@ -1,0 +1,28 @@
+# モーショングラフィックス向け群れベイク
+
+既存Julia Vicsekモデルの2D群れを、安定した粒子ID付きXYZ CSVとして保存する。
+XYは2D制作、XZ/YZは3Dシーン内の平面配置に使える。自由な3D運動ではない。
+
+```powershell
+julia scripts/bake_motion_swarm.jl results/motion/demo.csv n=300 frames=120 fps=24 substeps=2 seed=17 plane=xz scale=0.1 offset=0
+julia tests/test_motion_bake.jl
+```
+
+出力: `frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z`。
+frameは0始まり、idは1始まり。方向ベクトルは単位長。
+初期状態も1フレームとして含み、120 frames/24 FPSなら最終時刻は119/24秒。
+方向をインスタンスの向きに使う際は、取り込み先の前方軸に合わせる。
+
+指定可能: `n,frames,fps,substeps,seed,width,height,speed,radius,noise,plane,scale,offset`。
+speedはsimulation単位/秒、width/height/radiusはsimulation単位。
+scaleは出力座標の倍率、offsetは平面に垂直な軸の出力座標。
+領域は周期境界なので端で位置が飛ぶ。軌跡を補間する場合は境界を考慮する。
+noiseは各simulation stepの角度ノイズで、substeps変更は動きの質にも影響する。
+同じ設定・Julia環境なら同じseedで再現できる。既存出力は上書きしない。
+
+## 次の実装
+1. 軌跡の目視確認用プレビューと取り込み例。
+2. ターゲット追従・領域制御など演出用パラメータ。
+3. 3D方向・近傍探索・境界を備える真の3Dモデル。
+
+各段階は再現性・時間整合性のテストに加え、制作上の動きを確認して進める。
