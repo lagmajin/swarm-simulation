@@ -153,6 +153,8 @@ def render_flight_preview(
             raise ValueError(
                 f"preview output must not overwrite an input trajectory: {source_path}"
             )
+    if output_path.suffix and output_path.suffix.lower() != ".png":
+        raise ValueError("preview output path must use a .png suffix")
 
     data: TrajectoryData = load_trajectory(trajectory_path, assume_species="fly")
     if step not in data.frames:

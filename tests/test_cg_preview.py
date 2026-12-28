@@ -101,6 +101,17 @@ def test_render_flight_preview_writes_png_with_requested_dimensions(
     assert png_dimensions(output) == (320, 200)
 
 
+def test_render_flight_preview_rejects_non_png_suffix_before_loading(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        cg_preview,
+        "load_trajectory",
+        lambda *_args, **_kwargs: pytest.fail("trajectory loaded before suffix validation"),
+    )
+
+    with pytest.raises(ValueError, match="preview output path must use a .png suffix"):
+        render_flight_preview(tmp_path / "trajectory.csv", tmp_path / "preview.jpg", step=0)
+
+
 def test_render_flight_preview_overlays_matching_predator_sample(tmp_path):
     trajectory = tmp_path / "trajectory.csv"
     predator = tmp_path / "predator.csv"
