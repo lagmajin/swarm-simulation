@@ -120,6 +120,8 @@ def main() -> None:
             "--seeds must be a comma-separated list of non-negative integers"
         )
     seeds = [int(value) for value in seed_texts]
+    if len(set(seeds)) != len(seeds):
+        raise SystemExit("--seeds must not contain duplicates")
     if args.steps <= 0:
         raise SystemExit("--steps must be positive")
     if args.n is not None and args.n <= 0:
