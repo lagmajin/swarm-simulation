@@ -77,6 +77,8 @@ python scripts/run_experiment.py --config experiments/default.json --n 1000 --st
 
 `--snapshot-every K`を指定するとGIFの中間フレームを間引きますが、実験の最終stepは常に含めます。`--no-animation`を指定した場合はGIFを作りません。
 
+Boids出力の生成途中でエラーが起きると、run directoryに`.boids-output-incomplete`が残り、次回の同じseedへの実行を拒否します。成果物一式を完全なバックアップから戻すか、内容を確認・退避してからマーカーを手動で削除してください。このマーカーは複数ファイルを自動復元するものではありません。
+
 ## プロジェクト構成
 
 ```

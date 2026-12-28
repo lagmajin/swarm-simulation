@@ -114,9 +114,15 @@ def main() -> None:
     if args.n is not None:
         params = replace(params, n=args.n)
 
-    sim = Boids(params, seed=args.seed)
     out = args.output / f"seed{args.seed}"
     out.mkdir(parents=True, exist_ok=True)
+    incomplete_marker = out / ".boids-output-incomplete"
+    if incomplete_marker.exists():
+        raise RuntimeError(
+            f"incomplete Boids output publication detected: {incomplete_marker}; "
+            "inspect or restore the output files before removing the marker"
+        )
+    sim = Boids(params, seed=args.seed)
 
     history: list[dict[str, float]] = []
     positions: list[np.ndarray] = []
@@ -131,6 +137,18 @@ def main() -> None:
 
     keys = list(history[0])
     table = np.array([[record[k] for k in keys] for record in history])
+    try:
+        with incomplete_marker.open("x", encoding="utf-8") as marker:
+            marker.write(
+                "Boids output publication is incomplete. Inspect or restore "
+                "metrics.csv, metrics.png, final_state.png, flock.gif and "
+                "metadata.json before removing this marker.\n"
+            )
+    except FileExistsError as error:
+        raise RuntimeError(
+            f"incomplete Boids output publication detected: {incomplete_marker}; "
+            "inspect or restore the output files before removing the marker"
+        ) from error
     _save_metrics_atomic(out / "metrics.csv", table, keys)
 
     plot_metrics(history, out / "metrics.png")
@@ -151,6 +169,7 @@ def main() -> None:
             "params": asdict(params),
         },
     )
+    incomplete_marker.unlink()
 
     final = history[-1]
     print(f"saved to {out}")

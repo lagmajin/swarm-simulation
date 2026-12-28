@@ -124,7 +124,10 @@ def test_boids_metrics_csv_write_failure_preserves_previous_file(
         module.main()
 
     assert destination.read_text(encoding="utf-8") == "previous complete metrics\n"
-    assert sorted(path.name for path in destination.parent.iterdir()) == ["metrics.csv"]
+    assert sorted(path.name for path in destination.parent.iterdir()) == [
+        ".boids-output-incomplete",
+        "metrics.csv",
+    ]
 
 
 def test_boids_metadata_write_failure_preserves_previous_file(tmp_path, monkeypatch):
@@ -180,6 +183,7 @@ def test_boids_experiment_runs_end_to_end_and_writes_outputs(tmp_path, monkeypat
     assert metadata["snapshot_every"] == 1
     assert metadata["animation_enabled"] is False
     assert metadata["params"]["n"] == 6
+    assert not (run_dir / ".boids-output-incomplete").exists()
 
 
 def test_boids_animation_history_always_includes_final_step(tmp_path, monkeypatch):
@@ -239,3 +243,36 @@ def test_no_animation_rerun_removes_stale_gif_and_updates_metadata(
     assert not gif.exists()
     metadata = json.loads((run_dir / "metadata.json").read_text(encoding="utf-8"))
     assert metadata["animation_enabled"] is False
+    assert not (run_dir / ".boids-output-incomplete").exists()
+
+
+def test_failed_boids_output_publication_blocks_next_run(tmp_path, monkeypatch):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"n": 4}), encoding="utf-8")
+    output = tmp_path / "out"
+    args = _valid_args(config, output)
+    args.steps = 1
+    monkeypatch.setattr(module, "parse_args", lambda: args)
+
+    def fail_plot(*_args, **_kwargs):
+        raise OSError("simulated plot failure")
+
+    monkeypatch.setattr(module, "plot_metrics", fail_plot)
+
+    with pytest.raises(OSError, match="simulated plot failure"):
+        module.main()
+
+    run_dir = output / "seed0"
+    marker = run_dir / ".boids-output-incomplete"
+    assert marker.is_file()
+    assert (run_dir / "metrics.csv").is_file()
+
+    def unexpected_simulation(*_args, **_kwargs):
+        raise AssertionError("simulation must not start for incomplete outputs")
+
+    monkeypatch.setattr(module, "Boids", unexpected_simulation)
+    with pytest.raises(
+        RuntimeError,
+        match="incomplete Boids output publication detected",
+    ):
+        module.main()
