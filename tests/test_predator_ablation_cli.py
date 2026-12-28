@@ -28,6 +28,38 @@ def test_predator_ablation_atomic_write_preserves_existing_file_on_replace_failu
     assert sorted(path.name for path in tmp_path.iterdir()) == ["summary.csv"]
 
 
+def test_predator_ablation_marks_partial_output_and_blocks_republication(
+    tmp_path, monkeypatch
+):
+    output = tmp_path / "results"
+    output.mkdir()
+    metadata = output / "metadata.json"
+    summary = output / "summary.csv"
+    metadata.write_text("old metadata\n", encoding="utf-8")
+    summary.write_text("old summary\n", encoding="utf-8")
+    original_write = module._atomic_write
+
+    def fail_summary(destination, write_content):
+        if Path(destination) == summary:
+            raise OSError("simulated summary publication failure")
+        return original_write(destination, write_content)
+
+    monkeypatch.setattr(module, "_atomic_write", fail_summary)
+    destinations = [
+        (metadata, lambda handle: handle.write("new metadata\n")),
+        (summary, lambda handle: handle.write("new summary\n")),
+    ]
+    with pytest.raises(OSError, match="simulated summary publication failure"):
+        module._publish_outputs(output, destinations)
+
+    marker = output / ".predator-ablation-output-incomplete"
+    assert marker.is_file()
+    assert metadata.read_text(encoding="utf-8") == "new metadata\n"
+    assert summary.read_text(encoding="utf-8") == "old summary\n"
+    with pytest.raises(RuntimeError, match="incomplete predator-ablation output"):
+        module._publish_outputs(output, destinations)
+
+
 @pytest.mark.parametrize(
     "seeds",
     ["", "0,,2", "0,not-an-int", "0,-2", "+1", "1_0", "0x10"],

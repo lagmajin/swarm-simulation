@@ -19,6 +19,7 @@ import re
 import tempfile
 from dataclasses import asdict, replace
 from pathlib import Path
+from typing import Callable, TextIO
 
 import numpy as np
 
@@ -29,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONDITIONS = (("predator_absent", False), ("predator_present", True))
 
 
-def _atomic_write(path: Path, write_content) -> None:
+def _atomic_write(path: Path, write_content: Callable[[TextIO], None]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
     try:
@@ -50,6 +51,34 @@ def _atomic_write(path: Path, write_content) -> None:
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
+
+
+def _publish_outputs(
+    output: Path,
+    destinations: list[tuple[Path, Callable[[TextIO], None]]],
+) -> None:
+    """Publish the metadata/summary pair with an interruption marker."""
+    marker = output / ".predator-ablation-output-incomplete"
+    if marker.exists():
+        raise RuntimeError(
+            f"incomplete predator-ablation output detected: {marker}; inspect or "
+            "restore metadata.json and summary.csv before removing the marker"
+        )
+    output.mkdir(parents=True, exist_ok=True)
+    try:
+        with marker.open("x", encoding="utf-8") as handle:
+            handle.write(
+                "Predator-ablation output publication is incomplete. Inspect or "
+                "restore metadata.json and summary.csv before removing this marker.\n"
+            )
+    except FileExistsError as error:
+        raise RuntimeError(
+            f"incomplete predator-ablation output detected: {marker}; inspect or "
+            "restore metadata.json and summary.csv before removing the marker"
+        ) from error
+    for destination, write_content in destinations:
+        _atomic_write(destination, write_content)
+    marker.unlink()
 
 
 def parse_args() -> argparse.Namespace:
@@ -147,7 +176,6 @@ def main() -> None:
     def write_metadata(handle) -> None:
         handle.write(json.dumps(metadata, indent=2) + "\n")
 
-    _atomic_write(args.output / "metadata.json", write_metadata)
     fieldnames = list(records[0])
 
     def write_summary(handle) -> None:
@@ -155,7 +183,13 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(records)
 
-    _atomic_write(args.output / "summary.csv", write_summary)
+    _publish_outputs(
+        args.output,
+        [
+            (args.output / "metadata.json", write_metadata),
+            (args.output / "summary.csv", write_summary),
+        ],
+    )
     print(f"saved predator ablation summary to {args.output}")
 
 
