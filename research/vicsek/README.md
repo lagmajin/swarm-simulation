@@ -887,6 +887,12 @@ linear Φ調整後も8r contrastは両weightingで正側。短〜中scaleはunwe
 
 従ってこの短い観測窓では、サイズによるgap水準差は前節の通り存在する一方、時間方向の傾き差には一貫した証拠が見られない。3時点・15 seedの探索的比較で、区間多重性や時間自己相関を補正した確証的検定ではない。
 
+### 長めのgap lag-1 persistence（seed 320–329、step 800–2000）
+
+200-step間隔の7 snapshotから各seedのunweighted/weighted gap lag-1 correlationを求め、N=300との差をpaired seed bootstrap 20,000回で評価。24 contrastsすべての95%区間が0を含んだ。例としてunweighted 1rはN=1200−300で +0.126 [−0.151, +0.409]、weighted 8rは +0.146 [−0.081, +0.370]。点推定の符号はscale/sizeで揃わず、区間も広い。
+
+従ってこの10 seed・7時点の延長観測でも、gap persistenceがサイズで異なるという明瞭な証拠は得られなかった。7点lag-1推定はなお粗く、これは「同じ持続性」の証明ではなく、seed数と時系列長を増やす必要があるという探索的結果。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:

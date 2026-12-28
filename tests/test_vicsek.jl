@@ -11,6 +11,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_weighted_gap_bootstr
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_null_spread_bootstrap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_phi_adjusted_size_gap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_time_slopes.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_persistence.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -294,4 +295,17 @@ end
     @test result.mean_difference ≈ 0.05
     @test result.lower ≈ 0.05
     @test result.upper ≈ 0.05
+end
+
+@testset "Vicsek gap temporal persistence" begin
+    @test VicsekGapPersistence.series_lag1([1.0,2,3,4,5]) ≈ 0.4
+    target=[[1.0,2,3,4,5],[2.0,4,6,8,10],[1.0,3,2,4,3]]
+    reference=[[1.0,1,2,2,3],[2.0,2,4,4,6],[1.0,2,1,3,2]]
+    result=VicsekGapPersistence.paired_persistence_difference(
+        target,reference;replicates=300,seed=37)
+    @test isfinite(result.mean_difference)
+    @test result.lower<=result.mean_difference<=result.upper
+    @test result.replicates==300
+    @test_throws ArgumentError VicsekGapPersistence.paired_persistence_difference(
+        target,reference[1:2];replicates=20)
 end
