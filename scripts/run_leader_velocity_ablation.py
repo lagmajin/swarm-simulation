@@ -74,6 +74,11 @@ def parse_args() -> argparse.Namespace:
 
 def run_condition(params: FlightParams, seed: int, steps: int) -> dict[str, float]:
     sim = FlightSimulation(params, seed=seed)
+    if not sim.leader_mask.any() or sim.leader_mask.all():
+        raise ValueError(
+            f"seed {seed} must produce at least one leader and one follower "
+            "for leader-velocity ablation"
+        )
     history = [sim.metrics()]
     spreads: list[float] = []
     for _ in range(steps):
@@ -137,6 +142,10 @@ def main() -> None:
     base = load_experiment_params(args.config, FlightParams, "flight")
     if args.n is not None:
         base = replace(base, n=args.n)
+    if not base.leader_enabled:
+        raise SystemExit(
+            "--config must enable leaders for leader-velocity ablation"
+        )
     args.output.mkdir(parents=True, exist_ok=True)
     incomplete_marker = args.output / ".leader-velocity-output-incomplete"
     if incomplete_marker.exists():

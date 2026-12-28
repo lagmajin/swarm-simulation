@@ -2,6 +2,7 @@ import importlib.util
 from argparse import Namespace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 SCRIPT = (
@@ -94,6 +95,7 @@ def test_leader_velocity_ablation_spread_tail_matches_metric_tail(monkeypatch):
             self.seed = seed
             self.step_index = 0
             self.positions = [0.0]
+            self.leader_mask = np.asarray([True, False])
 
         def metrics(self):
             value = float(self.step_index)
@@ -125,6 +127,22 @@ def test_leader_velocity_ablation_spread_tail_matches_metric_tail(monkeypatch):
     assert summary["spread_tail_valid_samples"] == 3.0
 
 
+@pytest.mark.parametrize("leader_mask", [[False, False], [True, True]])
+def test_leader_velocity_ablation_run_requires_both_roles(monkeypatch, leader_mask):
+    monkeypatch.setattr(
+        module,
+        "FlightSimulation",
+        lambda *_args, **_kwargs: type(
+            "RoleSimulation",
+            (),
+            {"leader_mask": np.asarray(leader_mask)},
+        )(),
+    )
+
+    with pytest.raises(ValueError, match="at least one leader and one follower"):
+        module.run_condition(params=object(), seed=3, steps=1)
+
+
 def _configure_output_run(monkeypatch, output: Path) -> None:
     monkeypatch.setattr(
         module,
@@ -141,7 +159,10 @@ def _configure_output_run(monkeypatch, output: Path) -> None:
         module,
         "load_experiment_params",
         lambda *_args: module.FlightParams(
-            n=2, dimensions=2, world_size=(20.0, 20.0)
+            n=2,
+            dimensions=2,
+            world_size=(20.0, 20.0),
+            leader_enabled=True,
         ),
     )
     monkeypatch.setattr(
@@ -149,6 +170,25 @@ def _configure_output_run(monkeypatch, output: Path) -> None:
         "run_condition",
         lambda _params, seed, steps: {"mean_speed_tail": float(seed + steps + 1)},
     )
+
+
+def test_leader_velocity_ablation_rejects_config_without_leaders(
+    tmp_path, monkeypatch
+):
+    output = tmp_path / "ablation"
+    _configure_output_run(monkeypatch, output)
+    monkeypatch.setattr(
+        module,
+        "load_experiment_params",
+        lambda *_args: module.FlightParams(
+            n=2, dimensions=2, world_size=(20.0, 20.0), leader_enabled=False
+        ),
+    )
+
+    with pytest.raises(SystemExit, match="must enable leaders"):
+        module.main()
+
+    assert not output.exists()
 
 
 def test_leader_velocity_ablation_success_publishes_outputs_without_marker(
