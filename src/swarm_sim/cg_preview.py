@@ -30,7 +30,12 @@ def _iter_predator_rows(
         raise ValueError(f"predator trajectory {path} is not valid UTF-8") from error
 
 
-def _predator_position(path: Path, step: int, dimensions: int) -> np.ndarray:
+def _predator_position(
+    path: Path,
+    step: int,
+    dimensions: int,
+    expected_time: float | None = None,
+) -> np.ndarray:
     path = Path(path)
     try:
         handle = path.open(newline="", encoding="utf-8-sig")
@@ -49,7 +54,7 @@ def _predator_position(path: Path, step: int, dimensions: int) -> np.ndarray:
         reader.fieldnames = fields
         if len(fields) != len(set(fields)):
             raise ValueError("predator trajectory header contains duplicate columns")
-        required = {"step", "x", "y"}
+        required = {"step", "time", "x", "y"}
         if not required.issubset(fields):
             raise ValueError(
                 f"predator trajectory must contain columns: {sorted(required)}"
@@ -90,11 +95,28 @@ def _predator_position(path: Path, step: int, dimensions: int) -> np.ndarray:
                 raise ValueError(
                     f"predator trajectory step {step} has invalid position"
                 ) from error
+            try:
+                row_time = float(row["time"])
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f"predator trajectory row {row_number} has invalid time"
+                ) from error
+            if not math.isfinite(row_time):
+                raise ValueError(
+                    f"predator trajectory step {row_step} time must be finite"
+                )
             if not np.all(np.isfinite(position)):
                 raise ValueError(
                     f"predator trajectory step {row_step} position must be finite"
                 )
             if row_step == step:
+                if expected_time is not None and not math.isclose(
+                    row_time, expected_time, rel_tol=0.0, abs_tol=1e-9
+                ):
+                    raise ValueError(
+                        f"predator trajectory step {step} has time {row_time}; "
+                        f"swarm trajectory time is {expected_time}"
+                    )
                 found = position
     if found is None:
         raise ValueError(f"predator trajectory has no sample at step {step}")
@@ -185,7 +207,9 @@ def render_flight_preview(
     positions = np.asarray([samples[agent_id][0] for agent_id in agent_ids])
     all_positions = [positions]
     predator = (
-        _predator_position(predator_path, step, data.dimensions)
+        _predator_position(
+            predator_path, step, data.dimensions, expected_time=data.times[step]
+        )
         if predator_path is not None
         else None
     )

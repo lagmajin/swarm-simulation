@@ -222,6 +222,26 @@ def test_render_flight_preview_rejects_missing_predator_step(tmp_path):
     assert not output.exists()
 
 
+def test_render_flight_preview_rejects_predator_time_mismatch(tmp_path):
+    trajectory = tmp_path / "trajectory.csv"
+    predator = tmp_path / "predator.csv"
+    output = tmp_path / "preview.png"
+    write_trajectory(trajectory)
+    predator.write_text(
+        "step,time,x,y,z,v_x,v_y,v_z\n"
+        "0,0.25,3,3,3,0,0,0\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="predator trajectory step 0 has time 0.25; swarm trajectory time is 0.0",
+    ):
+        render_flight_preview(trajectory, output, step=0, predator_path=predator)
+
+    assert not output.exists()
+
+
 def test_render_flight_preview_rejects_dimension_mismatch(tmp_path):
     trajectory = tmp_path / "trajectory.csv"
     predator = tmp_path / "predator.csv"
