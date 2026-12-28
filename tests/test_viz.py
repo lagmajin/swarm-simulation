@@ -145,6 +145,8 @@ def test_save_animation_rejects_invalid_frame_before_allocating_figure(
     ("history", "message"),
     [
         ([], "at least one history record"),
+        ([None], "record 0 must be a mapping"),
+        ([42], "record 0 must be a mapping"),
         ([{"step": 0.0}], "record 0 is missing required fields"),
         (
             [

@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import os
 import tempfile
+from collections.abc import Mapping
 from numbers import Real
 from pathlib import Path
 from typing import Sequence
@@ -181,6 +182,8 @@ def plot_metrics(history: Sequence[dict[str, float]], path: Path) -> None:
     required = {"step", *(key for key, _label in panels)}
     steps: list[float] = []
     for index, record in enumerate(history):
+        if not isinstance(record, Mapping):
+            raise ValueError(f"metric history record {index} must be a mapping")
         missing = required.difference(record)
         if missing:
             raise ValueError(
