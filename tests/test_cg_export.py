@@ -21,6 +21,33 @@ def test_export_trajectory_obj_writes_steps_and_faces(tmp_path):
     assert text.count("\nf ") == 8
 
 
+def test_export_stages_each_frame_before_building_the_next(tmp_path, monkeypatch):
+    trajectory = tmp_path / "trajectory.csv"
+    trajectory.write_text(
+        "step,agent_id,x,y,z,v_x,v_y,v_z\n"
+        "0,0,1,2,3,1,0,0\n"
+        "1,0,2,2,3,1,0,0\n"
+        "2,0,3,2,3,1,0,0\n",
+        encoding="utf-8",
+    )
+    original_build = cg_export._step_obj_text
+    staged_before_build: list[int] = []
+
+    def tracked_build(agents, radius):
+        staged_before_build.append(
+            len(list(tmp_path.glob(".step_*.obj.*.tmp")))
+        )
+        return original_build(agents, radius)
+
+    monkeypatch.setattr(cg_export, "_step_obj_text", tracked_build)
+
+    outputs = export_trajectory_obj(trajectory, tmp_path / "obj")
+
+    assert len(outputs) == 3
+    assert staged_before_build == [0, 1, 2]
+    assert not list(tmp_path.glob(".step_*.obj.*.tmp"))
+
+
 def test_cg_export_public_functions_accept_string_paths(tmp_path):
     trajectory = tmp_path / "trajectory.csv"
     trajectory.write_text(

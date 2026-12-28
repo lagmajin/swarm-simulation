@@ -54,6 +54,30 @@ def _atomic_write_text(path: Path, text: str) -> None:
             temporary_path.unlink(missing_ok=True)
 
 
+def _stage_text(path: Path, text: str, staging_dir: Path) -> Path:
+    """Stage one complete output without retaining all frame text in memory."""
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=staging_dir,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        return temporary_path
+    except BaseException:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+
+
 def load_3d_trajectory(path: Path) -> dict[int, list[tuple[int, np.ndarray, np.ndarray]]]:
     """Load a flight trajectory CSV grouped by step; 3D columns are required."""
     path = Path(path)
@@ -247,11 +271,19 @@ def export_trajectory_obj(trajectory: Path, output_dir: Path, radius: float = 0.
         or radius <= 0
     ):
         raise ValueError("radius must be finite and positive")
-    outputs = [
-        (output_dir / f"step_{step:06d}.obj", _step_obj_text(agents, radius))
-        for step, agents in sorted(grouped.items())
-    ]
-    output_dir.mkdir(parents=True, exist_ok=True)
-    for output, text in outputs:
-        _atomic_write_text(output, text)
-    return [output for output, _ in outputs]
+    staging_dir = output_dir.parent
+    while not staging_dir.exists() and staging_dir != staging_dir.parent:
+        staging_dir = staging_dir.parent
+    staged: list[tuple[Path, Path]] = []
+    try:
+        for step, agents in sorted(grouped.items()):
+            output = output_dir / f"step_{step:06d}.obj"
+            text = _step_obj_text(agents, radius)
+            staged.append((output, _stage_text(output, text, staging_dir)))
+        output_dir.mkdir(parents=True, exist_ok=True)
+        for output, temporary_path in staged:
+            os.replace(temporary_path, output)
+        return [output for output, _temporary_path in staged]
+    finally:
+        for _output, temporary_path in staged:
+            temporary_path.unlink(missing_ok=True)
