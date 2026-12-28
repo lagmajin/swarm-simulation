@@ -45,7 +45,22 @@ def test_calibration_cli_rejects_invalid_world_size_before_loading(
         module.main()
 
 
-def test_calibration_cli_serializes_unavailable_stats_as_standard_null(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("wrap", "world_size_text", "max_frames", "max_agents_nn", "expected_world_size"),
+    [
+        (False, None, 0, 0, None),
+        (True, "10,20", 3, 1, [10.0, 20.0]),
+    ],
+)
+def test_calibration_cli_serializes_stats_and_analysis_options(
+    tmp_path,
+    monkeypatch,
+    wrap,
+    world_size_text,
+    max_frames,
+    max_agents_nn,
+    expected_world_size,
+):
     trajectory = tmp_path / "one_sample.csv"
     trajectory.write_text(
         "step,time,agent_id,species,x,y,v_x,v_y\n"
@@ -57,12 +72,12 @@ def test_calibration_cli_serializes_unavailable_stats_as_standard_null(tmp_path,
         module,
         "parse_args",
         lambda: Namespace(
-            wrap=False,
-            world_size=None,
+            wrap=wrap,
+            world_size=world_size_text,
             trajectory=trajectory,
             assume_species=None,
-            max_frames=0,
-            max_agents_nn=0,
+            max_frames=max_frames,
+            max_agents_nn=max_agents_nn,
             output=output_dir,
         ),
     )
@@ -77,6 +92,12 @@ def test_calibration_cli_serializes_unavailable_stats_as_standard_null(tmp_path,
     )
     assert report["stats"]["fly"]["turn_rate_mean"] is None
     assert report["stats"]["fly"]["acceleration_mean"] is None
+    assert report["analysis"] == {
+        "max_frames": max_frames,
+        "max_agents_nn": max_agents_nn,
+        "wrap": wrap,
+        "world_size": expected_world_size,
+    }
 
     stats_csv = (output_dir / "species_stats.csv").read_text(encoding="utf-8")
     assert ",nan" not in stats_csv.lower()

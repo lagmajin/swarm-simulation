@@ -93,6 +93,12 @@ def main() -> None:
         "steps": len(data.steps),
         "agents": len(data.species_by_agent),
         "species_by_agent": {str(k): v for k, v in sorted(data.species_by_agent.items())},
+        "analysis": {
+            "max_frames": args.max_frames,
+            "max_agents_nn": args.max_agents_nn,
+            "wrap": args.wrap,
+            "world_size": list(world_size) if world_size is not None else None,
+        },
         "stats": serialized_stats,
         "comparisons": serialized_comparisons,
         "note": (
