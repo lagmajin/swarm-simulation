@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Iterator
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -191,6 +192,14 @@ def render_flight_preview(
     if predator is not None:
         all_positions.append(predator[None, :])
     bounds_positions = np.concatenate(all_positions, axis=0)
+    coordinate_scale = 1.0
+    max_coordinate = float(np.max(np.abs(bounds_positions)))
+    if max_coordinate > 1e150:
+        coordinate_scale = 10.0 ** math.floor(math.log10(max_coordinate))
+        positions = positions / coordinate_scale
+        bounds_positions = bounds_positions / coordinate_scale
+        if predator is not None:
+            predator = predator / coordinate_scale
 
     figure = Figure(figsize=(width / dpi, height / dpi), dpi=dpi)
     FigureCanvasAgg(figure)
@@ -227,10 +236,13 @@ def render_flight_preview(
 
     time = data.times[step]
     axis.set_title(f"Flight preview — step {step}, t={time:.4g}")
-    axis.set_xlabel("x")
-    axis.set_ylabel("y")
+    coordinate_suffix = (
+        f" / {coordinate_scale:.0e}" if coordinate_scale != 1.0 else ""
+    )
+    axis.set_xlabel(f"x{coordinate_suffix}")
+    axis.set_ylabel(f"y{coordinate_suffix}")
     if data.dimensions == 3:
-        axis.set_zlabel("z")
+        axis.set_zlabel(f"z{coordinate_suffix}")
     axis.grid(True, alpha=0.25)
     axis.legend(loc="best")
     _set_spatial_bounds(axis, bounds_positions, data.dimensions)

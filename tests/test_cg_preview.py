@@ -154,6 +154,21 @@ def test_render_flight_preview_rejects_non_png_suffix_before_loading(tmp_path, m
         render_flight_preview(tmp_path / "trajectory.csv", tmp_path / "preview.jpg", step=0)
 
 
+def test_render_flight_preview_scales_extreme_finite_coordinates(tmp_path):
+    trajectory = tmp_path / "extreme.csv"
+    output = tmp_path / "extreme-preview.png"
+    trajectory.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n"
+        "0,0.0,0,fly,-1.7e308,-1.7e308,1,0\n"
+        "0,0.0,1,fly,1.7e308,1.7e308,1,0\n",
+        encoding="utf-8",
+    )
+
+    render_flight_preview(trajectory, output, step=0, width=160, height=120)
+
+    assert png_dimensions(output) == (160, 120)
+
+
 def test_render_flight_preview_overlays_matching_predator_sample(tmp_path):
     trajectory = tmp_path / "trajectory.csv"
     predator = tmp_path / "predator.csv"
