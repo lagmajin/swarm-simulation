@@ -176,3 +176,74 @@ def test_species_ablation_does_not_touch_output_if_simulation_fails(
         "metadata.json",
         "summary.csv",
     ]
+
+
+def _configure_output_run(monkeypatch, output: Path) -> None:
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds="0",
+            steps=1,
+            config=output.parent / "unused-config.json",
+            n=None,
+            output=output,
+        ),
+    )
+    monkeypatch.setattr(
+        module,
+        "load_experiment_params",
+        lambda *_args: module.FlightParams(
+            n=2, dimensions=2, world_size=(20.0, 20.0)
+        ),
+    )
+    monkeypatch.setattr(
+        module,
+        "run_condition",
+        lambda _params, seed, steps: {"mean_speed": float(seed + steps + 1)},
+    )
+
+
+def test_species_ablation_success_publishes_outputs_without_marker(tmp_path, monkeypatch):
+    output = tmp_path / "ablation"
+    _configure_output_run(monkeypatch, output)
+
+    module.main()
+
+    assert (output / "metadata.json").is_file()
+    assert (output / "summary.csv").is_file()
+    assert not (output / ".species-ablation-output-incomplete").exists()
+
+
+@pytest.mark.parametrize("failed_name", ["metadata.json", "summary.csv"])
+def test_species_ablation_publication_failure_marks_outputs_incomplete(
+    tmp_path, monkeypatch, failed_name
+):
+    output = tmp_path / "ablation"
+    _configure_output_run(monkeypatch, output)
+    original_replace = module.os.replace
+
+    def fail_selected_replace(source, destination):
+        if Path(destination).name == failed_name:
+            raise OSError("simulated species publication failure")
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(module.os, "replace", fail_selected_replace)
+    with pytest.raises(OSError, match="simulated species publication failure"):
+        module.main()
+
+    marker = output / ".species-ablation-output-incomplete"
+    assert marker.is_file()
+    assert "Inspect or restore" in marker.read_text(encoding="utf-8")
+    assert not any(path.name.endswith(".tmp") for path in output.iterdir())
+
+    monkeypatch.setattr(
+        module,
+        "run_condition",
+        lambda *_args, **_kwargs: pytest.fail("marked output must block simulation"),
+    )
+    with pytest.raises(
+        RuntimeError,
+        match="incomplete species-ablation output publication detected",
+    ):
+        module.main()

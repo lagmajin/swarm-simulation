@@ -54,6 +54,30 @@ def _atomic_write(path: Path, write_content) -> None:
             temporary_path.unlink(missing_ok=True)
 
 
+def _stage_output(path: Path, write_content) -> Path:
+    """Write a complete output to a sibling temporary file for publication."""
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            write_content(handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        return temporary_path
+    except BaseException:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "experiments" / "flying_3d.json")
@@ -134,6 +158,14 @@ def main() -> None:
     base = load_experiment_params(args.config, FlightParams, "flight")
     if args.n is not None:
         base = replace(base, n=args.n)
+    args.output.mkdir(parents=True, exist_ok=True)
+    incomplete_marker = args.output / ".species-ablation-output-incomplete"
+    if incomplete_marker.exists():
+        raise RuntimeError(
+            "incomplete species-ablation output publication detected: "
+            f"{incomplete_marker}; inspect or restore the output files before "
+            "removing the marker"
+        )
 
     records: list[dict[str, object]] = []
     metadata: dict[str, object] = {
@@ -159,7 +191,6 @@ def main() -> None:
     def write_metadata(handle) -> None:
         handle.write(json.dumps(metadata, indent=2) + "\n")
 
-    _atomic_write(args.output / "metadata.json", write_metadata)
     fieldnames = list(records[0])
 
     def write_summary(handle) -> None:
@@ -167,7 +198,33 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(records)
 
-    _atomic_write(args.output / "summary.csv", write_summary)
+    destinations = (
+        (args.output / "metadata.json", write_metadata),
+        (args.output / "summary.csv", write_summary),
+    )
+    temporary_paths: list[Path] = []
+    try:
+        for destination, write_content in destinations:
+            temporary_paths.append(_stage_output(destination, write_content))
+        try:
+            with incomplete_marker.open("x", encoding="utf-8") as handle:
+                handle.write(
+                    "Species-ablation output publication is incomplete. Inspect "
+                    "or restore metadata.json and summary.csv before removing "
+                    "this marker.\n"
+                )
+        except FileExistsError as error:
+            raise RuntimeError(
+                "incomplete species-ablation output publication detected: "
+                f"{incomplete_marker}; inspect or restore the output files "
+                "before removing the marker"
+            ) from error
+        for temporary_path, (destination, _write_content) in zip(temporary_paths, destinations):
+            os.replace(temporary_path, destination)
+        incomplete_marker.unlink()
+    finally:
+        for temporary_path in temporary_paths:
+            temporary_path.unlink(missing_ok=True)
     print(f"saved ablation summary to {args.output}")
 
 

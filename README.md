@@ -203,6 +203,8 @@ frame／agent subsampling、wrap設定、world sizeを記録します。3ファ�
 します。
 `run_leader_velocity_ablation.py`もmetadata／summaryの公開を保護し、
 `.leader-velocity-output-incomplete`が残る場合は同様に復旧後の再実行が必要です。
+`run_species_ablation.py`も同様に`.species-ablation-output-incomplete`で公開途中の
+失敗を検出し、出力確認・復旧まで同じディレクトリへの再実行を拒否します。
 
 ## ライセンス
 
