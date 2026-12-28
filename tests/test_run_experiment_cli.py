@@ -154,3 +154,34 @@ def test_boids_experiment_runs_end_to_end_and_writes_outputs(tmp_path, monkeypat
     assert "mean_nn_distance" in lines[0]
     assert (run_dir / "metrics.png").exists()
     assert (run_dir / "final_state.png").exists()
+
+
+def test_boids_animation_history_always_includes_final_step(tmp_path, monkeypatch):
+    import numpy as np
+
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"n": 6}), encoding="utf-8")
+    output = tmp_path / "out"
+    args = _valid_args(config, output)
+    args.steps = 3
+    args.snapshot_every = 2
+    args.no_animation = False
+    monkeypatch.setattr(module, "parse_args", lambda: args)
+    captured = {}
+
+    def capture_animation(path, positions, velocities, params):
+        captured["positions"] = positions
+        captured["velocities"] = velocities
+        captured["params"] = params
+
+    monkeypatch.setattr(module, "save_animation", capture_animation)
+
+    module.main()
+
+    assert len(captured["positions"]) == 3
+    assert len(captured["velocities"]) == 3
+    expected = module.Boids(module.load_params(config), seed=0)
+    for _ in range(args.steps):
+        expected.step()
+    np.testing.assert_array_equal(captured["positions"][-1], expected.positions)
+    np.testing.assert_array_equal(captured["velocities"][-1], expected.velocities)

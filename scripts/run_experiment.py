@@ -101,7 +101,7 @@ def main() -> None:
     velocities: list[np.ndarray] = []
     for step in range(args.steps + 1):
         history.append(summary(sim))
-        if step % args.snapshot_every == 0:
+        if step % args.snapshot_every == 0 or step == args.steps:
             positions.append(sim.positions.copy())
             velocities.append(sim.velocities.copy())
         if step < args.steps:

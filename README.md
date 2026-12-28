@@ -74,6 +74,8 @@ python scripts/run_experiment.py --config experiments/default.json --n 1000 --st
 - `final_state.png` -- 最終状態のスナップショット
 - `flock.gif` -- 群れのアニメーション
 
+`--snapshot-every K`を指定するとGIFの中間フレームを間引きますが、実験の最終stepは常に含めます。`--no-animation`を指定した場合はGIFを作りません。
+
 ## プロジェクト構成
 
 ```
