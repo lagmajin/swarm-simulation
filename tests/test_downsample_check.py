@@ -103,7 +103,10 @@ def test_downsample_check_rejects_invalid_stride(tmp_path, stride):
         module.summarise(load_trajectory(trajectory), stride)
 
 
-@pytest.mark.parametrize("strides", ["", "1,,2", ",1", "1,", "1,abc"])
+@pytest.mark.parametrize(
+    "strides",
+    ["", "1,,2", ",1", "1,", "1,abc", "+1", "1_0", "0x1", "１"],
+)
 def test_downsample_cli_rejects_empty_or_invalid_list_before_loading(
     monkeypatch, strides
 ):

@@ -17,6 +17,7 @@ import argparse
 from fractions import Fraction
 from numbers import Integral
 from pathlib import Path
+import re
 
 import numpy as np
 
@@ -114,6 +115,10 @@ def main() -> None:
         raise SystemExit("--strides must be a comma-separated list of positive integers")
     strides: list[int] = []
     for stride_text in stride_texts:
+        if re.fullmatch(r"[0-9]+", stride_text) is None:
+            raise SystemExit(
+                f"invalid stride {stride_text!r}: expected a positive integer"
+            )
         try:
             stride = int(stride_text)
         except ValueError as error:
