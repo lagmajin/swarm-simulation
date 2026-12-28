@@ -1,5 +1,5 @@
 # Compare block-mean polarization over time near the estimated transition.
-# Usage: julia scripts/run_vicsek_convergence.jl [output.csv] [steps] [block]
+# Usage: julia scripts/run_vicsek_convergence.jl [output.csv] [steps] [block] [seed-count]
 include(joinpath(@__DIR__, "..", "julia", "vicsek.jl"))
 using .VicsekModel
 
@@ -8,12 +8,13 @@ function main()
         joinpath(@__DIR__, "..", "results", "vicsek-sweep", "convergence.csv")
     steps = length(ARGS) >= 2 ? parse(Int, ARGS[2]) : 800
     block = length(ARGS) >= 3 ? parse(Int, ARGS[3]) : 100
-    steps > 0 && block > 0 && steps % block == 0 ||
-        error("steps and block must be positive and steps divisible by block")
+    seed_count = length(ARGS) >= 4 ? parse(Int, ARGS[4]) : 5
+    steps > 0 && block > 0 && seed_count > 0 && steps % block == 0 ||
+        error("steps, block and seed-count must be positive; steps must be divisible by block")
 
     # Approximate finite-size crossings from the fine sweep.
     conditions = [(300, 1.55), (600, 1.55), (1200, 1.35)]
-    seeds = 0:4
+    seeds = 0:(seed_count - 1)
     mkpath(dirname(output))
     open(output, "w") do io
         println(io, "n,density,noise,seed,block_start,block_end,phi_mean")
