@@ -66,6 +66,7 @@ end
 using .VicsekModel
 
 function main()
+    # Usage: script output.csv steps seed-start seed-count ["N:noise,..."]
     output = length(ARGS) >= 1 ? ARGS[1] :
         joinpath(@__DIR__, "..", "results", "vicsek-sweep", "spatial-density.csv")
     steps = length(ARGS) >= 2 ? parse(Int, ARGS[2]) : 1600
@@ -74,7 +75,15 @@ function main()
     snapshots = (800, 1200, 1600)
     steps >= last(snapshots) && seed_start >= 0 && seed_count > 0 ||
         error("steps must reach the last snapshot; seed-start must be non-negative and seed-count positive")
-    conditions = ((600, 1.65), (600, 1.75), (1200, 1.65), (1200, 1.75))
+    conditions = if length(ARGS) >= 5
+        map(split(ARGS[5], ',')) do item
+            fields = split(item, ':')
+            length(fields) == 2 || error("invalid condition: $item")
+            (parse(Int, fields[1]), parse(Float64, fields[2]))
+        end
+    else
+        ((600, 1.65), (600, 1.75), (1200, 1.65), (1200, 1.75))
+    end
     mkpath(dirname(output))
     open(output, "w") do io
         println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,peak_mode_x,peak_mode_y")
