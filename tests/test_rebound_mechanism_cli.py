@@ -75,6 +75,32 @@ def test_rebound_mechanism_run_condition_always_snapshots_final_step():
     assert [snapshot[0] for snapshot in snapshots] == [0, 2, 3]
 
 
+def test_rebound_trajectory_write_failure_preserves_previous_file(tmp_path, monkeypatch):
+    path = tmp_path / "trajectory.csv"
+    path.write_text("previous complete trajectory\n", encoding="utf-8")
+    params = module.FlightParams(n=1, dimensions=2)
+    snapshots = [
+        (
+            0,
+            np.asarray([[1.0, 2.0]]),
+            np.asarray([[0.5, 0.0]]),
+            ["fly"],
+            ["follower"],
+        )
+    ]
+
+    def fail_replace(_source, _destination):
+        raise OSError("simulated trajectory publication failure")
+
+    monkeypatch.setattr(module.os, "replace", fail_replace)
+
+    with pytest.raises(OSError, match="simulated trajectory publication failure"):
+        module.save_trajectory(path, snapshots, params, seed=0)
+
+    assert path.read_text(encoding="utf-8") == "previous complete trajectory\n"
+    assert sorted(item.name for item in tmp_path.iterdir()) == ["trajectory.csv"]
+
+
 @pytest.mark.parametrize(
     "seeds",
     ["", "0,,2", "0,not-an-int", "0,-2", "+1", "1_0", "0x10"],

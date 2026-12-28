@@ -15,7 +15,9 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
+import tempfile
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -127,17 +129,33 @@ def window_mean(series, key, start, end):
 
 
 def save_trajectory(path, snapshots, params, seed):
+    path = Path(path)
     dim_names = ("x", "y", "z")[: params.dimensions]
-    with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(
-            ["run_id", "step", "time", "agent_id", "species", "role", *dim_names, *[f"v_{d}" for d in dim_names]]
-        )
-        for step, positions, velocities, species, roles in snapshots:
-            for agent_id, (position, velocity) in enumerate(zip(positions, velocities)):
-                writer.writerow(
-                    [f"seed{seed}", step, step * params.dt, agent_id, species[agent_id], roles[agent_id], *position.tolist(), *velocity.tolist()]
-                )
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            dir=path.parent,
+            prefix=f".{path.stem}.",
+            suffix=path.suffix or ".tmp",
+            newline="",
+            encoding="utf-8",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            writer = csv.writer(handle)
+            writer.writerow(
+                ["run_id", "step", "time", "agent_id", "species", "role", *dim_names, *[f"v_{d}" for d in dim_names]]
+            )
+            for step, positions, velocities, species, roles in snapshots:
+                for agent_id, (position, velocity) in enumerate(zip(positions, velocities)):
+                    writer.writerow(
+                        [f"seed{seed}", step, step * params.dt, agent_id, species[agent_id], roles[agent_id], *position.tolist(), *velocity.tolist()]
+                    )
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def main() -> None:
