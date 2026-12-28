@@ -5,6 +5,7 @@ include(joinpath(@__DIR__, "..", "julia", "vicsek.jl"))
 using .VicsekModel
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_autocorrelation.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_size_bootstrap.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_gap_correlation.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -215,4 +216,12 @@ end
     @test_throws ArgumentError VicsekSizeBootstrap.paired_bootstrap_mean_difference([1.0], [0.0])
     @test_throws ArgumentError VicsekSizeBootstrap.paired_bootstrap_mean_difference([1.0,2], [0.0])
     @test_throws ArgumentError VicsekSizeBootstrap.paired_bootstrap_mean_difference([1.0,NaN], [0.0,1])
+end
+
+@testset "Vicsek order-gap correlation" begin
+    @test VicsekOrderGapCorrelation.correlation([1.0,2,3,4], [2.0,4,6,8]) ≈ 1.0
+    @test VicsekOrderGapCorrelation.correlation([1.0,2,3,4], [8.0,6,4,2]) ≈ -1.0
+    @test_throws ArgumentError VicsekOrderGapCorrelation.correlation([1.0,2], [3.0,4])
+    @test_throws ArgumentError VicsekOrderGapCorrelation.correlation([1.0,2,3], [1.0,1,1])
+    @test_throws ArgumentError VicsekOrderGapCorrelation.correlation([1.0,2,NaN], [3.0,2,1])
 end
