@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swarm bake preview</title>
+<style>
+body{margin:20px;background:#161921;color:#e5eaf2;font:16px system-ui}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+canvas{display:block;width:100%;height:70vh;background:#0c1018;margin-top:16px}
+input[type=range]{width:240px}button,select{padding:6px}
+</style>
+<h1>Swarm bake preview</h1>
+<header>
+<input id="file" type="file" accept=".csv" aria-label="ベイクCSV">
+<button id="play" disabled>再生</button>
+<input id="frame" type="range" min="0" max="0" value="0" disabled aria-label="フレーム">
+<select id="plane" aria-label="投影面"><option>XY</option><option>XZ</option><option>YZ</option></select>
+<span id="status" role="status">CSVを選択してください</span>
+</header>
+<canvas id="view" aria-label="群れの投影プレビュー"></canvas>
+<p>位置は全フレーム共通の範囲に合わせて表示します。矢印は方向です。データは端末内で読み込みます。</p>
+<script>
+"use strict";
+const file=document.querySelector("#file"), play=document.querySelector("#play");
+const slider=document.querySelector("#frame"), plane=document.querySelector("#plane");
+const status=document.querySelector("#status"), canvas=document.querySelector("#view");
+const ctx=canvas.getContext("2d");
+let frames=[], bounds=[], running=false, start=0, base=0;
+function stop(){running=false;play.textContent="再生";}
+function parse(text){
+  const lines=text.trim().split(/\r?\n/);
+  if(lines.shift()!=="frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z")
+    throw Error("対応するベイクCSVのヘッダーではありません");
+  const groups=new Map(), ids=new Map();
+  const limits=Array.from({length:3},()=>[Infinity,-Infinity]);
+  for(const line of lines){
+    const fields=line.split(",");
+    if(fields.length!==9||fields.some(x=>x.trim()==="")) throw Error("列数または空欄が不正です");
+    const r=fields.map(Number);
+    if(!r.every(Number.isFinite)||!Number.isInteger(r[0])||r[0]<0||
+       !Number.isInteger(r[2])||r[2]<1||r[1]<0) throw Error("数値またはIDが不正です");
+    if(!groups.has(r[0])){groups.set(r[0],{frame:r[0],time:r[1],points:[]});ids.set(r[0],new Set());}
+    const group=groups.get(r[0]);
+    if(group.time!==r[1]||ids.get(r[0]).has(r[2])) throw Error("時刻不一致またはID重複です");
+    ids.get(r[0]).add(r[2]);group.points.push(r);
+    for(let i=0;i<3;i++){limits[i][0]=Math.min(limits[i][0],r[i+3]);limits[i][1]=Math.max(limits[i][1],r[i+3]);}
+  }
+  const result=[...groups.values()].sort((a,b)=>a.frame-b.frame);
+  if(!result.length) throw Error("データがありません");
+  const firstIds=ids.get(result[0].frame);
+  result.forEach((g,i)=>{
+    if(i&&(g.frame!==result[i-1].frame+1||g.time<=result[i-1].time)) throw Error("フレーム欠落または時刻順序が不正です");
+    if(ids.get(g.frame).size!==firstIds.size||[...ids.get(g.frame)].some(id=>!firstIds.has(id)))
+      throw Error("フレーム間のIDが一致しません");
+  });
+  return {frames:result,bounds:limits};
+}
+function draw(){
+  const w=canvas.width=canvas.clientWidth*devicePixelRatio;
+  const h=canvas.height=canvas.clientHeight*devicePixelRatio;
+  ctx.clearRect(0,0,w,h);
+  if(!frames.length)return;
+  const [a,b]=plane.value==="XY"?[0,1]:plane.value==="XZ"?[0,2]:[1,2];
+  const scale=Math.min((w-40)/Math.max(bounds[a][1]-bounds[a][0],1),(h-40)/Math.max(bounds[b][1]-bounds[b][0],1));
+  const mx=(bounds[a][0]+bounds[a][1])/2,my=(bounds[b][0]+bounds[b][1])/2;
+  const group=frames[Number(slider.value)];
+  ctx.strokeStyle="#78c9ff";ctx.fillStyle="#78c9ff";
+  for(const r of group.points){
+    const x=w/2+(r[3+a]-mx)*scale,y=h/2-(r[3+b]-my)*scale;
+    ctx.beginPath();ctx.arc(x,y,2*devicePixelRatio,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+r[6+a]*10*devicePixelRatio,y-r[6+b]*10*devicePixelRatio);ctx.stroke();
+  }
+  status.textContent=`frame ${group.frame} / ${frames.at(-1).frame} · ${group.time.toFixed(3)} s · ${group.points.length} points`;
+}
+file.onchange=async()=>{
+  stop();play.disabled=slider.disabled=true;frames=[];draw();
+  try{
+    if(!file.files.length)return;
+    const data=parse(await file.files[0].text());
+    frames=data.frames;bounds=data.bounds;slider.max=frames.length-1;slider.value=0;
+    play.disabled=frames.length<2;slider.disabled=false;draw();
+  }catch(e){status.textContent=e.message;}
+};
+play.onclick=()=>{
+  if(running){stop();return;}
+  if(Number(slider.value)===frames.length-1)slider.value=0;
+  base=frames[Number(slider.value)].time;start=performance.now();running=true;play.textContent="停止";draw();
+};
+slider.oninput=()=>{stop();draw();};plane.onchange=draw;
+window.addEventListener("resize",draw);
+function tick(now){
+  if(running){
+    const t=base+(now-start)/1000;let i=Number(slider.value);
+    while(i+1<frames.length&&frames[i+1].time<=t)i++;
+    if(i!==Number(slider.value)){slider.value=i;draw();}
+    if(i===frames.length-1)stop();
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</html>
