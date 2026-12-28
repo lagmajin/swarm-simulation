@@ -9,6 +9,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_gap_correlatio
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_scaling.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_weighted_gap_bootstrap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_null_spread_bootstrap.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_phi_adjusted_size_gap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -267,4 +268,18 @@ end
     @test result.lower ≈ 0.3
     @test result.upper ≈ 0.3
     @test result.replicates == 200
+end
+
+@testset "Vicsek Phi-adjusted size-gap bootstrap" begin
+    rows = [(seed=s,n=n,phi=phi,gap=(n==300 ? 0.0 : n==600 ? 0.1 :
+            n==1200 ? 0.2 : 0.3)-0.4*phi) for s in 1:5
+            for n in (300,600,1200,2400) for phi in (0.2,0.4,0.6)]
+    result = VicsekPhiAdjustedSizeGap.conditional_size_effects(
+        rows; replicates=300, seed=29)
+    @test result.effects ≈ [0.1,0.2,0.3]
+    @test all(interval.lower ≈ interval.upper
+              for interval in result.intervals)
+    @test result.seed_count == 5
+    @test_throws ArgumentError VicsekPhiAdjustedSizeGap.conditional_size_effects(
+        filter(row -> !(row.n==1200 && row.seed==1),rows); replicates=10)
 end

@@ -866,6 +866,21 @@ noise 1.85の追加seed 280–289を含め、seed 270–289の20本で再bootstr
 
 従って大きい系では置換null分布のspreadも短〜中scaleで小さくなる傾向がある一方、8rではweightingによって不確かさが残る。これはnull SD（各200 shuffle）のseed間差であり、null平均のsize gapや方向相関の強さとは別の量。bootstrapはseedを再標本化するがpermutation Monte Carlo誤差を追加伝播しておらず、探索的な記述に留める。
 
+### global Φを調整したsize-gap（seed 300–314）
+
+各scale/statisticでsnapshotごとのgapを、size indicator・global Φ・size×Φ interactionに回帰。size contrastは共通の pooled mean Φ=0.412で評価し、seed cluster単位でbootstrap 20,000回（15 matched seed、各seedの時間点はまとめて再標本化）:
+
+| statistic | scale | N=600−300 | N=1200−300 | N=2400−300 |
+| --- | ---: | ---: | ---: | ---: |
+| unweighted | 1r | 0.006 [−0.003, 0.013] | 0.006 [−0.003, 0.014] | 0.010 [0.004, 0.016] |
+| unweighted | 4r | 0.004 [−0.013, 0.019] | −0.006 [−0.025, 0.010] | 0.004 [−0.014, 0.018] |
+| unweighted | 8r | 0.037 [0.014, 0.065] | 0.039 [0.019, 0.062] | 0.057 [0.035, 0.080] |
+| weighted | 1r | 0.010 [0.000, 0.017] | 0.015 [0.005, 0.023] | 0.024 [0.017, 0.031] |
+| weighted | 4r | 0.011 [−0.001, 0.025] | 0.015 [0.003, 0.030] | 0.027 [0.017, 0.042] |
+| weighted | 8r | 0.059 [0.042, 0.082] | 0.099 [0.079, 0.120] | 0.114 [0.095, 0.138] |
+
+linear Φ調整後も8r contrastは両weightingで正側。短〜中scaleはunweightedで多くの区間が0を含み、weightedは正側に寄るscaleが多い。従って粗視化スケールのsize傾向はglobal Φとの単純な線形共変動だけでは消えない一方、全scale一様のsize差ではない。Φ調整の線形形、interaction、15 seedに依存する探索的結果であり、shuffle nullがglobal角度分布を条件づけることによる統計的結合も残るため、因果解釈や独立有意性とはしない。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:
