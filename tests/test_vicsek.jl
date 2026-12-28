@@ -5,6 +5,7 @@ include(joinpath(@__DIR__, "..", "julia", "vicsek.jl"))
 using .VicsekModel
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_autocorrelation.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 
 function brute_force_step!(sim::VicsekSim)
     p, pos, angles = sim.params, sim.positions, sim.angles
@@ -105,4 +106,13 @@ end
     model = VicsekNeuralSurrogate.train_surrogate(x, y; hidden=8, epochs=100, seed=2)
     @test mean(abs.(VicsekNeuralSurrogate.predict(model, x) .- y)) < 0.03
     @test_throws ArgumentError VicsekNeuralSurrogate.train_surrogate(zeros(2, 0), Float64[])
+end
+
+@testset "Vicsek order run metrics" begin
+    metrics = VicsekOrderRuns.order_run_metrics([0.6, 0.7, 0.2, 0.8, 0.9, 0.7])
+    @test metrics.occupancy ≈ 5 / 6
+    @test metrics.longest_run == 3
+    @test metrics.transitions == 2
+    @test_throws ArgumentError VicsekOrderRuns.order_run_metrics(Float64[])
+    @test_throws ArgumentError VicsekOrderRuns.order_run_metrics([0.5]; threshold=1.1)
 end
