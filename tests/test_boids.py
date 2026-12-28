@@ -46,6 +46,17 @@ def test_pairwise_deltas_handles_large_finite_positions_without_overflow():
     np.testing.assert_array_equal(np.diagonal(delta, axis1=0, axis2=1), 0.0)
 
 
+def test_nearest_neighbor_distances_returns_empty_for_empty_population():
+    distances = nearest_neighbor_distances(
+        np.empty((0, 2)),
+        width=10.0,
+        height=10.0,
+    )
+
+    assert distances.shape == (0,)
+    assert distances.dtype == np.dtype(float)
+
+
 def test_same_seed_is_reproducible():
     a, b = make_sim(), make_sim()
     for _ in range(20):
