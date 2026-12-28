@@ -3,6 +3,46 @@ module VicsekSpatialDensity
 using Statistics
 
 export spatial_density_metrics, low_wavenumber_power, local_alignment_metrics
+export density_alignment_coupling
+
+function density_alignment_coupling(positions::AbstractMatrix{<:Real},
+                                    angles::AbstractVector{<:Real},
+                                    width::Real, height::Real;
+                                    bin_length::Real=10.0)
+    size(positions, 2) == 2 || throw(ArgumentError("positions must have two columns"))
+    size(positions, 1) == length(angles) && !isempty(angles) ||
+        throw(ArgumentError("positions and non-empty angles must have the same length"))
+    all(isfinite, positions) && all(isfinite, angles) ||
+        throw(ArgumentError("positions and angles must be finite"))
+    all(isfinite, (width, height, bin_length)) &&
+        width > 0 && height > 0 && bin_length > 0 ||
+        throw(ArgumentError("box dimensions and bin length must be finite and positive"))
+    nx, ny = max(1, floor(Int, width / bin_length)), max(1, floor(Int, height / bin_length))
+    counts = zeros(Int, nx * ny)
+    sx, sy = zeros(nx * ny), zeros(nx * ny)
+    dx, dy = width / nx, height / ny
+    for i in eachindex(angles)
+        x, y = mod(positions[i,1], width), mod(positions[i,2], height)
+        cell = min(nx, floor(Int, x / dx) + 1) + nx * (min(ny, floor(Int, y / dy) + 1) - 1)
+        counts[cell] += 1
+        sx[cell] += cos(angles[i])
+        sy[cell] += sin(angles[i])
+    end
+    occupied = findall(>(0), counts)
+    local_order = [hypot(sx[i], sy[i]) / counts[i] for i in occupied]
+    bin_counts = Float64.(counts[occupied])
+    count_sd, order_sd = std(bin_counts), std(local_order)
+    correlation = if length(occupied) >= 2 && count_sd > 0 && order_sd > 0
+        sum((bin_counts .- mean(bin_counts)) .* (local_order .- mean(local_order))) /
+        ((length(occupied) - 1) * count_sd * order_sd)
+    else
+        0.0
+    end
+    return (occupied_bins=length(occupied), correlation=correlation,
+            mean_order_low_density=mean(local_order[bin_counts .<= median(bin_counts)]),
+            mean_order_high_density=mean(local_order[bin_counts .> median(bin_counts)]),
+            median_bin_count=median(bin_counts))
+end
 
 function local_alignment_metrics(positions::AbstractMatrix{<:Real},
                                  angles::AbstractVector{<:Real},
@@ -132,7 +172,7 @@ function main()
     end
     mkpath(dirname(output))
     open(output, "w") do io
-        println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,low_k_second_peak_power,low_k_peak_ratio,peak_mode_x,peak_mode_y,global_order,occupied_bins,mean_local_order,weighted_local_order,high_order_bin_fraction,local_order_1r,local_order_2r,local_order_4r,high_bin_fraction_1r,high_bin_fraction_2r,high_bin_fraction_4r")
+        println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,low_k_second_peak_power,low_k_peak_ratio,peak_mode_x,peak_mode_y,global_order,occupied_bins,mean_local_order,weighted_local_order,high_order_bin_fraction,local_order_1r,local_order_2r,local_order_4r,high_bin_fraction_1r,high_bin_fraction_2r,high_bin_fraction_4r,density_local_order_corr,low_density_local_order,high_density_local_order,median_occupied_count")
         for (n, noise) in conditions
             side = sqrt(n / 0.03)
             params = VicsekParams(n=n, width=side, height=side, noise=noise)
@@ -148,8 +188,11 @@ function main()
                                                                 side, side;
                                                                 bin_length=scale * params.radius)
                                         for scale in (1, 2, 4)]
+                        coupling = density_alignment_coupling(sim.positions, sim.angles,
+                                                              side, side;
+                                                              bin_length=2 * params.radius)
                         a = local_scales[2]
-                        println(io, "$n,0.03,$noise,$seed,$step,$(m.nx),$(m.ny),$(m.mean_count),$(m.fano),$(m.empty_fraction),$(m.max_bin_fraction),$(k.mean_power),$(k.peak_power),$(k.second_peak_power),$(k.peak_ratio),$(k.peak_mode_x),$(k.peak_mode_y),$(a.global_order),$(a.occupied_bins),$(a.mean_local_order),$(a.weighted_local_order),$(a.high_order_bin_fraction),$(local_scales[1].mean_local_order),$(local_scales[2].mean_local_order),$(local_scales[3].mean_local_order),$(local_scales[1].high_order_bin_fraction),$(local_scales[2].high_order_bin_fraction),$(local_scales[3].high_order_bin_fraction)")
+                        println(io, "$n,0.03,$noise,$seed,$step,$(m.nx),$(m.ny),$(m.mean_count),$(m.fano),$(m.empty_fraction),$(m.max_bin_fraction),$(k.mean_power),$(k.peak_power),$(k.second_peak_power),$(k.peak_ratio),$(k.peak_mode_x),$(k.peak_mode_y),$(a.global_order),$(a.occupied_bins),$(a.mean_local_order),$(a.weighted_local_order),$(a.high_order_bin_fraction),$(local_scales[1].mean_local_order),$(local_scales[2].mean_local_order),$(local_scales[3].mean_local_order),$(local_scales[1].high_order_bin_fraction),$(local_scales[2].high_order_bin_fraction),$(local_scales[3].high_order_bin_fraction),$(coupling.correlation),$(coupling.mean_order_low_density),$(coupling.mean_order_high_density),$(coupling.median_bin_count)")
                     end
                 end
             end

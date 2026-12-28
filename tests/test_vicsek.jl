@@ -153,6 +153,13 @@ end
     @test opposed.global_order ≈ 0.0 atol=1e-12
     @test opposed.mean_local_order ≈ 0.0 atol=1e-12
     @test_throws ArgumentError VicsekSpatialDensity.local_alignment_metrics(positions, [0.0], 4, 4)
+    dense_aligned = [0.1 0.1; 0.2 0.2; 0.3 0.3; 2.1 0.1; 2.2 0.2]
+    coupling = VicsekSpatialDensity.density_alignment_coupling(
+        dense_aligned, [0.0, 0.0, 0.0, 0.0, π], 4.0, 4.0; bin_length=2.0)
+    @test coupling.correlation ≈ 1.0
+    @test coupling.mean_order_low_density ≈ 0.0 atol=1e-12
+    @test coupling.mean_order_high_density ≈ 1.0
+    @test_throws ArgumentError VicsekSpatialDensity.density_alignment_coupling(positions, [0.0], 4, 4)
 end
 
 @testset "Vicsek low-k mode persistence" begin
