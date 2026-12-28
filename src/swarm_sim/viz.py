@@ -129,7 +129,12 @@ def save_animation(
         raise ValueError("animation output path must use a .gif suffix")
     expected_shape = (params.n, 2)
     for frame, (position, velocity) in enumerate(zip(positions, velocities)):
-        if position.shape != expected_shape or velocity.shape != expected_shape:
+        if (
+            not isinstance(position, np.ndarray)
+            or not isinstance(velocity, np.ndarray)
+            or position.shape != expected_shape
+            or velocity.shape != expected_shape
+        ):
             raise ValueError(
                 f"animation frame {frame} positions and velocities must have shape "
                 f"{expected_shape}"

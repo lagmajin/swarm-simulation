@@ -120,6 +120,7 @@ def test_visualization_saves_create_missing_parent_directories(tmp_path):
 @pytest.mark.parametrize(
     ("positions", "velocities", "message"),
     [
+        ([[[0.0, 0.0], [0.0, 0.0]]], [np.zeros((2, 2))], "frame 0 .* shape"),
         ([np.zeros((2, 2)), np.zeros((1, 2))], [np.zeros((2, 2))] * 2, "frame 1 .* shape"),
         ([np.zeros((2, 2))] * 2, [np.zeros((2, 2)), np.asarray([[0.0, 0.0], [np.inf, 0.0]])], "frame 1 .* finite"),
     ],
