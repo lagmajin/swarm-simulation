@@ -1,9 +1,47 @@
 module VicsekSpatialDensity
 
 using Statistics
+using Random
 
 export spatial_density_metrics, low_wavenumber_power, local_alignment_metrics
-export density_alignment_coupling
+export density_alignment_coupling, random_local_order_baseline, random_local_order_null_stats
+const RANDOM_ORDER_BASELINE_CACHE =
+    Dict{Tuple{Int,Int},NamedTuple{(:mean,:sd),Tuple{Float64,Float64}}}()
+
+function random_local_order_null_stats(count::Integer; replicates::Integer=20_000,
+                                       seed::Integer=0)
+    count > 0 || throw(ArgumentError("count must be positive"))
+    replicates > 0 || throw(ArgumentError("replicates must be positive"))
+    seed >= 0 || throw(ArgumentError("seed must be non-negative"))
+    rng = MersenneTwister(seed + count)
+    total = total_squared = 0.0
+    for _ in 1:replicates
+        sx = sy = 0.0
+        for _ in 1:count
+            θ = 2π * rand(rng)
+            sx += cos(θ)
+            sy += sin(θ)
+        end
+        order = hypot(sx, sy) / count
+        total += order
+        total_squared += order^2
+    end
+    average = total / replicates
+    deviation = sqrt(max(0.0, (total_squared - replicates * average^2) /
+                              (replicates - 1)))
+    return (mean=average, sd=deviation)
+end
+
+function random_local_order_baseline(count::Integer; replicates::Integer=20_000,
+                                     seed::Integer=0)
+    return random_local_order_null_stats(count; replicates, seed).mean
+end
+
+function cached_random_local_order_null(count::Int; replicates::Int=4_000)
+    get!(RANDOM_ORDER_BASELINE_CACHE, (count,replicates)) do
+        random_local_order_null_stats(count; replicates)
+    end
+end
 
 function density_alignment_coupling(positions::AbstractMatrix{<:Real},
                                     angles::AbstractVector{<:Real},
@@ -31,6 +69,10 @@ function density_alignment_coupling(positions::AbstractMatrix{<:Real},
     occupied = findall(>(0), counts)
     local_order = [hypot(sx[i], sy[i]) / counts[i] for i in occupied]
     bin_counts = Float64.(counts[occupied])
+    null_stats = [cached_random_local_order_null(counts[i]) for i in occupied]
+    corrected_order = [(local_order[i] - null_stats[i].mean) /
+                       max(null_stats[i].sd, eps(Float64))
+                       for i in eachindex(occupied)]
     count_sd, order_sd = std(bin_counts), std(local_order)
     correlation = if length(occupied) >= 2 && count_sd > 0 && order_sd > 0
         sum((bin_counts .- mean(bin_counts)) .* (local_order .- mean(local_order))) /
@@ -38,10 +80,20 @@ function density_alignment_coupling(positions::AbstractMatrix{<:Real},
     else
         0.0
     end
+    corrected_sd = std(corrected_order)
+    corrected_correlation = if length(occupied) >= 2 && count_sd > 0 && corrected_sd > 0
+        sum((bin_counts .- mean(bin_counts)) .*
+            (corrected_order .- mean(corrected_order))) /
+        ((length(occupied) - 1) * count_sd * corrected_sd)
+    else
+        0.0
+    end
     return (occupied_bins=length(occupied), correlation=correlation,
             mean_order_low_density=mean(local_order[bin_counts .<= median(bin_counts)]),
             mean_order_high_density=mean(local_order[bin_counts .> median(bin_counts)]),
-            median_bin_count=median(bin_counts))
+            median_bin_count=median(bin_counts),
+            null_z_correlation=corrected_correlation,
+            mean_null_z=mean(corrected_order))
 end
 
 function local_alignment_metrics(positions::AbstractMatrix{<:Real},
@@ -172,7 +224,7 @@ function main()
     end
     mkpath(dirname(output))
     open(output, "w") do io
-        println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,low_k_second_peak_power,low_k_peak_ratio,peak_mode_x,peak_mode_y,global_order,occupied_bins,mean_local_order,weighted_local_order,high_order_bin_fraction,local_order_1r,local_order_2r,local_order_4r,high_bin_fraction_1r,high_bin_fraction_2r,high_bin_fraction_4r,density_local_order_corr,low_density_local_order,high_density_local_order,median_occupied_count")
+        println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,low_k_second_peak_power,low_k_peak_ratio,peak_mode_x,peak_mode_y,global_order,occupied_bins,mean_local_order,weighted_local_order,high_order_bin_fraction,local_order_1r,local_order_2r,local_order_4r,high_bin_fraction_1r,high_bin_fraction_2r,high_bin_fraction_4r,density_local_order_corr,low_density_local_order,high_density_local_order,median_occupied_count,density_local_order_null_z_corr,mean_local_order_null_z")
         for (n, noise) in conditions
             side = sqrt(n / 0.03)
             params = VicsekParams(n=n, width=side, height=side, noise=noise)
@@ -192,7 +244,7 @@ function main()
                                                               side, side;
                                                               bin_length=2 * params.radius)
                         a = local_scales[2]
-                        println(io, "$n,0.03,$noise,$seed,$step,$(m.nx),$(m.ny),$(m.mean_count),$(m.fano),$(m.empty_fraction),$(m.max_bin_fraction),$(k.mean_power),$(k.peak_power),$(k.second_peak_power),$(k.peak_ratio),$(k.peak_mode_x),$(k.peak_mode_y),$(a.global_order),$(a.occupied_bins),$(a.mean_local_order),$(a.weighted_local_order),$(a.high_order_bin_fraction),$(local_scales[1].mean_local_order),$(local_scales[2].mean_local_order),$(local_scales[3].mean_local_order),$(local_scales[1].high_order_bin_fraction),$(local_scales[2].high_order_bin_fraction),$(local_scales[3].high_order_bin_fraction),$(coupling.correlation),$(coupling.mean_order_low_density),$(coupling.mean_order_high_density),$(coupling.median_bin_count)")
+                        println(io, "$n,0.03,$noise,$seed,$step,$(m.nx),$(m.ny),$(m.mean_count),$(m.fano),$(m.empty_fraction),$(m.max_bin_fraction),$(k.mean_power),$(k.peak_power),$(k.second_peak_power),$(k.peak_ratio),$(k.peak_mode_x),$(k.peak_mode_y),$(a.global_order),$(a.occupied_bins),$(a.mean_local_order),$(a.weighted_local_order),$(a.high_order_bin_fraction),$(local_scales[1].mean_local_order),$(local_scales[2].mean_local_order),$(local_scales[3].mean_local_order),$(local_scales[1].high_order_bin_fraction),$(local_scales[2].high_order_bin_fraction),$(local_scales[3].high_order_bin_fraction),$(coupling.correlation),$(coupling.mean_order_low_density),$(coupling.mean_order_high_density),$(coupling.median_bin_count),$(coupling.null_z_correlation),$(coupling.mean_null_z)")
                     end
                 end
             end

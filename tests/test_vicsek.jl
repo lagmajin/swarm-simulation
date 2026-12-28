@@ -159,6 +159,11 @@ end
     @test coupling.correlation ≈ 1.0
     @test coupling.mean_order_low_density ≈ 0.0 atol=1e-12
     @test coupling.mean_order_high_density ≈ 1.0
+    @test coupling.null_z_correlation ≈ 1.0
+    @test VicsekSpatialDensity.random_local_order_baseline(1; replicates=100) ≈ 1.0
+    @test VicsekSpatialDensity.random_local_order_baseline(2; replicates=20_000) ≈ 2/π atol=0.02
+    @test VicsekSpatialDensity.random_local_order_null_stats(3; replicates=200).sd > 0
+    @test_throws ArgumentError VicsekSpatialDensity.random_local_order_baseline(0)
     @test_throws ArgumentError VicsekSpatialDensity.density_alignment_coupling(positions, [0.0], 4, 4)
 end
 
