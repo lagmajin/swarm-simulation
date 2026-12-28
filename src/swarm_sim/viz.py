@@ -95,7 +95,12 @@ def _draw(
 def save_snapshot(path: Path, sim: Boids) -> None:
     """Save the current state of the flock as a PNG."""
     expected_shape = (sim.params.n, 2)
-    if sim.positions.shape != expected_shape or sim.velocities.shape != expected_shape:
+    if (
+        not isinstance(sim.positions, np.ndarray)
+        or not isinstance(sim.velocities, np.ndarray)
+        or sim.positions.shape != expected_shape
+        or sim.velocities.shape != expected_shape
+    ):
         raise ValueError(f"simulation positions and velocities must have shape {expected_shape}")
     if not _contains_only_finite(sim.positions) or not _contains_only_finite(
         sim.velocities

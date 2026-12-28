@@ -331,6 +331,8 @@ def test_save_snapshot_preserves_existing_png_on_partial_write_failure(
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [
+        ("positions", None, "must have shape"),
+        ("velocities", [[0.0, 0.0], [0.0, 0.0]], "must have shape"),
         ("positions", np.zeros((1, 2)), "must have shape"),
         ("velocities", np.asarray([[np.nan, 0.0], [0.0, 0.0]]), "must be finite"),
         (
