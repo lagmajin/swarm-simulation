@@ -4,6 +4,7 @@ using Statistics
 include(joinpath(@__DIR__, "..", "julia", "vicsek.jl"))
 using .VicsekModel
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_autocorrelation.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_size_bootstrap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -200,4 +201,18 @@ end
     @test_throws ArgumentError VicsekAutocorrelation.lag_correlation(series, 5)
     @test_throws ArgumentError VicsekAutocorrelation.lag_correlation(ones(5), 1)
     @test_throws ArgumentError VicsekAutocorrelation.lag_correlation([1.0, NaN], 1)
+end
+
+@testset "Vicsek paired size bootstrap" begin
+    result = VicsekSizeBootstrap.paired_bootstrap_mean_difference(
+        [2.0,3,4,5], [1.0,2,3,4]; replicates=200, seed=17)
+    @test result.mean_difference == 1.0
+    @test result.lower == 1.0
+    @test result.upper == 1.0
+    @test result.replicates == 200
+    @test result == VicsekSizeBootstrap.paired_bootstrap_mean_difference(
+        [2.0,3,4,5], [1.0,2,3,4]; replicates=200, seed=17)
+    @test_throws ArgumentError VicsekSizeBootstrap.paired_bootstrap_mean_difference([1.0], [0.0])
+    @test_throws ArgumentError VicsekSizeBootstrap.paired_bootstrap_mean_difference([1.0,2], [0.0])
+    @test_throws ArgumentError VicsekSizeBootstrap.paired_bootstrap_mean_difference([1.0,NaN], [0.0,1])
 end
