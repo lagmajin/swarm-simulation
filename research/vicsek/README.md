@@ -903,6 +903,12 @@ linear Φ調整後も8r contrastは両weightingで正側。短〜中scaleはunwe
 
 従って短〜中scaleのgap振幅は大きい系で小さくなる傾向があるが、8rでは同じパターンがなく、N=600で増幅も見えた。7時点のSDはwindow選択と時間自己相関に依存し、24比較も探索的。定常性や真の緩和時間の差とは解釈しない。
 
+### global Φとgapのlagged cross-correlation（seed 320–329）
+
+7時点系列でglobal Φ(t)とgap(t+lag)のseed内相関を計算（lag ±1は200-stepずれ、各6 pair）、seed単位bootstrap 20,000回。32 size/scale/statistic組み合わせで同時点lag 0の平均相関は −0.981〜−0.614（全区間が0未満）。lag −1は −0.160〜+0.039、lag +1は −0.204〜+0.113で、lagged相関区間は全て0を含む。lag ±1とlag 0のpaired差は全組で0を含まなかった。
+
+この窓ではΦ-gap関係は同時点で強く、1 snapshotずらすと大幅に弱まる。観測された強い逆相関が長い先行/遅行関係を示す証拠はない。ただしgapはglobal角度分布を保つshuffle nullとの差なので同時点相関には定義上の結合があり、200-step lagを短い遅延全般へ一般化できない。10 seed・7時点・多数比較の探索結果。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:

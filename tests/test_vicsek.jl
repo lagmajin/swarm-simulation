@@ -14,6 +14,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_time_slopes.jl")
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_persistence.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_positive_gap_persistence.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_temporal_spread.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_phi_gap_crosscorr.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -336,4 +337,20 @@ end
     @test result.mean_difference>0
     @test result.lower<=result.mean_difference<=result.upper
     @test result.replicates==300
+end
+
+@testset "Vicsek Phi-gap lagged cross-correlation" begin
+    @test VicsekPhiGapCrossCorrelation.lagged_correlation(
+        [1.0,2,3,4,5], [0.0,1,2,3,4], 1) ≈ 1.0
+    @test VicsekPhiGapCrossCorrelation.lagged_correlation(
+        [0.0,1,2,3,4], [1.0,2,3,4,5], -1) ≈ 1.0
+    @test_throws ArgumentError VicsekPhiGapCrossCorrelation.lagged_correlation(
+        [1.0,2,3], [1.0,2,3], 2)
+    @test_throws ArgumentError VicsekPhiGapCrossCorrelation.lagged_correlation(
+        [1.0,1,1,1], [1.0,2,3,4], 0)
+    result=VicsekPhiGapCrossCorrelation.bootstrap_seed_difference(
+        [0.2,0.3,0.4], [0.1,0.2,0.3];replicates=200,seed=47)
+    @test result.mean_difference≈0.1
+    @test result.lower≈0.1
+    @test result.upper≈0.1
 end
