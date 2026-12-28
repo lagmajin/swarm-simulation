@@ -5,7 +5,8 @@ function main(args=ARGS)
     isempty(args) && error("usage: julia scripts/bake_motion_swarm.jl output.csv [name=value ...]")
     options=Dict{Symbol,Any}()
     integer_keys=(:n,:frames,:substeps,:seed)
-    real_keys=(:fps,:width,:height,:speed,:radius,:noise,:scale,:offset)
+    real_keys=(:fps,:width,:height,:speed,:radius,:noise,:scale,:offset,
+               :target_x,:target_y,:turn_rate)
     for arg in args[2:end]
         parts=split(arg,'=';limit=2)
         length(parts)==2 || error("expected name=value: $arg")

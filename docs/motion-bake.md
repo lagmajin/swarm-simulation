@@ -14,6 +14,11 @@ frameは0始まり、idは1始まり。方向ベクトルは単位長。
 方向をインスタンスの向きに使う際は、取り込み先の前方軸に合わせる。
 
 指定可能: `n,frames,fps,substeps,seed,width,height,speed,radius,noise,plane,scale,offset`。
+ターゲット追従: `target_x=50 target_y=50 turn_rate=1.5` を追加する。
+ターゲットは投影前のsimulation平面座標。周期境界の最短方向を向く。
+turn_rateは各stepで群れの整列・ノイズ後に加える補正の上限（rad/秒）で、
+総旋回速度の上限ではない。0（既定値）では追従しない。
+位置の到達・停止は行わず、一定速度で進むため周回や通過が起こりうる。
 speedはsimulation単位/秒、width/height/radiusはsimulation単位。
 scaleは出力座標の倍率、offsetは平面に垂直な軸の出力座標。
 領域は周期境界なので端で位置が飛ぶ。軌跡を補間する場合は境界を考慮する。

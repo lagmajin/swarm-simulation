@@ -29,4 +29,27 @@ end
     @test_throws ArgumentError render(plane=:invalid)
     @test_throws ArgumentError render(fps=0)
     @test_throws ArgumentError render(substeps=0)
+    @test xy==render(seed=17,fps=25.0,target_x=10.0,target_y=20.0,turn_rate=0.0)
+    directed=render(seed=17,target_x=50.0,target_y=50.0,turn_rate=2.0)
+    @test directed==render(seed=17,target_x=50.0,target_y=50.0,turn_rate=2.0)
+    @test directed!=render(seed=17)
+    @test_throws ArgumentError render(target_x=10.0)
+    @test_throws ArgumentError render(turn_rate=1.0)
+    @test_throws ArgumentError render(target_x=10.0,target_y=20.0,turn_rate=-1.0)
+end
+
+@testset "Target steering geometry" begin
+    model=MotionBake.VicsekModel
+    sim=model.VicsekSim(model.VicsekParams(n=1,width=100.0,height=100.0,
+        noise=0.0,speed=2.0,dt=0.1);seed=1)
+    sim.positions[1,:]=[50.0,50.0]
+    sim.angles[1]=0.0
+    model.step!(sim;target=(50.0,60.0),turn_rate=1.0)
+    @test sim.angles[1]≈0.1
+    @test sim.positions[1,:]≈[50+0.2cos(0.1),50+0.2sin(0.1)]
+    sim.positions[1,:]=[99.0,50.0]
+    sim.angles[1]=π/2
+    model.step!(sim;target=(1.0,50.0),turn_rate=20.0)
+    @test sim.angles[1]≈0.0 atol=1e-12
+    @test sim.positions[1,:]≈[99.2,50.0]
 end

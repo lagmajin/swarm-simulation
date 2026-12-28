@@ -10,7 +10,8 @@ Frame zero is the initial state; time is in seconds. IDs remain stable.
 """
 function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
               seed=0, width=100.0, height=100.0, speed=10.0,
-              radius=5.0, noise=0.5, plane=:xy, scale=1.0, offset=0.0)
+              radius=5.0, noise=0.5, plane=:xy, scale=1.0, offset=0.0,
+              target_x=nothing, target_y=nothing, turn_rate=0.0)
     for (name,value) in (("frames",frames),("substeps",substeps))
         value isa Integer && !(value isa Bool) && value>0 ||
             throw(ArgumentError("$name must be a positive integer"))
@@ -21,6 +22,16 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
         throw(ArgumentError("fps and scale must be finite and positive"))
     offset isa Real && isfinite(offset) || throw(ArgumentError("offset must be finite"))
     plane in (:xy,:xz,:yz) || throw(ArgumentError("plane must be xy, xz or yz"))
+    isfinite(turn_rate) && turn_rate>=0 ||
+        throw(ArgumentError("turn_rate must be finite and non-negative"))
+    target=if target_x===nothing && target_y===nothing
+        turn_rate==0 || throw(ArgumentError("turn_rate requires target_x and target_y"))
+        nothing
+    else
+        all(v->v isa Real && isfinite(v),(target_x,target_y)) ||
+            throw(ArgumentError("target_x and target_y must both be finite"))
+        (target_x,target_y)
+    end
     dt=1.0/fps/substeps
     sim=VicsekSim(VicsekParams(;n,width,height,speed,radius,noise,dt);seed)
     # Normalize the existing model's initial coordinates into its periodic domain.
@@ -37,7 +48,7 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
         end
         if frame<frames-1
             for _ in 1:substeps
-                step!(sim)
+                step!(sim;target,turn_rate)
             end
         end
     end

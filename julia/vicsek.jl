@@ -55,8 +55,14 @@ function cell_axis_count(length, radius, max_cells)
     !isfinite(ratio) || ratio >= max_cells ? max_cells : max(1, floor(Int, ratio))
 end
 
-function step!(sim::VicsekSim)
+function step!(sim::VicsekSim; target=nothing, turn_rate=0.0)
     p = sim.params
+    isfinite(turn_rate) && turn_rate>=0 ||
+        throw(ArgumentError("turn_rate must be finite and non-negative"))
+    target===nothing || (length(target)==2 && all(isfinite,target)) ||
+        throw(ArgumentError("target must contain two finite coordinates"))
+    turn_rate==0 || target!==nothing ||
+        throw(ArgumentError("positive turn_rate requires a target"))
     pos, ang = sim.positions, sim.angles
     r2 = p.radius^2
     max_cells = max(1, ceil(Int, sqrt(p.n)))
@@ -92,6 +98,15 @@ function step!(sim::VicsekSim)
         end
         noise = p.noise > 0 ? (rand(sim.rng) - 0.5) * p.noise : 0.0
         new_angles[i] = atan(s, c) + noise
+        if target!==nothing && turn_rate>0
+            dx=wrap_delta(target[1]-xi,p.width)
+            dy=wrap_delta(target[2]-yi,p.height)
+            if hypot(dx,dy)>eps(Float64)
+                desired=atan(dy,dx)
+                correction=wrap_delta(desired-new_angles[i],2π)
+                new_angles[i]+=clamp(correction,-turn_rate*p.dt,turn_rate*p.dt)
+            end
+        end
     end
     sim.angles = new_angles
     for i in 1:p.n
