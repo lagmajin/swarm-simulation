@@ -9,7 +9,8 @@ python scripts/run_experiment.py --steps 500 --seed 0
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
+from dataclasses import asdict, replace
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -49,6 +50,27 @@ def _save_metrics_atomic(
             header=",".join(columns),
             comments="",
         )
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
+def _save_json_atomic(path: Path, payload: dict[str, object]) -> None:
+    """Write experiment metadata without damaging a previous complete file."""
+    path = Path(path)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            dir=path.parent,
+            prefix=f".{path.stem}.",
+            suffix=path.suffix or ".json",
+            encoding="utf-8",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            handle.write(json.dumps(payload, indent=2) + "\n")
         os.replace(temporary_path, path)
     finally:
         if temporary_path is not None:
@@ -115,6 +137,18 @@ def main() -> None:
     save_snapshot(out / "final_state.png", sim)
     if not args.no_animation:
         save_animation(out / "flock.gif", positions, velocities, params)
+    _save_json_atomic(
+        out / "metadata.json",
+        {
+            "model": "swarm_sim.boids.Boids",
+            "config_path": str(args.config),
+            "seed": args.seed,
+            "steps": args.steps,
+            "snapshot_every": args.snapshot_every,
+            "animation_enabled": not args.no_animation,
+            "params": asdict(params),
+        },
+    )
 
     final = history[-1]
     print(f"saved to {out}")

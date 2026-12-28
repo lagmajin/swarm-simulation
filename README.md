@@ -70,6 +70,7 @@ python scripts/run_experiment.py --config experiments/default.json --n 1000 --st
 出力(`results/seed<SEED>/`):
 
 - `metrics.csv` -- 各ステップの指標
+- `metadata.json` -- 実効パラメータ、seed、実行step数、snapshot間隔、animation設定
 - `metrics.png` -- 指標の時系列
 - `final_state.png` -- 最終状態のスナップショット
 - `flock.gif` -- 群れのアニメーション

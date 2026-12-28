@@ -127,6 +127,25 @@ def test_boids_metrics_csv_write_failure_preserves_previous_file(
     assert sorted(path.name for path in destination.parent.iterdir()) == ["metrics.csv"]
 
 
+def test_boids_metadata_write_failure_preserves_previous_file(tmp_path, monkeypatch):
+    destination = tmp_path / "metadata.json"
+    destination.write_text('{"previous": true}\n', encoding="utf-8")
+    original_replace = module.os.replace
+
+    def fail_metadata_replace(source, target):
+        if Path(target) == destination:
+            raise OSError("simulated metadata publication failure")
+        return original_replace(source, target)
+
+    monkeypatch.setattr(module.os, "replace", fail_metadata_replace)
+
+    with pytest.raises(OSError, match="simulated metadata publication failure"):
+        module._save_json_atomic(destination, {"run": 1})
+
+    assert destination.read_text(encoding="utf-8") == '{"previous": true}\n'
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["metadata.json"]
+
+
 def test_boids_load_params_accepts_utf8_bom(tmp_path):
     config = tmp_path / "bom.json"
     config.write_text(json.dumps({"n": 12}), encoding="utf-8-sig")
@@ -154,6 +173,13 @@ def test_boids_experiment_runs_end_to_end_and_writes_outputs(tmp_path, monkeypat
     assert "mean_nn_distance" in lines[0]
     assert (run_dir / "metrics.png").exists()
     assert (run_dir / "final_state.png").exists()
+    metadata = json.loads((run_dir / "metadata.json").read_text(encoding="utf-8"))
+    assert metadata["model"] == "swarm_sim.boids.Boids"
+    assert metadata["seed"] == 0
+    assert metadata["steps"] == 3
+    assert metadata["snapshot_every"] == 1
+    assert metadata["animation_enabled"] is False
+    assert metadata["params"]["n"] == 6
 
 
 def test_boids_animation_history_always_includes_final_step(tmp_path, monkeypatch):
