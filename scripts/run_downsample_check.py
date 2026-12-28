@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from fractions import Fraction
+import math
 from numbers import Integral
 from pathlib import Path
 import re
@@ -40,8 +41,10 @@ def _unit_direction(vector: np.ndarray) -> np.ndarray:
     return scaled / np.hypot.reduce(np.abs(scaled))
 
 
-def nominal_frequency(dt: float, stride: int) -> float:
+def nominal_frequency(dt: float | None, stride: int) -> float:
     """Return ``1 / (dt * stride)`` without overflowing the product."""
+    if dt is None:
+        return float("nan")
     frequency = Fraction(1, 1) / (
         Fraction.from_float(float(dt)) * int(stride)
     )
@@ -141,8 +144,13 @@ def main() -> None:
     for stride in strides:
         speed_median, turn_median, turn_p95 = summarise(data, stride)
         nominal_hz = nominal_frequency(data.dt, stride)
+        frequency_label = (
+            f"{nominal_hz:.0f} Hz nominal"
+            if math.isfinite(nominal_hz)
+            else "sampling frequency unknown"
+        )
         print(
-            f"stride={stride} ({nominal_hz:.0f} Hz nominal): "
+            f"stride={stride} ({frequency_label}): "
             f"speed_median={speed_median:.3f} turn_median={turn_median:.2f} "
             f"turn_p95={turn_p95:.2f}"
         )

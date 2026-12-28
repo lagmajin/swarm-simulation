@@ -85,13 +85,13 @@ class TrajectoryData:
         return sorted(self.frames)
 
     @property
-    def dt(self) -> float:
+    def dt(self) -> float | None:
         if self._dt is not None:
             return self._dt
         ordered = [self.times[step] for step in self.steps]
         diffs = np.diff(ordered)
         diffs = diffs[diffs > 0]
-        return float(np.median(diffs)) if len(diffs) else 1.0
+        return float(np.median(diffs)) if len(diffs) else None
 
 
 def load_trajectory(path: Path, assume_species: str | None = None) -> TrajectoryData:

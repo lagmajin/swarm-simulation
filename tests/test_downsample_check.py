@@ -48,6 +48,10 @@ def test_nominal_frequency_avoids_overflowing_dt_stride_product():
     assert frequency == pytest.approx(5e-309, rel=1e-12, abs=0.0)
 
 
+def test_nominal_frequency_is_unknown_without_observed_interval():
+    assert math.isnan(module.nominal_frequency(None, 1))
+
+
 def test_downsample_check_uses_elapsed_time_not_global_median_dt(tmp_path):
     path = tmp_path / "irregular.csv"
     rows = [
@@ -183,3 +187,23 @@ def test_downsample_cli_reports_frequency_from_trajectory_dt(tmp_path, monkeypat
     output = capsys.readouterr().out
     assert "stride=1 (10 Hz nominal)" in output
     assert "stride=2 (5 Hz nominal)" in output
+
+
+def test_downsample_cli_labels_single_frame_frequency_as_unknown(
+    tmp_path, monkeypatch, capsys
+):
+    trajectory = tmp_path / "single_frame.csv"
+    trajectory.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n"
+        "0,0.0,0,fly,0,0,1,0\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(strides="1", trajectory=trajectory),
+    )
+
+    module.main()
+
+    assert "stride=1 (sampling frequency unknown)" in capsys.readouterr().out

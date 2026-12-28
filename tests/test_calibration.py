@@ -140,6 +140,7 @@ def test_single_sample_velocity_derivation_stays_zero(tmp_path):
     )
     data = load_trajectory(path)
     assert np.allclose(data.frames[0][0][1], np.zeros(2))
+    assert data.dt is None
 
 
 def test_assume_species_when_column_missing(tmp_path):
