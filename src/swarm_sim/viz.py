@@ -133,6 +133,8 @@ def save_animation(
         raise ValueError("positions and velocities must contain the same frame count")
     if isinstance(fps, bool) or not isinstance(fps, (int, np.integer)) or fps <= 0:
         raise ValueError("fps must be a positive integer")
+    if fps > 100:
+        raise ValueError("fps must not exceed 100 for GIF frame timing")
     path = Path(path)
     if path.suffix and path.suffix.lower() != ".gif":
         raise ValueError("animation output path must use a .gif suffix")

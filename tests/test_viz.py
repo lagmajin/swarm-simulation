@@ -56,6 +56,27 @@ def test_save_animation_rejects_non_gif_suffix_before_figure_creation(
         )
 
 
+def test_save_animation_rejects_unrepresentable_gif_frame_rate_before_figure(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        viz.plt,
+        "subplots",
+        lambda *_args, **_kwargs: pytest.fail(
+            "figure allocated before GIF frame-rate validation"
+        ),
+    )
+
+    with pytest.raises(ValueError, match="fps must not exceed 100"):
+        save_animation(
+            tmp_path / "animation.gif",
+            [np.zeros((2, 2))],
+            [np.zeros((2, 2))],
+            BoidsParams(n=2),
+            fps=200,
+        )
+
+
 def test_save_snapshot_rejects_non_png_suffix_before_figure_creation(
     tmp_path, monkeypatch
 ):
