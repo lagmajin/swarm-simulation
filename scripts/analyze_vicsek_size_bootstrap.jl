@@ -41,14 +41,14 @@ using Statistics
 
 function main()
     length(ARGS) >= 2 || error("usage: julia script input.csv [input2.csv ...] output.csv [bootstrap-replicates]")
-    if length(ARGS) >= 4
+    if length(ARGS) >= 3 && tryparse(Int,ARGS[end]) !== nothing
         inputs = ARGS[1:end-2]
         output = ARGS[end-1]
         replicates = parse(Int,ARGS[end])
     else
-        inputs = [ARGS[1]]
-        output = ARGS[2]
-        replicates = length(ARGS) == 3 ? parse(Int,ARGS[3]) : 10_000
+        inputs = ARGS[1:end-1]
+        output = ARGS[end]
+        replicates = 10_000
     end
     groups = Dict{Tuple{Int,Float64,Int},Vector{Vector{Float64}}}()
     starts = (35,39,43,47)
