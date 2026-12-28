@@ -29,6 +29,7 @@ def test_conversion_produces_loadable_nonoverlapping_trajectories(tmp_path):
     output = tmp_path / "nested" / "converted.csv"
     provenance = module.convert_files([first, second], output)
     assert provenance["rows_written"] == 10
+    assert not output.with_name(f".{output.name}.conversion-incomplete").exists()
     assert provenance["files"][0]["sha256"] == hashlib.sha256(first.read_bytes()).hexdigest()
     assert provenance["files"][1]["sha256"] == hashlib.sha256(second.read_bytes()).hexdigest()
 
@@ -359,3 +360,35 @@ def test_conversion_trims_species_name(tmp_path):
 
     assert provenance["species"] == "fly"
     assert load_trajectory(output).species_by_agent == {0: "fly"}
+
+
+@pytest.mark.parametrize("failed_name", ["converted.csv", "converted.metadata.json"])
+def test_conversion_publication_failure_marks_outputs_incomplete(
+    tmp_path, monkeypatch, failed_name
+):
+    source = tmp_path / "source.csv"
+    write_source(source, 10)
+    output = tmp_path / "converted.csv"
+    marker = output.with_name(f".{output.name}.conversion-incomplete")
+    original_replace = module.os.replace
+
+    def fail_selected_replace(source_path, destination):
+        if Path(destination).name == failed_name:
+            raise OSError("simulated conversion publication failure")
+        return original_replace(source_path, destination)
+
+    monkeypatch.setattr(module.os, "replace", fail_selected_replace)
+    with pytest.raises(OSError, match="simulated conversion publication failure"):
+        module.convert_files([source], output)
+
+    assert marker.is_file()
+    assert "Inspect or restore" in marker.read_text(encoding="utf-8")
+    assert not any(path.name.endswith(".tmp") for path in tmp_path.iterdir())
+
+    monkeypatch.setattr(
+        module,
+        "read_source",
+        lambda *_args: pytest.fail("marked output must block conversion first"),
+    )
+    with pytest.raises(RuntimeError, match="incomplete trajectory conversion"):
+        module.convert_files([source], output)

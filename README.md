@@ -115,6 +115,10 @@ tests/                      # pytest
 research/                   # テーマ別研究メモ(boids/vicsek/捕食者/リーダー追従)
 ```
 
+Van Breugel converterは変換CSVとprovenance metadataをステージングしてから公開します。
+公開途中の失敗で`.converted.csv.conversion-incomplete`が残った場合は、両ファイルを
+調査・復旧してからmarkerを手動削除してください。markerがある間は再変換を拒否します。
+
 ### 飛翔点群の実験と結果スキーマ
 
 2D/3Dの点群モデルは既存Boidsと分離してあります。規則は仮説として個別に設定し、初期設定では整列・凝集を無効にしています。

@@ -164,6 +164,12 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
         raise ValueError("output path must be different from every source CSV")
     if any(Path(path).resolve() == resolved_metadata for path in paths):
         raise ValueError("metadata output path must be different from every source CSV")
+    incomplete_marker = output.with_name(f".{output.name}.conversion-incomplete")
+    if incomplete_marker.exists():
+        raise RuntimeError(
+            f"incomplete trajectory conversion detected: {incomplete_marker}; "
+            "inspect or restore the CSV and metadata before removing the marker"
+        )
     source_files = [(Path(path), read_source(Path(path))) for path in paths]
     if not source_files or not any(source_rows for _path, source_rows in source_files):
         raise ValueError("at least one source trajectory row is required")
@@ -232,11 +238,10 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
                     }
                 )
                 step_offset += max(local_steps) + STEP_GAP
-        os.replace(temporary_path, output)
-        temporary_path = None
-    finally:
+    except BaseException:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
+        raise
     provenance = {
         "source_repository": SOURCE_URL,
         "units": {"position": "m", "velocity": "m/s", "time": "s"},
@@ -244,7 +249,44 @@ def convert_files(paths: list[Path], output: Path, species: str = "fly") -> dict
         "files": file_info,
         "rows_written": rows_written,
     }
-    metadata_path.write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+    metadata_temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=metadata_path.parent,
+            prefix=f".{metadata_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            metadata_temporary = Path(handle.name)
+            handle.write(json.dumps(provenance, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        with incomplete_marker.open("x", encoding="utf-8") as handle:
+            handle.write(
+                "Trajectory conversion publication is incomplete. Inspect or "
+                "restore the converted CSV and metadata before removing this "
+                "marker.\n"
+            )
+        os.replace(temporary_path, output)
+        temporary_path = None
+        os.replace(metadata_temporary, metadata_path)
+        metadata_temporary = None
+        incomplete_marker.unlink()
+    except FileExistsError as error:
+        if incomplete_marker.exists():
+            raise RuntimeError(
+                f"incomplete trajectory conversion detected: {incomplete_marker}; "
+                "inspect or restore the CSV and metadata before removing the marker"
+            ) from error
+        raise
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        if metadata_temporary is not None:
+            metadata_temporary.unlink(missing_ok=True)
     return provenance
 
 
