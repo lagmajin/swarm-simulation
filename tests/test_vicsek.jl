@@ -164,6 +164,18 @@ end
     @test VicsekSpatialDensity.random_local_order_baseline(2; replicates=20_000) ≈ 2/π atol=0.02
     @test VicsekSpatialDensity.random_local_order_null_stats(3; replicates=200).sd > 0
     @test_throws ArgumentError VicsekSpatialDensity.random_local_order_baseline(0)
+    shuffled = VicsekSpatialDensity.spatial_permutation_null(
+        [0.1 0.1; 0.2 0.2; 2.1 0.1; 2.2 0.2], [0.0, 0.0, π, π],
+        4.0, 4.0; bin_length=2.0, replicates=100, seed=7)
+    repeated = VicsekSpatialDensity.spatial_permutation_null(
+        [0.1 0.1; 0.2 0.2; 2.1 0.1; 2.2 0.2], [0.0, 0.0, π, π],
+        4.0, 4.0; bin_length=2.0, replicates=100, seed=7)
+    @test shuffled.observed ≈ 1.0
+    @test shuffled.z == repeated.z
+    @test shuffled.null_sd > 0
+    @test shuffled.z > 0
+    @test_throws ArgumentError VicsekSpatialDensity.spatial_permutation_null(
+        positions, zeros(4), 4, 4; replicates=1)
     @test_throws ArgumentError VicsekSpatialDensity.density_alignment_coupling(positions, [0.0], 4, 4)
 end
 
