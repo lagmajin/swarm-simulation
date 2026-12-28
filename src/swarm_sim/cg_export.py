@@ -177,6 +177,23 @@ def _read_3d_trajectory_rows(
         raise ValueError(f"{path.name}: trajectory contains no rows")
     for agents in grouped.values():
         agents.sort(key=lambda item: item[0])
+    first_step = min(grouped)
+    expected_agent_ids = {
+        agent_id
+        for agents in grouped.values()
+        for agent_id, _position, _velocity in agents
+    }
+    for step, agents in sorted(grouped.items()):
+        actual_agent_ids = {
+            agent_id for agent_id, _position, _velocity in agents
+        }
+        if actual_agent_ids != expected_agent_ids:
+            missing = sorted(expected_agent_ids - actual_agent_ids)
+            unexpected = sorted(actual_agent_ids - expected_agent_ids)
+            raise ValueError(
+                f"{path.name}: step {step} agent coverage differs from step "
+                f"{first_step}; missing={missing}, unexpected={unexpected}"
+            )
     return dict(grouped)
 
 

@@ -21,6 +21,26 @@ def test_export_trajectory_obj_writes_steps_and_faces(tmp_path):
     assert text.count("\nf ") == 8
 
 
+def test_export_rejects_frames_with_inconsistent_agent_coverage(tmp_path):
+    trajectory = tmp_path / "partial_frame.csv"
+    trajectory.write_text(
+        "step,agent_id,x,y,z,v_x,v_y,v_z\n"
+        "0,0,1,2,3,1,0,0\n"
+        "0,1,2,2,3,1,0,0\n"
+        "1,0,1.5,2,3,1,0,0\n",
+        encoding="utf-8",
+    )
+    output_dir = tmp_path / "obj"
+
+    with pytest.raises(
+        ValueError,
+        match=r"step 1 agent coverage differs from step 0; missing=\[1\]",
+    ):
+        export_trajectory_obj(trajectory, output_dir)
+
+    assert not output_dir.exists()
+
+
 def test_export_stages_each_frame_before_building_the_next(tmp_path, monkeypatch):
     trajectory = tmp_path / "trajectory.csv"
     trajectory.write_text(
