@@ -6,6 +6,7 @@ using .VicsekModel
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_autocorrelation.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
 
 function brute_force_step!(sim::VicsekSim)
     p, pos, angles = sim.params, sim.positions, sim.angles
@@ -120,4 +121,16 @@ end
     @test low.longest_low_run == 2
     @test_throws ArgumentError VicsekOrderRuns.order_run_metrics(Float64[])
     @test_throws ArgumentError VicsekOrderRuns.order_run_metrics([0.5]; threshold=1.1)
+end
+
+@testset "Vicsek spatial density metrics" begin
+    positions = [0.1 0.1; 0.2 0.2; 2.1 2.1; 2.2 2.2]
+    metrics = VicsekSpatialDensity.spatial_density_metrics(positions, 4.0, 4.0;
+                                                           bin_length=2.0)
+    @test (metrics.nx, metrics.ny) == (2, 2)
+    @test metrics.mean_count == 1.0
+    @test metrics.fano == 1.0
+    @test metrics.empty_fraction == 0.5
+    @test metrics.max_bin_fraction == 0.5
+    @test_throws ArgumentError VicsekSpatialDensity.spatial_density_metrics(zeros(0, 2), 4, 4)
 end
