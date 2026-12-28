@@ -6,7 +6,7 @@ module VicsekGapSeedReliability
 using Random
 using Statistics
 
-export icc1, bootstrap_icc1
+export icc1, bootstrap_icc1, bootstrap_icc1_window_difference
 
 function icc1(values::AbstractMatrix{<:Real})
     n,k=size(values)
@@ -50,6 +50,40 @@ function bootstrap_icc1(values::AbstractMatrix{<:Real};
     upper=clamp(ceil(Int,0.975*replicates),1,replicates)
     return (icc=point,lower=estimates[lower],upper=estimates[upper],
             replicates=length(estimates),requested_replicates=replicates)
+end
+
+function bootstrap_icc1_window_difference(values::AbstractMatrix{<:Real};
+                                          splitindex::Integer,
+                                          replicates::Integer=20_000,
+                                          seed::Integer=0)
+    n,k=size(values)
+    n>=2&&2<=splitindex<k-1||
+        throw(ArgumentError("both windows need at least two snapshots"))
+    replicates>0||throw(ArgumentError("replicates must be positive"))
+    seed>=0||throw(ArgumentError("seed must be non-negative"))
+    early=icc1(values[:,1:splitindex]).icc
+    late=icc1(values[:,splitindex+1:end]).icc
+    rng=MersenneTwister(seed)
+    differences=Float64[]
+    attempts=0
+    while length(differences)<replicates
+        attempts+=1
+        attempts<=100*replicates||error("too many degenerate window bootstrap resamples")
+        sampled=rand(rng,1:n,n)
+        try
+            early_boot=icc1(values[sampled,1:splitindex]).icc
+            late_boot=icc1(values[sampled,splitindex+1:end]).icc
+            push!(differences,late_boot-early_boot)
+        catch err
+            err isa ArgumentError||rethrow()
+        end
+    end
+    sort!(differences)
+    lower=clamp(ceil(Int,0.025*replicates),1,replicates)
+    upper=clamp(ceil(Int,0.975*replicates),1,replicates)
+    return (early_icc=early,late_icc=late,difference=late-early,
+            lower=differences[lower],upper=differences[upper],
+            replicates=length(differences),requested_replicates=replicates)
 end
 
 end

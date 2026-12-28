@@ -915,6 +915,12 @@ linear Φ調整後も8r contrastは両weightingで正側。短〜中scaleはunwe
 
 この記述量はsnapshot内の時間変動に比べてseed間の一貫した差がどれほどあるかを表す。大サイズでseed固有のgap水準が相対的に再現される可能性を示すが、10 seedのみで、時間点の自己相関・短いwindow・ICCモデル仮定に依存する。seed固有の物理機構や母集団ICCの確定とは解釈しない。
 
+### window別seed reliability（seed 320–329）
+
+7点をearly 800–1400（4点）/late 1600–2000（3点）に分割し、ICC(1,1)のlate−early差をseed cluster paired bootstrap 20,000回で評価。32 size/scale/statistic contrastsは**全区間が0を含んだ**。N=1200は点推定が全scaleで低下（unweighted差 −0.149〜−0.394、weighted −0.311〜−0.420）したが、例えばweighted 1rの95%区間は [−0.993, +0.165] と広い。N=2400も多くの点推定は低下したが、全区間は0をまたいだ。
+
+従って全7時点ICCで見えた大サイズのseed reliabilityが前半/後半で明瞭に異なるとは確認できず、時間窓依存の可能性は未解消。窓の長さが4対3で異なること、各10 seed、snapshot自己相関を踏まえ、late低下の傾向も確定的には解釈しない。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:

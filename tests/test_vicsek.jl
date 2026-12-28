@@ -365,6 +365,15 @@ end
     @test boot.icc≈1.0
     @test boot.lower≈1.0
     @test boot.upper≈1.0
+    windows=VicsekGapSeedReliability.bootstrap_icc1_window_difference(
+        values;splitindex=2,replicates=300,seed=59)
+    @test windows.early_icc≈1.0
+    @test windows.late_icc≈1.0
+    @test windows.difference≈0.0
+    @test windows.lower≈0.0
+    @test windows.upper≈0.0
     @test_throws ArgumentError VicsekGapSeedReliability.icc1(ones(3,4))
     @test_throws ArgumentError VicsekGapSeedReliability.icc1(ones(1,4))
+    @test_throws ArgumentError VicsekGapSeedReliability.bootstrap_icc1_window_difference(
+        values;splitindex=1,replicates=20)
 end
