@@ -162,7 +162,12 @@ def mean_follower_waypoint_distance(
     if params.boundary == "wrap":
         size = np.asarray(params.world_size, dtype=float)
         displacement = (displacement + size / 2.0) % size - size / 2.0
-    mean_displacement = displacement.mean(axis=0)
+    scale = float(np.max(np.abs(displacement)))
+    mean_displacement = (
+        np.mean(displacement / scale, axis=0) * scale
+        if scale > 0.0
+        else np.zeros(displacement.shape[1], dtype=float)
+    )
     return float(np.hypot.reduce(np.abs(mean_displacement)))
 
 

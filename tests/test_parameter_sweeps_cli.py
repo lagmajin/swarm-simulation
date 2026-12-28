@@ -30,6 +30,24 @@ def test_parameter_sweep_follower_waypoint_distance_handles_wrap_seam():
     assert distance == pytest.approx(0.0)
 
 
+def test_parameter_sweep_follower_waypoint_distance_avoids_mean_overflow():
+    params = module.FlightParams(
+        n=2,
+        dimensions=2,
+        world_size=(1e308, 1e308),
+        boundary="reflect",
+    )
+
+    distance = module.mean_follower_waypoint_distance(
+        np.asarray([[1e308, 1e308], [1e308, 1e308]]),
+        np.asarray([False, False]),
+        np.zeros(2),
+        params,
+    )
+
+    assert distance == pytest.approx(np.sqrt(2.0) * 1e308)
+
+
 @pytest.mark.parametrize(
     "seeds",
     ["", "0,,2", "0,not-an-int", "0,-2", "+1", "1_0", "0x10"],
