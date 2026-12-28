@@ -370,3 +370,46 @@ def test_second_run_is_rejected_while_first_run_publishes(tmp_path, monkeypatch)
     assert (run_dir / "trajectory.csv").is_file()
     assert (run_dir / "metrics.csv").is_file()
     assert not (run_dir / ".flight-output-incomplete").exists()
+
+
+@pytest.mark.parametrize("predator_enabled", [False, True])
+def test_flight_experiment_same_seed_produces_identical_output_bytes(
+    tmp_path, monkeypatch, predator_enabled
+):
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "n": 4,
+                "dimensions": 3,
+                "predator_enabled": predator_enabled,
+                "species_mode": "mixed",
+            }
+        ),
+        encoding="utf-8",
+    )
+    output_a = tmp_path / "first"
+    output_b = tmp_path / "second"
+    args = iter(
+        (
+            _valid_run_args(config, output_a),
+            _valid_run_args(config, output_b),
+        )
+    )
+    monkeypatch.setattr(module, "parse_args", lambda: next(args))
+
+    module.main()
+    module.main()
+
+    run_a = output_a / "config" / "seed0"
+    run_b = output_b / "config" / "seed0"
+    names = ["trajectory.csv", "metrics.csv", "metadata.json"]
+    if predator_enabled:
+        names.append("predator.csv")
+    assert {path.name for path in run_a.iterdir()} == set(names)
+    assert {path.name for path in run_b.iterdir()} == set(names)
+    assert {
+        name: (run_a / name).read_bytes() for name in names
+    } == {
+        name: (run_b / name).read_bytes() for name in names
+    }
