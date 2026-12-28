@@ -139,6 +139,8 @@ end
     spectral = VicsekSpatialDensity.low_wavenumber_power(lattice, 4.0, 4.0)
     @test spectral.mean_power < 1e-25
     @test spectral.peak_power < 1e-25
+    @test spectral.second_peak_power <= spectral.peak_power
+    @test spectral.peak_ratio >= 1.0
     @test_throws ArgumentError VicsekSpatialDensity.low_wavenumber_power(lattice, 4.0, 4.0; max_mode=0)
 end
 
@@ -148,5 +150,8 @@ end
     @test VicsekModePersistence.orientation_class((1, 0)) == :axis
     @test VicsekModePersistence.orientation_class((1, 1)) == :diagonal
     @test VicsekModePersistence.mode_switch_count([(1,0),(1,0),(0,1)]) == 1
+    @test VicsekModePersistence.peak_is_ambiguous(1.05)
+    @test !VicsekModePersistence.peak_is_ambiguous(1.2)
+    @test_throws ArgumentError VicsekModePersistence.peak_is_ambiguous(0.9)
     @test_throws ArgumentError VicsekModePersistence.mode_switch_count(Tuple{Int,Int}[])
 end

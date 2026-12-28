@@ -13,6 +13,7 @@ function low_wavenumber_power(positions::AbstractMatrix{<:Real},
     max_mode >= 1 || throw(ArgumentError("max-mode must be positive"))
     powers = Float64[]
     peak_power = -Inf
+    second_peak_power = -Inf
     peak_mode = (0, 0)
     for mx in -max_mode:max_mode, my in -max_mode:max_mode
         (mx == 0 && my == 0) && continue
@@ -22,11 +23,21 @@ function low_wavenumber_power(positions::AbstractMatrix{<:Real},
                         for i in axes(positions,1))
         power = abs2(amplitude) / size(positions,1)
         push!(powers, power)
-        if power > peak_power
-            peak_power, peak_mode = power, (mx,my)
+        # Compare only one representative from each ±k pair; those powers
+        # are identical and must not masquerade as a runner-up peak.
+        if !(mx < 0 || (mx == 0 && my < 0))
+            if power > peak_power
+                second_peak_power = peak_power
+                peak_power, peak_mode = power, (mx,my)
+            elseif power > second_peak_power
+                second_peak_power = power
+            end
         end
     end
     return (mean_power=mean(powers), peak_power=peak_power,
+            second_peak_power=second_peak_power,
+            peak_ratio=peak_power <= eps(Float64) ? 1.0 :
+                peak_power / max(second_peak_power, eps(Float64)),
             peak_mode_x=peak_mode[1], peak_mode_y=peak_mode[2])
 end
 
@@ -86,7 +97,7 @@ function main()
     end
     mkpath(dirname(output))
     open(output, "w") do io
-        println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,peak_mode_x,peak_mode_y")
+        println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,low_k_second_peak_power,low_k_peak_ratio,peak_mode_x,peak_mode_y")
         for (n, noise) in conditions
             side = sqrt(n / 0.03)
             params = VicsekParams(n=n, width=side, height=side, noise=noise)
@@ -98,7 +109,7 @@ function main()
                         m = spatial_density_metrics(sim.positions, side, side;
                                                     bin_length=2 * params.radius)
                         k = low_wavenumber_power(sim.positions, side, side)
-                        println(io, "$n,0.03,$noise,$seed,$step,$(m.nx),$(m.ny),$(m.mean_count),$(m.fano),$(m.empty_fraction),$(m.max_bin_fraction),$(k.mean_power),$(k.peak_power),$(k.peak_mode_x),$(k.peak_mode_y)")
+                        println(io, "$n,0.03,$noise,$seed,$step,$(m.nx),$(m.ny),$(m.mean_count),$(m.fano),$(m.empty_fraction),$(m.max_bin_fraction),$(k.mean_power),$(k.peak_power),$(k.second_peak_power),$(k.peak_ratio),$(k.peak_mode_x),$(k.peak_mode_y)")
                     end
                 end
             end
