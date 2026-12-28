@@ -10,11 +10,19 @@ are uncalibrated starting hypotheses for experiments, not measurements.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
 
 from swarm_sim.cg_animation import deterministic_phase
+
+
+def _is_finite_number(value: int | float | np.integer | np.floating) -> bool:
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
 
 
 @dataclass(frozen=True)
@@ -86,7 +94,7 @@ class SpeciesProfile:
             if isinstance(value, bool):
                 raise ValueError(f"{name} must be numeric, not boolean")
             if isinstance(value, (int, float, np.integer, np.floating)):
-                if not np.isfinite(value):
+                if not _is_finite_number(value):
                     raise ValueError(f"{name} must be finite")
             elif isinstance(value, (tuple, list)):
                 if any(
@@ -97,7 +105,7 @@ class SpeciesProfile:
                     for component in value
                 ):
                     raise ValueError(f"{name} must contain only numeric values")
-                if not np.all(np.isfinite(value)):
+                if any(not _is_finite_number(component) for component in value):
                     raise ValueError(f"{name} values must be finite")
             else:
                 raise ValueError(f"{name} must be numeric")
@@ -235,7 +243,7 @@ def assign_species(
         mosquito_fraction, (int, float, np.integer, np.floating)
     ):
         raise ValueError("mosquito_fraction must be numeric")
-    if not np.isfinite(mosquito_fraction):
+    if not _is_finite_number(mosquito_fraction):
         raise ValueError("mosquito_fraction must be finite")
     if not 0.0 <= mosquito_fraction <= 1.0:
         raise ValueError("mosquito_fraction must be in [0, 1]")

@@ -84,6 +84,7 @@ def test_assignment_rejects_non_string_modes(mode):
     ("kwargs", "message"),
     [
         ({"mosquito_fraction": float("nan")}, "mosquito_fraction must be finite"),
+        ({"mosquito_fraction": 10**1000}, "mosquito_fraction must be finite"),
         ({"mosquito_fraction": True}, "mosquito_fraction must be numeric"),
         ({"mosquito_fraction": "0.5"}, "mosquito_fraction must be numeric"),
         ({"agent_id": -1}, "agent_id must be non-negative"),
@@ -102,7 +103,9 @@ def test_assignment_rejects_invalid_numeric_inputs(kwargs, message):
     [
         ("body_scale", float("nan"), "body_scale must be finite"),
         ("max_speed", float("inf"), "max_speed must be finite"),
+        ("body_scale", 10**1000, "body_scale must be finite"),
         ("thorax_radii", (0.2, float("nan"), 0.1), "thorax_radii values must be finite"),
+        ("eye_offset", (0.1, 10**1000, 0.2), "eye_offset values must be finite"),
         ("eye_offset", (0.1, 0.2), "eye_offset must contain exactly three values"),
         ("head_radii", 0.2, "head_radii must contain exactly three values"),
         ("wing_color", (0.2, 1.2, 0.4), "wing_color must contain three channels"),
