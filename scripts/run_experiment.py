@@ -95,8 +95,6 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_params(path: Path) -> BoidsParams:
-    if not path.exists():
-        return BoidsParams()
     return load_experiment_params(path, BoidsParams, "boids")
 
 

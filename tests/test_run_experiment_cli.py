@@ -53,9 +53,11 @@ def _valid_args(config: Path, output: Path) -> Namespace:
     )
 
 
-def test_boids_load_params_defaults_when_config_missing(tmp_path):
-    params = module.load_params(tmp_path / "does_not_exist.json")
-    assert isinstance(params, module.BoidsParams)
+def test_boids_load_params_rejects_missing_config(tmp_path):
+    config = tmp_path / "does_not_exist.json"
+
+    with pytest.raises(SystemExit, match="cannot read config"):
+        module.load_params(config)
 
 
 def test_boids_experiment_invalid_json_exits_cleanly(tmp_path, monkeypatch):
