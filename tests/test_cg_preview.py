@@ -84,6 +84,31 @@ def test_spatial_bounds_keep_finite_center_for_large_same_sign_coordinates():
     assert axis.limits[0][0] < 1.6e308 < 1.7e308 < axis.limits[0][1]
 
 
+def test_spatial_bounds_keep_finite_limits_for_large_opposite_sign_coordinates():
+    class Axis:
+        def __init__(self):
+            self.limits = []
+
+        def set_xlim(self, lower, upper):
+            self.limits.append((lower, upper))
+
+        def set_ylim(self, lower, upper):
+            self.limits.append((lower, upper))
+
+        def set_aspect(self, *_args, **_kwargs):
+            pass
+
+    axis = Axis()
+    positions = np.asarray([[-1.7e308, -1.7e308], [1.7e308, 1.7e308]])
+
+    cg_preview._set_spatial_bounds(axis, positions, dimensions=2)
+
+    assert len(axis.limits) == 2
+    assert all(np.isfinite(limit).all() for limit in axis.limits)
+    assert axis.limits[0][0] <= -1.7e308
+    assert axis.limits[0][1] >= 1.7e308
+
+
 @pytest.mark.parametrize("dimensions", [2, 3])
 def test_render_flight_preview_writes_png_with_requested_dimensions(
     tmp_path, dimensions

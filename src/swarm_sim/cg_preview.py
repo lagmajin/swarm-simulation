@@ -103,21 +103,32 @@ def _predator_position(path: Path, step: int, dimensions: int) -> np.ndarray:
 def _set_spatial_bounds(axis, positions: np.ndarray, dimensions: int) -> None:
     minima = positions.min(axis=0)
     maxima = positions.max(axis=0)
-    spans = maxima - minima
-    spans = np.maximum(spans, 1.0)
     centers = minima / 2.0 + maxima / 2.0
+    # Halving before subtraction keeps ranges finite for opposite-sign values
+    # near the largest representable float.
+    half_ranges = np.maximum(maxima / 2.0 - minima / 2.0, 0.5)
+    max_float = np.finfo(float).max
+
+    def padded_half_span(half_range: float) -> float:
+        return max_float if half_range > max_float / 1.1 else half_range * 1.1
+
+    def finite_limits(center: float, half_span: float) -> tuple[float, float]:
+        lower = float(center) - half_span
+        upper = float(center) + half_span
+        return max(-max_float, lower), min(max_float, upper)
+
     if dimensions == 2:
-        half_span = float(spans.max()) * 0.55
-        axis.set_xlim(centers[0] - half_span, centers[0] + half_span)
-        axis.set_ylim(centers[1] - half_span, centers[1] + half_span)
+        half_span = padded_half_span(float(half_ranges.max()))
+        axis.set_xlim(*finite_limits(centers[0], half_span))
+        axis.set_ylim(*finite_limits(centers[1], half_span))
         axis.set_aspect("equal", adjustable="box")
     else:
-        half_spans = spans * 0.55
+        half_spans = [padded_half_span(float(value)) for value in half_ranges]
         for setter, center, half_span in zip(
             (axis.set_xlim, axis.set_ylim, axis.set_zlim), centers, half_spans
         ):
-            setter(center - half_span, center + half_span)
-        axis.set_box_aspect(spans)
+            setter(*finite_limits(center, half_span))
+        axis.set_box_aspect(half_ranges / half_ranges.max())
 
 
 def render_flight_preview(
