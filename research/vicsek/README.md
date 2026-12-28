@@ -909,6 +909,12 @@ linear Φ調整後も8r contrastは両weightingで正側。短〜中scaleはunwe
 
 この窓ではΦ-gap関係は同時点で強く、1 snapshotずらすと大幅に弱まる。観測された強い逆相関が長い先行/遅行関係を示す証拠はない。ただしgapはglobal角度分布を保つshuffle nullとの差なので同時点相関には定義上の結合があり、200-step lagを短い遅延全般へ一般化できない。10 seed・7時点・多数比較の探索結果。
 
+### gapのseed-level reliability（seed 320–329）
+
+各size/scale/statisticのseed×7時点行列にone-way random-effects ICC(1,1)を適用し、seed cluster bootstrap 20,000回。N=300/600では全区間が0を含み、ICC点推定は概ね−0.05〜+0.02。一方N=2400では全8区間が正側で、ICCはunweighted 0.411–0.447、particle-weighted 0.410–0.454（例: weighted 2r 0.454 [0.141, 0.668]）。N=1200は中間で、weighted 1r/4rのみ区間が0を含まなかった。
+
+この記述量はsnapshot内の時間変動に比べてseed間の一貫した差がどれほどあるかを表す。大サイズでseed固有のgap水準が相対的に再現される可能性を示すが、10 seedのみで、時間点の自己相関・短いwindow・ICCモデル仮定に依存する。seed固有の物理機構や母集団ICCの確定とは解釈しない。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:

@@ -15,6 +15,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_persistence.jl")
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_positive_gap_persistence.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_temporal_spread.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_phi_gap_crosscorr.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_seed_reliability.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -353,4 +354,17 @@ end
     @test result.mean_difference≈0.1
     @test result.lower≈0.1
     @test result.upper≈0.1
+end
+
+@testset "Vicsek gap seed reliability" begin
+    values=[1.0 1 1 1; 2 2 2 2; 3 3 3 3; 4 4 4 4]
+    result=VicsekGapSeedReliability.icc1(values)
+    @test result.icc≈1.0
+    @test result.mean_square_within≈0.0
+    boot=VicsekGapSeedReliability.bootstrap_icc1(values;replicates=300,seed=53)
+    @test boot.icc≈1.0
+    @test boot.lower≈1.0
+    @test boot.upper≈1.0
+    @test_throws ArgumentError VicsekGapSeedReliability.icc1(ones(3,4))
+    @test_throws ArgumentError VicsekGapSeedReliability.icc1(ones(1,4))
 end
