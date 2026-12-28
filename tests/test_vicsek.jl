@@ -113,6 +113,11 @@ end
     @test metrics.occupancy ≈ 5 / 6
     @test metrics.longest_run == 3
     @test metrics.transitions == 2
+    @test metrics.low_run_count == 1
+    @test metrics.longest_low_run == 1
+    low = VicsekOrderRuns.order_run_metrics([0.1, 0.2, 0.6, 0.1, 0.3])
+    @test low.low_run_count == 2
+    @test low.longest_low_run == 2
     @test_throws ArgumentError VicsekOrderRuns.order_run_metrics(Float64[])
     @test_throws ArgumentError VicsekOrderRuns.order_run_metrics([0.5]; threshold=1.1)
 end

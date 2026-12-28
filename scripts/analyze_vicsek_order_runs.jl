@@ -10,15 +10,23 @@ function order_run_metrics(values::AbstractVector{<:Real}; threshold=0.5)
         throw(ArgumentError("threshold must be in [0,1]"))
     above = values .>= threshold
     longest = current = transitions = 0
+    longest_low = current_low = low_runs = 0
     for i in eachindex(above)
         current = above[i] ? current + 1 : 0
         longest = max(longest, current)
+        current_low = above[i] ? 0 : current_low + 1
+        longest_low = max(longest_low, current_low)
+        if !above[i] && (i == firstindex(above) || above[i - 1])
+            low_runs += 1
+        end
         if i > firstindex(above) && above[i] != above[i - 1]
             transitions += 1
         end
     end
     return (occupancy=count(above) / length(above),
             longest_run=longest,
+            longest_low_run=longest_low,
+            low_run_count=low_runs,
             transitions=transitions)
 end
 
@@ -53,9 +61,9 @@ function main()
     blocks = only(block_counts)
     mkpath(dirname(output))
     open(output, "w") do io
-        println(io, "n,noise,start_step,threshold,seeds,blocks,mean_occupancy,sd_occupancy,mean_longest_run,sd_longest_run,seeds_occupancy_ge_half,seeds_run_ge4,mean_transitions")
+        println(io, "n,noise,start_step,threshold,seeds,blocks,mean_occupancy,sd_occupancy,mean_longest_run,sd_longest_run,seeds_occupancy_ge_half,seeds_run_ge4,mean_transitions,mean_low_run_count,mean_longest_low_run")
         for (n,noise) in conditions
-            occupancies, runs, transitions = Float64[], Float64[], Float64[]
+            occupancies, runs, transitions, low_counts, low_runs = Float64[], Float64[], Float64[], Float64[], Float64[]
             for ((nn,nn_noise,_), rows) in groups
                 nn == n && nn_noise == noise || continue
                 sort!(rows; by=first)
@@ -64,14 +72,17 @@ function main()
                 push!(occupancies, metrics.occupancy)
                 push!(runs, metrics.longest_run)
                 push!(transitions, metrics.transitions)
+                push!(low_counts, metrics.low_run_count)
+                push!(low_runs, metrics.longest_low_run)
             end
             mean_occ, sd_occ = mean(occupancies), std(occupancies)
             mean_run, sd_run = mean(runs), std(runs)
             occ_half = count(>=(0.5),occupancies)
             run_four = count(>=(4),runs)
             mean_transitions = mean(transitions)
-            println(io, "$n,$noise,$start_step,$threshold,$(length(runs)),$blocks,$mean_occ,$sd_occ,$mean_run,$sd_run,$occ_half,$run_four,$mean_transitions")
-            println("N=$n noise=$noise occupancy=$(round(mean_occ,digits=3)) longest_run=$(round(mean_run,digits=2))blocks seeds_occ>=0.5=$occ_half/$(length(runs)) seeds_run>=4=$run_four/$(length(runs)) transitions=$(round(mean_transitions,digits=2))")
+            mean_low_count, mean_low_run = mean(low_counts), mean(low_runs)
+            println(io, "$n,$noise,$start_step,$threshold,$(length(runs)),$blocks,$mean_occ,$sd_occ,$mean_run,$sd_run,$occ_half,$run_four,$mean_transitions,$mean_low_count,$mean_low_run")
+            println("N=$n noise=$noise occupancy=$(round(mean_occ,digits=3)) longest_high=$(round(mean_run,digits=2))blocks low_episodes=$(round(mean_low_count,digits=2)) longest_low=$(round(mean_low_run,digits=2))blocks")
         end
     end
     println("wrote ", output)
