@@ -1,3 +1,4 @@
+import csv
 import struct
 from argparse import Namespace
 import importlib.util
@@ -270,10 +271,10 @@ def test_flight_experiment_output_renders_directly_to_software_preview(
         "parse_args",
         lambda: Namespace(
             config=config,
-            steps=2,
+            steps=3,
             seed=5,
             n=None,
-            snapshot_every=1,
+            snapshot_every=2,
             output=output,
         ),
     )
@@ -283,10 +284,18 @@ def test_flight_experiment_output_renders_directly_to_software_preview(
     run_dir = output / "flight" / "seed5"
     predator_path = run_dir / "predator.csv"
     assert predator_path.exists() is predator_enabled
+    with (run_dir / "trajectory.csv").open(newline="", encoding="utf-8") as handle:
+        trajectory_rows = list(csv.DictReader(handle))
+    assert sorted({int(row["step"]) for row in trajectory_rows}) == [0, 2, 3]
+    assert len(trajectory_rows) == 12
+    if predator_enabled:
+        with predator_path.open(newline="", encoding="utf-8") as handle:
+            predator_rows = list(csv.DictReader(handle))
+        assert [int(row["step"]) for row in predator_rows] == [0, 1, 2, 3]
     preview = render_flight_preview(
         run_dir / "trajectory.csv",
         tmp_path / "preview.png",
-        step=2,
+        step=3,
         predator_path=predator_path if predator_enabled else None,
         width=240,
         height=160,
