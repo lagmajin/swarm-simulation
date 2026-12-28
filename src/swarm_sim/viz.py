@@ -94,6 +94,9 @@ def _draw(
 
 def save_snapshot(path: Path, sim: Boids) -> None:
     """Save the current state of the flock as a PNG."""
+    path = Path(path)
+    if path.suffix and path.suffix.lower() != ".png":
+        raise ValueError("snapshot output path must use a .png suffix")
     expected_shape = (sim.params.n, 2)
     if (
         not isinstance(sim.positions, np.ndarray)

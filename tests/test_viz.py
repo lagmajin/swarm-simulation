@@ -56,6 +56,24 @@ def test_save_animation_rejects_non_gif_suffix_before_figure_creation(
         )
 
 
+def test_save_snapshot_rejects_non_png_suffix_before_figure_creation(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        viz.plt,
+        "subplots",
+        lambda *_args, **_kwargs: pytest.fail(
+            "figure allocated before suffix validation"
+        ),
+    )
+
+    with pytest.raises(ValueError, match="must use a .png suffix"):
+        viz.save_snapshot(
+            tmp_path / "snapshot.jpg",
+            Boids(BoidsParams(n=2), seed=5),
+        )
+
+
 def test_save_animation_closes_figure_when_writer_fails(tmp_path, monkeypatch):
     class FailingAnimation:
         def __init__(self, *_args, **_kwargs):
