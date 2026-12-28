@@ -14,6 +14,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
 from fractions import Fraction
 from numbers import Integral
 from pathlib import Path
@@ -56,8 +57,13 @@ def summarise(data, stride: int) -> tuple[float, float, float]:
         raise ValueError("stride must be a positive integer")
     speeds: list[float] = []
     turns: list[float] = []
+    steps_by_agent: dict[int, list[int]] = defaultdict(list)
+    all_steps = data.steps
+    for step in all_steps:
+        for agent_id in data.frames[step]:
+            steps_by_agent[agent_id].append(step)
     for agent_id in data.species_by_agent:
-        steps = [step for step in data.steps if agent_id in data.frames[step]][::stride]
+        steps = steps_by_agent[agent_id][::stride]
         samples = [
             (data.times[step], data.frames[step][agent_id][1])
             for step in steps

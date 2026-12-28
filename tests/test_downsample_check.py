@@ -3,6 +3,7 @@ import math
 from argparse import Namespace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from swarm_sim.calibration import load_trajectory
@@ -58,6 +59,35 @@ def test_downsample_check_uses_elapsed_time_not_global_median_dt(tmp_path):
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
     _speed, turn_median, _turn_p95 = module.summarise(load_trajectory(path), 1)
     assert turn_median == pytest.approx((math.pi / 2) / 0.3)
+
+
+def test_downsample_summary_indexes_sparse_agent_steps_in_one_pass():
+    class SparseData:
+        def __init__(self):
+            self.step_reads = 0
+            self.frames = {
+                0: {0: (np.zeros(2), np.asarray([1.0, 0.0]))},
+                1: {1: (np.zeros(2), np.asarray([0.0, 1.0]))},
+                2: {
+                    0: (np.zeros(2), np.asarray([0.0, 1.0])),
+                    1: (np.zeros(2), np.asarray([1.0, 0.0])),
+                },
+            }
+            self.times = {0: 0.0, 1: 1.0, 2: 2.0}
+            self.species_by_agent = {0: "fly", 1: "fly"}
+
+        @property
+        def steps(self):
+            self.step_reads += 1
+            return [0, 1, 2]
+
+    data = SparseData()
+
+    speed_median, turn_median, _turn_p95 = module.summarise(data, stride=1)
+
+    assert data.step_reads == 1
+    assert speed_median == pytest.approx(1.0)
+    assert turn_median == pytest.approx(3.0 * math.pi / 8.0)
 
 
 def test_downsample_statistics_handle_large_finite_velocities(tmp_path):
