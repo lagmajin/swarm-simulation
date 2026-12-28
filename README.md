@@ -198,6 +198,10 @@ frame／agent subsampling、wrap設定、world sizeを記録します。3ファ�
 します。完全なバックアップから一式を復元するか、出力を調査・退避してからmarkerを
 手動削除してください。自動復旧は行いません。
 
+`run_waypoint_speed_sweep.py`のmetadata／summary公開にも同じ検出方式を使います。
+失敗時は出力先の`.waypoint-speed-output-incomplete`を確認・復旧するまで再実行を拒否
+します。
+
 ## ライセンス
 
 MIT

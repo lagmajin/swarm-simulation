@@ -127,3 +127,81 @@ def test_waypoint_sweep_spread_tail_matches_metric_tail(monkeypatch):
     assert summary["mean_speed_tail_valid_samples"] == 3.0
     assert summary["spread_tail_valid_samples"] == 3.0
     assert summary["leader_waypoint_error_tail_valid_samples"] == 0.0
+
+
+def _configure_output_run(monkeypatch, output: Path) -> None:
+    config = output.parent / "unused-config.json"
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds="0",
+            steps=1,
+            config=config,
+            n=None,
+            output=output,
+        ),
+    )
+    monkeypatch.setattr(
+        module,
+        "load_experiment_params",
+        lambda *_args: module.FlightParams(
+            n=2, dimensions=2, world_size=(20.0, 20.0)
+        ),
+    )
+    monkeypatch.setattr(
+        module,
+        "run_condition",
+        lambda _params, seed, steps: {"mean_speed_tail": float(seed + steps + 1)},
+    )
+
+
+def test_waypoint_sweep_success_publishes_both_outputs_without_marker(
+    tmp_path, monkeypatch
+):
+    output = tmp_path / "sweep"
+    _configure_output_run(monkeypatch, output)
+
+    module.main()
+
+    assert (output / "metadata.json").is_file()
+    assert (output / "summary.csv").is_file()
+    assert not (output / ".waypoint-speed-output-incomplete").exists()
+
+
+@pytest.mark.parametrize("failed_name", ["metadata.json", "summary.csv"])
+def test_waypoint_sweep_publication_failure_marks_outputs_incomplete(
+    tmp_path, monkeypatch, failed_name
+):
+    output = tmp_path / "sweep"
+    _configure_output_run(monkeypatch, output)
+    original_replace = module.os.replace
+
+    def fail_selected_replace(source, destination):
+        if Path(destination).name == failed_name:
+            raise OSError("simulated waypoint publication failure")
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(module.os, "replace", fail_selected_replace)
+
+    with pytest.raises(OSError, match="simulated waypoint publication failure"):
+        module.main()
+
+    marker = output / ".waypoint-speed-output-incomplete"
+    assert marker.is_file()
+    assert "Inspect or restore" in marker.read_text(encoding="utf-8")
+    assert not any(
+        path.name.startswith((".metadata.", ".summary."))
+        for path in output.iterdir()
+    )
+
+    monkeypatch.setattr(
+        module,
+        "run_condition",
+        lambda *_args: pytest.fail("must reject marked output before simulation"),
+    )
+    with pytest.raises(
+        RuntimeError,
+        match="incomplete waypoint-speed output publication detected",
+    ):
+        module.main()
