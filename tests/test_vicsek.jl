@@ -7,6 +7,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_autocorrelation.jl")
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_mode_persistence.jl"))
 
 function brute_force_step!(sim::VicsekSim)
     p, pos, angles = sim.params, sim.positions, sim.angles
@@ -139,4 +140,13 @@ end
     @test spectral.mean_power < 1e-25
     @test spectral.peak_power < 1e-25
     @test_throws ArgumentError VicsekSpatialDensity.low_wavenumber_power(lattice, 4.0, 4.0; max_mode=0)
+end
+
+@testset "Vicsek low-k mode persistence" begin
+    @test VicsekModePersistence.canonical_mode(-1, 0) == (1, 0)
+    @test VicsekModePersistence.canonical_mode(0, -1) == (0, 1)
+    @test VicsekModePersistence.orientation_class((1, 0)) == :axis
+    @test VicsekModePersistence.orientation_class((1, 1)) == :diagonal
+    @test VicsekModePersistence.mode_switch_count([(1,0),(1,0),(0,1)]) == 1
+    @test_throws ArgumentError VicsekModePersistence.mode_switch_count(Tuple{Int,Int}[])
 end
