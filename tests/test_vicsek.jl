@@ -6,6 +6,7 @@ using .VicsekModel
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_autocorrelation.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_size_bootstrap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_gap_correlation.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_scaling.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -224,4 +225,17 @@ end
     @test_throws ArgumentError VicsekOrderGapCorrelation.correlation([1.0,2], [3.0,4])
     @test_throws ArgumentError VicsekOrderGapCorrelation.correlation([1.0,2,3], [1.0,1,1])
     @test_throws ArgumentError VicsekOrderGapCorrelation.correlation([1.0,2,NaN], [3.0,2,1])
+end
+
+@testset "Vicsek gap scaling bootstrap" begin
+    @test VicsekGapScaling.loglog_slope([1.0,2,4], [2.0,8,32]) ≈ 2.0
+    @test_throws ArgumentError VicsekGapScaling.loglog_slope([1.0,0], [1.0,2])
+    @test_throws ArgumentError VicsekGapScaling.loglog_slope([1.0,2], [1.0])
+    differences = [1.0 2.0 4.0; 2.0 4.0 8.0; 3.0 6.0 12.0; 4.0 8.0 16.0]
+    result = VicsekGapScaling.bootstrap_gap_exponent(
+        differences, [600.0,1200,2400]; replicates=500, seed=11)
+    @test result.mean_exponent ≈ 1.0
+    @test result.lower ≈ 1.0
+    @test result.upper ≈ 1.0
+    @test result.valid_replicates == 500
 end
