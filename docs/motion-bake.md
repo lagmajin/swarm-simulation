@@ -21,6 +21,27 @@ noiseは各simulation stepの角度ノイズで、substeps変更は動きの質�
 同じ設定・Julia環境なら同じseedで再現できる。既存出力は上書きしない。
 
 ## 次の実装
+### Blender取り込み（実機検証待ち）
+
+```powershell
+blender --background --python-exit-code 1 --python scripts/blender_import_motion_bake.py -- results/motion/demo-seed17.csv results/motion/demo.blend
+blender --background --python-exit-code 1 --python tests/blender_motion_bake_check.py
+julia tests/test_blender_motion_csv.jl
+```
+
+共有メッシュの矢印を粒子IDごとに生成し、位置とクォータニオン回転を各フレームに設定する。
+CSV frame 0はBlender frame 1へ対応し、ローカル+ZがCSV方向を向く。
+シーンFPSと再生範囲を変更するので、新規シーンへの読み込みを推奨。
+整数フレームの位置・方向を再現するベイクであり、サブフレーム補間や周期境界の
+移動軌跡を保証しない。既存のblend出力は上書きしない。
+大量粒子にはオブジェクト数・キーフレーム数の負荷があるため、まず少数で確認する。
+
+CSV入力検証はBlenderなしで実行可能（既存 `.venv` のPythonをJuliaテストから使用）。
+正常入力の方向正規化、11種類の不正入力拒否を検証済み。
+実ベイク24フレーム×30 ID、24 FPSの読み込みも確認済み。
+Blender実行ファイルはローカル探索で見つからなかったため、シーン生成・回転・保存の
+統合テストは未実行。取り込み機能は実験的実装として扱う。
+
 `docs/motion-preview.html` をブラウザで開き、生成したCSVを選択すると再生・停止・フレーム移動・XY/XZ/YZ投影で確認できる。サーバー不要。CSVの時刻で再生し、最終フレームで停止する。
 
 1. DCCへの取り込み例。
