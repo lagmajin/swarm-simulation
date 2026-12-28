@@ -3,7 +3,7 @@ module VicsekNeuralSurrogate
 using Random
 using Statistics
 
-export train_surrogate, predict, make_examples
+export train_surrogate, predict, make_examples, cross_validate
 
 struct Surrogate
     w1::Matrix{Float64}
@@ -84,6 +84,30 @@ function predict(model::Surrogate, x::Matrix{Float64})
     return vec(model.w2 * tanh.(model.w1 * z .+ model.b1) .+ model.b2)
 end
 
+function cross_validate(path; folds=5, epochs=120)
+    folds >= 2 || throw(ArgumentError("folds must be at least 2"))
+    results = NamedTuple[]
+    for fold in 0:(folds - 1)
+        test_seeds = filter(seed -> mod(seed, folds) == fold, 0:9)
+        train_seeds = filter(seed -> !(seed in test_seeds), 0:9)
+        train_x, train_y, test_x, test_y =
+            make_examples(path; train_seeds, test_seeds)
+        model = train_surrogate(train_x, train_y; epochs, seed=41 + fold)
+        neural = predict(model, test_x)
+        persistence = vec(test_x[1, :])
+        push!(results, (
+            fold=fold + 1,
+            train_examples=length(train_y),
+            test_examples=length(test_y),
+            neural_mae=mean(abs.(neural .- test_y)),
+            baseline_mae=mean(abs.(persistence .- test_y)),
+            neural_rmse=sqrt(mean((neural .- test_y) .^ 2)),
+            baseline_rmse=sqrt(mean((persistence .- test_y) .^ 2)),
+        ))
+    end
+    return results
+end
+
 end
 
 using .VicsekNeuralSurrogate
@@ -92,18 +116,16 @@ using Statistics
 function main()
     input = length(ARGS) >= 1 ? ARGS[1] :
         joinpath(@__DIR__, "..", "results", "vicsek-sweep", "noise17-19-seeds10-3200.csv")
-    train_x, train_y, test_x, test_y = make_examples(input)
-    model = train_surrogate(train_x, train_y)
-    neural = predict(model, test_x)
-    persistence = vec(test_x[1, :])
-    neural_mae = mean(abs.(neural .- test_y))
-    persistence_mae = mean(abs.(persistence .- test_y))
-    neural_rmse = sqrt(mean((neural .- test_y) .^ 2))
-    persistence_rmse = sqrt(mean((persistence .- test_y) .^ 2))
-    println("train_examples=$(length(train_y)) test_examples=$(length(test_y))")
-    println("neural_mae=$neural_mae neural_rmse=$neural_rmse")
-    println("persistence_mae=$persistence_mae persistence_rmse=$persistence_rmse")
-    println("mae_improvement=$(1 - neural_mae / persistence_mae)")
+    results = cross_validate(input)
+    for r in results
+        println("fold=$(r.fold) train=$(r.train_examples) test=$(r.test_examples) neural_MAE=$(round(r.neural_mae,digits=5)) baseline_MAE=$(round(r.baseline_mae,digits=5)) neural_RMSE=$(round(r.neural_rmse,digits=5)) baseline_RMSE=$(round(r.baseline_rmse,digits=5))")
+    end
+    neural_mae = mean(r.neural_mae for r in results)
+    baseline_mae = mean(r.baseline_mae for r in results)
+    neural_rmse = mean(r.neural_rmse for r in results)
+    baseline_rmse = mean(r.baseline_rmse for r in results)
+    println("folds=$(length(results)) neural_MAE=$neural_mae baseline_MAE=$baseline_mae neural_RMSE=$neural_rmse baseline_RMSE=$baseline_rmse")
+    println("MAE_improvement=$(1 - neural_mae / baseline_mae)")
 end
 
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
