@@ -39,6 +39,26 @@ def test_leader_velocity_ablation_rejects_invalid_seed_lists_before_loading_conf
         module.main()
 
 
+@pytest.mark.parametrize("seeds", ["1,1", "1,01", "0,2,0"])
+def test_leader_velocity_ablation_rejects_duplicate_seeds_before_loading_config(
+    monkeypatch, seeds
+):
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds=seeds,
+            steps=1,
+            config=Path("missing.json"),
+            n=None,
+            output=Path("unused"),
+        ),
+    )
+
+    with pytest.raises(SystemExit, match="--seeds must not contain duplicates"):
+        module.main()
+
+
 @pytest.mark.parametrize(
     ("steps", "n", "message"),
     [
