@@ -72,7 +72,9 @@ def test_blender_cli_accepts_valid_render_options(monkeypatch):
     module.validate_args(valid_args())
 
 
-@pytest.mark.parametrize("value", ["", " ", "1,,2", "1,nope", "-1"])
+@pytest.mark.parametrize(
+    "value", ["", " ", "1,,2", "1,nope", "-1", "9" * 5000]
+)
 def test_blender_stills_rejects_malformed_step_lists(monkeypatch, value):
     module = load_blender_script(monkeypatch)
 

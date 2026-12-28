@@ -87,7 +87,12 @@ def parse_still_steps(value: str | None) -> list[int] | None:
     entries = [entry.strip() for entry in value.split(",")]
     if any(not entry or re.fullmatch(r"[0-9]+", entry) is None for entry in entries):
         raise SystemExit("--stills must be a comma-separated list of non-negative steps")
-    steps = [int(entry) for entry in entries]
+    try:
+        steps = [int(entry) for entry in entries]
+    except ValueError as error:
+        raise SystemExit(
+            "--stills must be a comma-separated list of non-negative steps"
+        ) from error
     if len(set(steps)) != len(steps):
         raise SystemExit("--stills must not contain duplicates")
     return steps
