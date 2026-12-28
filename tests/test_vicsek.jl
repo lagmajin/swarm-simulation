@@ -380,6 +380,14 @@ end
 end
 
 @testset "Vicsek gap variance decomposition" begin
+    series=Dict(1=>[(800,1.0),(1000,2.0)],2=>[(1000,4.0),(800,3.0)])
+    a,b=VicsekGapVarianceDecomposition.matched_matrices(series,series,2)
+    @test a==b==[1.0 2.0;3.0 4.0]
+    shifted=merge(series,Dict(2=>[(800,3.0),(1200,4.0)]))
+    @test_throws ArgumentError VicsekGapVarianceDecomposition.matched_matrices(series,shifted,2)
+    repeated=merge(series,Dict(2=>[(800,3.0),(800,4.0)]))
+    @test_throws ArgumentError VicsekGapVarianceDecomposition.matched_matrices(repeated,series,2)
+    @test_throws ArgumentError VicsekGapVarianceDecomposition.matched_matrices(series,Dict(1=>series[1]),2)
     reference=[0.0 1 0; 1 2 1; 2 3 2; 3 4 3]
     target=reference .+ reshape([0.0,0.2,0.4,0.6],:,1)
     result=VicsekGapVarianceDecomposition.paired_components(

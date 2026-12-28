@@ -3,7 +3,26 @@ module VicsekGapVarianceDecomposition
 using Random
 using Statistics
 
-export paired_components
+export paired_components, matched_matrices
+
+function matched_matrices(target, reference, metric::Integer)
+    seeds=sort(collect(keys(target)))
+    seeds==sort(collect(keys(reference))) ||
+        throw(ArgumentError("seed IDs must match"))
+    length(seeds)>=2 || throw(ArgumentError("at least two matched seeds are required"))
+    expected=sort(first.(reference[first(seeds)]))
+    length(expected)>=2 && all(diff(expected).>0) ||
+        throw(ArgumentError("snapshot steps must be unique with at least two points"))
+    function matrix(collection)
+        reduce(vcat, [begin
+            rows=sort(collection[s];by=first)
+            first.(rows)==expected ||
+                throw(ArgumentError("snapshot steps differ or repeat for seed=$s"))
+            permutedims(Float64[row[metric] for row in rows])
+        end for s in seeds])
+    end
+    return matrix(target),matrix(reference)
+end
 
 between_seed_spread(values)=std(vec(mean(values;dims=2)))
 mean_within_seed_spread(values)=mean(vec(std(values;dims=2)))
@@ -89,11 +108,10 @@ function main()
             refseeds=sort([key[3] for key in keys(grouped)
                           if key[1]==300&&key[2]==noise&&key[4]==scale])
             seeds==refseeds||error("N=$n and N=300 must have matched seeds")
-            matrix(size)=reduce(vcat,begin
-                rows=sort(grouped[(size,noise,s,scale)];by=first)
-                permutedims([row[metric[2]] for row in rows])
-            end for s in seeds)
-            target,reference=matrix(n),matrix(300)
+            target,reference=matched_matrices(
+                Dict(s=>grouped[(n,noise,s,scale)] for s in seeds),
+                Dict(s=>grouped[(300,noise,s,scale)] for s in refseeds),
+                metric[2])
             result=VicsekGapVarianceDecomposition.paired_components(
                 target,reference;replicates,
                 seed=round(Int,noise*100_000)+n+scale+metric[2])
