@@ -64,6 +64,18 @@ def test_load_experiment_params_rejects_nonstandard_json_constants(
         load_experiment_params(config, BoidsParams, "boids")
 
 
+def test_load_experiment_params_reports_excessive_json_nesting_cleanly(tmp_path):
+    config = tmp_path / "deeply-nested-config.json"
+    depth = 20_000
+    config.write_text(
+        '{"n": 2, "unused": ' + "[" * depth + "0" + "]" * depth + "}",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(SystemExit, match="invalid JSON.*nesting"):
+        load_experiment_params(config, BoidsParams, "boids")
+
+
 @pytest.mark.parametrize("text", ["[]", "null", "5", "true", '"boids"'])
 def test_load_experiment_params_rejects_non_object_top_level_json(tmp_path, text):
     config = tmp_path / "non-object-config.json"

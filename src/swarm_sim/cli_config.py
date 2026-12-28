@@ -44,6 +44,10 @@ def load_experiment_params(path: Path | str, params_cls: type[T], label: str) ->
             object_pairs_hook=_unique_object,
             parse_constant=_reject_nonstandard_constant,
         )
+    except RecursionError as error:
+        raise SystemExit(
+            f"invalid JSON in config {path}: excessive nesting"
+        ) from error
     except ValueError as error:
         raise SystemExit(f"invalid JSON in config {path}: {error}") from error
     if not isinstance(data, dict):
