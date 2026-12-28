@@ -5,7 +5,7 @@
 | ディレクトリ | テーマ | 状態 |
 | --- | --- | --- |
 | [boids/](boids/) | Reynolds の3規則によるフロッキング | 既存実装あり |
-| [vicsek/](vicsek/) | Vicsek モデル：整列とノイズ、相転移 | 未着手 |
+| [vicsek/](vicsek/) | Vicsek モデル：整列とノイズ、相転移 | 実装済み（Julia、ノイズ掃引実施） |
 | [predator-prey/](predator-prey/) | 捕食者回避・逃散・群れの防御 | 実装済み（アブレーション実施） |
 | [leader-follower/](leader-follower/) | リーダー追従・階層構造 | 実装済み（アブレーション実施） |
 | [flying-2d-points/](flying-2d-points/) | 飛翔昆虫の2D点群モデル | 仕様案 |
