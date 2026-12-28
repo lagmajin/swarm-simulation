@@ -171,6 +171,7 @@ def test_pairwise_deltas_rejects_invalid_inputs(positions, width, height, messag
             np.asarray([["invalid", 0.0], [0.0, 0.0]], dtype=object),
             "must be finite",
         ),
+        ("velocities", np.zeros((2, 2), dtype=np.int64), "floating-point dtype"),
     ],
 )
 def test_step_rejects_invalid_mutated_state_without_advancing(field, value, message):

@@ -170,6 +170,10 @@ class Boids:
             self.velocities
         ):
             raise ValueError("positions and velocities must be finite")
+        if not np.issubdtype(self.positions.dtype, np.floating) or not np.issubdtype(
+            self.velocities.dtype, np.floating
+        ):
+            raise ValueError("positions and velocities must have floating-point dtype")
         previous_velocities = self.velocities.copy()
         delta = self.pairwise_deltas()
         dist = np.hypot.reduce(np.abs(delta), axis=-1)
