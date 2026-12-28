@@ -1,4 +1,6 @@
 import copy
+from dataclasses import asdict
+import json
 
 import numpy as np
 import pytest
@@ -15,6 +17,13 @@ from swarm_sim.metrics import (
 def make_sim(**overrides) -> Boids:
     params = BoidsParams(n=40, perception=10.0, separation_radius=3.0, **overrides)
     return Boids(params, seed=42)
+
+
+def test_boids_params_normalizes_numpy_integer_for_json_metadata():
+    params = BoidsParams(n=np.int64(3))
+
+    assert type(params.n) is int
+    assert json.loads(json.dumps(asdict(params)))["n"] == 3
 
 
 def test_pairwise_deltas_uses_shortest_torus_offset():

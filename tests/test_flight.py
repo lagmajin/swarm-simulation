@@ -1,4 +1,6 @@
 import copy
+from dataclasses import asdict
+import json
 import math
 
 import numpy as np
@@ -11,6 +13,25 @@ from swarm_sim.flight import (
     pairwise_deltas,
 )
 from swarm_sim.species import FLY, MOSQUITO
+
+
+def test_flight_params_normalizes_numpy_integer_fields_for_json_metadata():
+    params = FlightParams(
+        n=np.int64(3),
+        dimensions=np.int64(2),
+        species_seed=np.int64(4),
+        leader_seed=np.int64(5),
+    )
+
+    assert all(
+        type(getattr(params, name)) is int
+        for name in ("n", "dimensions", "species_seed", "leader_seed")
+    )
+    serialized = json.loads(json.dumps(asdict(params)))
+    assert serialized["n"] == 3
+    assert serialized["dimensions"] == 2
+    assert serialized["species_seed"] == 4
+    assert serialized["leader_seed"] == 5
 
 
 @pytest.mark.parametrize("dimensions", [2, 3])

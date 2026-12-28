@@ -90,6 +90,8 @@ class BoidsParams:
     def __post_init__(self) -> None:
         if isinstance(self.n, bool) or not isinstance(self.n, (int, np.integer)):
             raise ValueError("n must be an integer")
+        if isinstance(self.n, np.integer):
+            object.__setattr__(self, "n", int(self.n))
         for name, value in self.__dict__.items():
             if name == "n":
                 continue
