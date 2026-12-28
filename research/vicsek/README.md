@@ -841,6 +841,19 @@ noise 1.85の追加seed 280–289を含め、seed 270–289の20本で再bootstr
 
 20 seed後もN=600の4r/8rは区間がわずかに0をまたぐが、N=1200/2400では全scaleで正側。高noiseで小さい系の中距離以上のsize差は弱い可能性がある一方、断定にはさらにseedが必要。
 
+### particle-weighted permutation statistic（seed 300–304、noise 1.75）
+
+従来のoccupied-bin等重みlocal Φに加え、各binを粒子数で重み付けした `Σ_bin |Σ exp(iθ)| / N` でも同一置換nullを計算:
+
+| N | 8r unweighted gap | 8r particle-weighted gap |
+| ---: | ---: | ---: |
+| 300 | 0.055±0.046 | 0.094±0.059 |
+| 600 | 0.163±0.017 | 0.207±0.040 |
+| 1200 | 0.167±0.032 | 0.254±0.038 |
+| 2400 | 0.169±0.084 | 0.264±0.088 |
+
+平均gapはどちらの重みでもN=300からN=2400にかけて増え、サイズ傾向はoccupied-bin等重みの選択だけでは生じていない。一方、particle-weighted gapは数値的に大きくなる。重み付き量はglobal Φと密接に結び付くため、両統計量の絶対値やrandomization zを直接比較しない。各条件5 seedの感度確認で、精密な効果量ではない。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:

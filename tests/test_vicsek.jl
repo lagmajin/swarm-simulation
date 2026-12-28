@@ -177,6 +177,9 @@ end
     @test shuffled.z == repeated.z
     @test shuffled.null_sd > 0
     @test shuffled.z > 0
+    @test shuffled.weighted_observed ≈ 1.0
+    @test shuffled.weighted_null_sd > 0
+    @test shuffled.weighted_z > 0
     @test_throws ArgumentError VicsekSpatialDensity.spatial_permutation_null(
         positions, zeros(4), 4, 4; replicates=1)
     @test_throws ArgumentError VicsekSpatialDensity.density_alignment_coupling(positions, [0.0], 4, 4)
