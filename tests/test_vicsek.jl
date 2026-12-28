@@ -13,6 +13,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_phi_adjusted_size_ga
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_time_slopes.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_persistence.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_positive_gap_persistence.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_temporal_spread.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -320,6 +321,19 @@ end
     result=VicsekPositiveGapPersistence.paired_positive_fraction_difference(
         target,reference;replicates=300,seed=41)
     @test isfinite(result.mean_difference)
+    @test result.lower<=result.mean_difference<=result.upper
+    @test result.replicates==300
+end
+
+@testset "Vicsek temporal gap spread" begin
+    @test VicsekGapTemporalSpread.temporal_gap_sd([1.0,2,3]) ≈ 1.0
+    @test_throws ArgumentError VicsekGapTemporalSpread.temporal_gap_sd([1.0])
+    @test_throws ArgumentError VicsekGapTemporalSpread.temporal_gap_sd([1.0,NaN])
+    target=[[1.0,2,3],[2.0,4,6],[1.0,4,7]]
+    reference=[[1.0,1.5,2],[2.0,3,4],[1.0,3,5]]
+    result=VicsekGapTemporalSpread.paired_temporal_spread_difference(
+        target,reference;replicates=300,seed=43)
+    @test result.mean_difference>0
     @test result.lower<=result.mean_difference<=result.upper
     @test result.replicates==300
 end

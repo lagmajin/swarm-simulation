@@ -897,6 +897,12 @@ linear Φ調整後も8r contrastは両weightingで正側。短〜中scaleはunwe
 
 このsign-persistenceはlag相関より単純だが、全positive系列ではseed bootstrap区間が[0,0]に退化する。したがって1r/2rのゼロ差を精密推定と見なさず、8r unweightedで正gapのsnapshot割合が増える傾向も10 seed・7時点の記述的結果に限る。連続positive-runの強さやnull差の大きさそのものを置き換える指標ではない。
 
+### gapの時間変動幅（seed 320–329、step 800–2000）
+
+各seed・sizeで7 snapshotのgap SDを計算し、N=300との差をpaired seed bootstrap 20,000回で評価。unweightedの1r/2r/4rではN=1200/2400の多くが小さい側（例: 2r N=2400差 −0.0196 [−0.0289, −0.0093]）だが、N=600の区間は0をまたいだscaleが多い。8rは逆にN=600 unweightedのみ大きい側（+0.0297 [+0.0013, +0.0582]）で、他の8r contrastsは0を含む。
+
+従って短〜中scaleのgap振幅は大きい系で小さくなる傾向があるが、8rでは同じパターンがなく、N=600で増幅も見えた。7時点のSDはwindow選択と時間自己相関に依存し、24比較も探索的。定常性や真の緩和時間の差とは解釈しない。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:
