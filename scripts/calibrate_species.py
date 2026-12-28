@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import io
 import json
 import math
@@ -24,6 +25,14 @@ import tempfile
 from swarm_sim.calibration import compare_to_profiles, estimate_species_stats, load_trajectory
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _stage_text(path: Path, text: str) -> Path:
@@ -98,6 +107,7 @@ def main() -> None:
             "inspect or restore the output files before removing the marker"
         )
     data = load_trajectory(args.trajectory, assume_species=args.assume_species)
+    trajectory_sha256 = _sha256_file(args.trajectory)
     if args.wrap and (world_size is None or len(world_size) != data.dimensions):
         raise SystemExit("--world-size must contain one value per dimension")
     stats = estimate_species_stats(
@@ -118,6 +128,7 @@ def main() -> None:
     ]
     report = {
         "trajectory": str(args.trajectory),
+        "trajectory_sha256": trajectory_sha256,
         "dimensions": data.dimensions,
         "velocity_derived": data.velocity_derived,
         "dt": data.dt,

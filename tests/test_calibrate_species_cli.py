@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 from argparse import Namespace
 from pathlib import Path
@@ -91,6 +92,9 @@ def test_calibration_cli_serializes_stats_and_analysis_options(
         parse_constant=lambda value: pytest.fail(f"non-standard JSON value: {value}"),
     )
     assert not (output_dir / ".calibration-output-incomplete").exists()
+    assert report["trajectory_sha256"] == hashlib.sha256(
+        trajectory.read_bytes()
+    ).hexdigest()
     assert report["stats"]["fly"]["turn_rate_mean"] is None
     assert report["stats"]["fly"]["acceleration_mean"] is None
     assert report["analysis"] == {

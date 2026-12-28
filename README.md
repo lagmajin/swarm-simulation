@@ -196,8 +196,9 @@ blender --background --python scripts/blender_render_flight.py -- `
 ### 種別較正レポート
 
 `scripts/calibrate_species.py`は`calibration.json`、`species_stats.csv`、
-`profile_comparison.csv`を同じ出力先へ保存します。JSONの`analysis`欄には
-frame／agent subsampling、wrap設定、world sizeを記録します。3ファイル公開途中に
+`profile_comparison.csv`を同じ出力先へ保存します。JSONには入力trajectoryのSHA-256と、
+`analysis`欄にframe／agent subsampling、wrap設定、world sizeを記録します。
+3ファイル公開途中に
 失敗した場合は`.calibration-output-incomplete`が残り、同じ出力先への再実行を拒否
 します。完全なバックアップから一式を復元するか、出力を調査・退避してからmarkerを
 手動削除してください。自動復旧は行いません。
