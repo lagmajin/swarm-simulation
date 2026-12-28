@@ -109,6 +109,30 @@ def test_calibration_cli_serializes_stats_and_analysis_options(
     assert ",," in stats_csv
 
 
+def test_calibration_cli_does_not_create_output_for_missing_trajectory(
+    tmp_path, monkeypatch
+):
+    output_dir = tmp_path / "calibration"
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            wrap=False,
+            world_size=None,
+            trajectory=tmp_path / "missing.csv",
+            assume_species=None,
+            max_frames=0,
+            max_agents_nn=0,
+            output=output_dir,
+        ),
+    )
+
+    with pytest.raises(ValueError, match="cannot read trajectory"):
+        module.main()
+
+    assert not output_dir.exists()
+
+
 @pytest.mark.parametrize(
     "failed_name",
     ["calibration.json", "species_stats.csv", "profile_comparison.csv"],

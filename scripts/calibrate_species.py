@@ -99,7 +99,6 @@ def main() -> None:
                 "--world-size must be a comma-separated list of finite positive numbers"
             )
     output_dir = args.output or (ROOT / "results" / "calibration" / args.trajectory.stem)
-    output_dir.mkdir(parents=True, exist_ok=True)
     incomplete_marker = output_dir / ".calibration-output-incomplete"
     if incomplete_marker.exists():
         raise RuntimeError(
@@ -181,6 +180,7 @@ def main() -> None:
     )
     temporary_paths: list[Path] = []
     try:
+        output_dir.mkdir(parents=True, exist_ok=True)
         for destination, text in destinations:
             temporary_paths.append(_stage_text(destination, text))
         try:
