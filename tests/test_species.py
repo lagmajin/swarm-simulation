@@ -1,5 +1,6 @@
 import pytest
 
+import swarm_sim.species as species_module
 from swarm_sim.species import FLY, MOSQUITO, PROFILES, SpeciesProfile, assign_species
 
 
@@ -28,6 +29,22 @@ def test_assignment_modes_are_deterministic():
     mixed = [assign_species(i, seed=3) for i in range(50)]
     assert mixed == [assign_species(i, seed=3) for i in range(50)]
     assert "fly" in mixed and "mosquito" in mixed
+
+
+@pytest.mark.parametrize(
+    ("fraction", "expected"),
+    [(0.0, "fly"), (1.0, "mosquito")],
+)
+def test_assignment_fraction_endpoints_do_not_depend_on_phase(
+    monkeypatch, fraction, expected
+):
+    monkeypatch.setattr(
+        species_module,
+        "deterministic_phase",
+        lambda *_args: pytest.fail("endpoint assignments must not need a phase"),
+    )
+
+    assert assign_species(7, mosquito_fraction=fraction, seed=11) == expected
 
 
 def test_species_profile_freezes_mutable_vector_inputs():

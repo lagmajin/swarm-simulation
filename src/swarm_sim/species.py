@@ -241,5 +241,9 @@ def assign_species(
         raise ValueError("mosquito_fraction must be in [0, 1]")
     if mode != "mixed":
         return mode
+    if mosquito_fraction == 0.0:
+        return "fly"
+    if mosquito_fraction == 1.0:
+        return "mosquito"
     fraction = deterministic_phase(agent_id, seed) / (2.0 * 3.141592653589793)
     return "mosquito" if fraction < mosquito_fraction else "fly"
