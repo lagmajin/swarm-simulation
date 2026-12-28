@@ -1,3 +1,4 @@
+import copy
 import math
 
 import numpy as np
@@ -376,6 +377,7 @@ def test_invalid_species_mode_raises():
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [
+        ("positions", None, "positions must have shape"),
         ("positions", np.zeros((1, 2)), "positions must have shape"),
         (
             "velocities",
@@ -412,6 +414,33 @@ def test_step_rejects_invalid_mutated_state_without_advancing(field, value, mess
         np.testing.assert_array_equal(sim.positions, positions_before)
     if field != "velocities":
         np.testing.assert_array_equal(sim.velocities, velocities_before)
+    assert sim._prev_velocities is None
+
+
+def test_flight_step_overflow_rolls_back_state_and_random_generator():
+    sim = FlightSimulation(
+        FlightParams(
+            n=1,
+            dimensions=2,
+            world_size=(1e308, 1e308),
+            boundary="open",
+            wind=(1e308, 0.0),
+            dt=2.0,
+            noise=0.0,
+        ),
+        seed=31,
+    )
+    positions = sim.positions.copy()
+    velocities = sim.velocities.copy()
+    rng_state = copy.deepcopy(sim.rng.bit_generator.state)
+
+    with pytest.raises(ValueError, match="step would produce non-finite positions"):
+        sim.step()
+
+    np.testing.assert_array_equal(sim.positions, positions)
+    np.testing.assert_array_equal(sim.velocities, velocities)
+    assert sim.rng.bit_generator.state == rng_state
+    assert sim.steps == 0
     assert sim._prev_velocities is None
 
 

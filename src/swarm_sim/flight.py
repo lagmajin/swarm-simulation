@@ -7,6 +7,7 @@ about every flying insect.
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from fractions import Fraction
 import math
@@ -501,6 +502,47 @@ class FlightSimulation:
         return waypoint
 
     def step(self) -> None:
+        """Advance one step, rolling back state and RNG if it cannot complete."""
+        positions = copy.deepcopy(self.positions)
+        velocities = copy.deepcopy(self.velocities)
+        previous_velocities = copy.deepcopy(self._prev_velocities)
+        predator_positions = (
+            copy.deepcopy(self.predator_positions)
+            if self.params.predator_enabled
+            else None
+        )
+        predator_velocities = (
+            copy.deepcopy(self.predator_velocities)
+            if self.params.predator_enabled
+            else None
+        )
+        rng_state = copy.deepcopy(self.rng.bit_generator.state)
+        steps = self.steps
+        wall_flips_last_step = self.wall_flips_last_step
+        try:
+            self._step_once()
+            for name in ("positions", "velocities"):
+                state = getattr(self, name)
+                if not np.all(np.isfinite(state)):
+                    raise ValueError(f"step would produce non-finite {name}")
+            if self.params.predator_enabled:
+                for name in ("predator_positions", "predator_velocities"):
+                    state = getattr(self, name)
+                    if not np.all(np.isfinite(state)):
+                        raise ValueError(f"step would produce non-finite {name}")
+        except Exception:
+            self.positions = positions
+            self.velocities = velocities
+            self._prev_velocities = previous_velocities
+            if self.params.predator_enabled:
+                self.predator_positions = predator_positions
+                self.predator_velocities = predator_velocities
+            self.rng.bit_generator.state = rng_state
+            self.steps = steps
+            self.wall_flips_last_step = wall_flips_last_step
+            raise
+
+    def _step_once(self) -> None:
         p = self.params
         expected_shape = (p.n, p.dimensions)
         for name in ("positions", "velocities"):
@@ -643,7 +685,8 @@ class FlightSimulation:
             direction[needs_heading] = _unit_vectors(random_directions)
         target_speed = np.clip(speed, self.min_speeds, self.max_speeds)
         self.velocities = direction * target_speed[:, None]
-        self.positions = self.positions + (self.velocities + wind) * p.dt
+        with np.errstate(over="ignore", invalid="ignore"):
+            self.positions = self.positions + (self.velocities + wind) * p.dt
         self._apply_boundary()
         if p.predator_enabled:
             self._step_predator()
