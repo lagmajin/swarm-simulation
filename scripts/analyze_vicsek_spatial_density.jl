@@ -110,15 +110,17 @@ end
 using .VicsekModel
 
 function main()
-    # Usage: script output.csv steps seed-start seed-count ["N:noise,..."]
+    # Usage: script output.csv steps seed-start seed-count ["N:noise,..."] [snapshot-start] [snapshot-stride]
     output = length(ARGS) >= 1 ? ARGS[1] :
         joinpath(@__DIR__, "..", "results", "vicsek-sweep", "spatial-density.csv")
     steps = length(ARGS) >= 2 ? parse(Int, ARGS[2]) : 1600
     seed_start = length(ARGS) >= 3 ? parse(Int, ARGS[3]) : 30
     seed_count = length(ARGS) >= 4 ? parse(Int, ARGS[4]) : 10
-    snapshots = (800, 1200, 1600)
-    steps >= last(snapshots) && seed_start >= 0 && seed_count > 0 ||
-        error("steps must reach the last snapshot; seed-start must be non-negative and seed-count positive")
+    snapshot_start = length(ARGS) >= 6 ? parse(Int, ARGS[6]) : 800
+    snapshot_stride = length(ARGS) >= 7 ? parse(Int, ARGS[7]) : 400
+    steps >= snapshot_start && seed_start >= 0 && seed_count > 0 &&
+        snapshot_start > 0 && snapshot_stride > 0 ||
+        error("steps must reach snapshot-start; seeds and snapshot settings must be positive")
     conditions = if length(ARGS) >= 5
         map(split(ARGS[5], ',')) do item
             fields = split(item, ':')
@@ -138,7 +140,7 @@ function main()
                 sim = VicsekSim(params; seed)
                 for step in 1:steps
                     step!(sim)
-                    if step in snapshots
+                    if step >= snapshot_start && (step - snapshot_start) % snapshot_stride == 0
                         m = spatial_density_metrics(sim.positions, side, side;
                                                     bin_length=2 * params.radius)
                         k = low_wavenumber_power(sim.positions, side, side)
