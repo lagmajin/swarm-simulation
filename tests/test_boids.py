@@ -123,6 +123,7 @@ def test_invalid_params_raise():
         ({"width": float("nan")}, "width must be finite"),
         ({"height": float("inf")}, "height must be finite"),
         ({"noise": float("-inf")}, "noise must be finite"),
+        ({"max_speed": 10**1000}, "max_speed must be finite"),
         ({"noise": -0.1}, "noise must be non-negative"),
         ({"w_separation": -0.1}, "steering weights must be non-negative"),
         ({"w_alignment": -1.0}, "steering weights must be non-negative"),

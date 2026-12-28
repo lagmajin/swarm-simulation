@@ -22,6 +22,13 @@ def _contains_only_finite(values: np.ndarray) -> bool:
         return False
 
 
+def _is_finite_number(value: Real) -> bool:
+    try:
+        return bool(np.isfinite(value))
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def pairwise_deltas(positions: np.ndarray, width: float, height: float) -> np.ndarray:
     """All pairwise displacements ``r_j - r_i`` with the shortest torus offset.
 
@@ -88,7 +95,7 @@ class BoidsParams:
                 continue
             if isinstance(value, bool) or not isinstance(value, Real):
                 raise ValueError(f"{name} must be numeric")
-            if not np.isfinite(value):
+            if not _is_finite_number(value):
                 raise ValueError(f"{name} must be finite")
         if self.n < 1:
             raise ValueError("n must be positive")

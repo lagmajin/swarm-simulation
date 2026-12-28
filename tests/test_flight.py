@@ -1224,8 +1224,11 @@ def test_flight_params_rejects_non_vector_numpy_shapes(field, value):
     [
         ({"dt": float("nan")}, "dt must be finite"),
         ({"noise": float("inf")}, "noise must be finite"),
+        ({"leader_waypoint_speed": 10**1000}, "leader_waypoint_speed must be finite"),
         ({"world_size": (20.0, float("nan"))}, "world_size values must be finite"),
+        ({"world_size": (10**1000, 20.0)}, "world_size values must be finite"),
         ({"target": (0.0, float("inf"))}, "target values must be finite"),
+        ({"target": (10**1000, 0.0)}, "target values must be finite"),
         ({"wind": (float("-inf"), 0.0)}, "wind values must be finite"),
     ],
 )

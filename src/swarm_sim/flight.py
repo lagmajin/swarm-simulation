@@ -34,6 +34,13 @@ def _stable_mean(values: np.ndarray) -> float:
     return float(np.mean(values / scale) * scale)
 
 
+def _is_finite_number(value: int | float | np.integer | np.floating) -> bool:
+    try:
+        return bool(np.isfinite(value))
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def _unit_vectors(values: np.ndarray) -> np.ndarray:
     """Normalize vectors without overflowing their Euclidean norms."""
     component_scale = np.max(np.abs(values), axis=-1, keepdims=True)
@@ -207,7 +214,7 @@ class FlightParams:
             for value in self.world_size
         ):
             raise ValueError("world_size values must be numeric")
-        if any(not np.isfinite(value) for value in self.world_size):
+        if any(not _is_finite_number(value) for value in self.world_size):
             raise ValueError("world_size values must be finite")
         if any(value <= 0 for value in self.world_size):
             raise ValueError("world_size must contain one positive value per dimension")
@@ -230,7 +237,9 @@ class FlightParams:
                 for value in vector
             ):
                 raise ValueError(f"{name} values must be numeric")
-            if vector is not None and any(not np.isfinite(value) for value in vector):
+            if vector is not None and any(
+                not _is_finite_number(value) for value in vector
+            ):
                 raise ValueError(f"{name} values must be finite")
 
         if self.altitude_target is not None:
@@ -238,7 +247,7 @@ class FlightParams:
                 self.altitude_target, (int, float, np.integer, np.floating)
             ):
                 raise ValueError("altitude_target must be numeric")
-            if not np.isfinite(self.altitude_target):
+            if not _is_finite_number(self.altitude_target):
                 raise ValueError("altitude_target must be finite")
             if self.dimensions != 3:
                 raise ValueError("altitude_target requires a 3D simulation")
@@ -252,7 +261,7 @@ class FlightParams:
                 raise ValueError(f"{name} must be numeric, not boolean")
             if not isinstance(value, (int, float, np.integer, np.floating)):
                 raise ValueError(f"{name} must be numeric")
-            if not np.isfinite(value):
+            if not _is_finite_number(value):
                 raise ValueError(f"{name} must be finite")
         if not isinstance(self.boundary, str) or self.boundary not in {
             "reflect",
