@@ -854,6 +854,8 @@ noise 1.85の追加seed 280–289を含め、seed 270–289の20本で再bootstr
 
 平均gapはどちらの重みでもN=300からN=2400にかけて増え、サイズ傾向はoccupied-bin等重みの選択だけでは生じていない。一方、particle-weighted gapは数値的に大きくなる。重み付き量はglobal Φと密接に結び付くため、両統計量の絶対値やrandomization zを直接比較しない。各条件5 seedの感度確認で、精密な効果量ではない。
 
+この差をmatched seed単位でbootstrap 20,000回したところ、weighted−unweighted size-gap差はN=1200で全4 scale正側（1r 0.029 [0.017, 0.040]、8r 0.048 [0.027, 0.069]）。N=600では1r/2rのみ正側で、N=2400は1r/8rが正側、2r/4rは0をまたいだ。重み付けはgapの大きさを変えるものの、その差はscale・sizeに一様でない。5 matched seedなので探索的評価であり、統計定義の優劣や母集団差の確定とは解釈しない。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:

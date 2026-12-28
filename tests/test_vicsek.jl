@@ -7,6 +7,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_autocorrelation.jl")
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_size_bootstrap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_gap_correlation.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_scaling.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_weighted_gap_bootstrap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -241,4 +242,19 @@ end
     @test result.lower ≈ 1.0
     @test result.upper ≈ 1.0
     @test result.valid_replicates == 500
+end
+
+@testset "Vicsek weighted-gap sensitivity bootstrap" begin
+    result = VicsekWeightedGapBootstrap.paired_weighting_gap_difference(
+        [0.2,0.3,0.4], [0.1,0.1,0.1],
+        [0.4,0.5,0.6], [0.2,0.2,0.2];
+        replicates=200, seed=19)
+    @test result.mean_difference ≈ 0.1
+    @test result.lower ≈ 0.1
+    @test result.upper ≈ 0.1
+    @test result.replicates == 200
+    @test_throws ArgumentError VicsekWeightedGapBootstrap.paired_weighting_gap_difference(
+        [0.2], [0.1], [0.4], [0.2])
+    @test_throws ArgumentError VicsekWeightedGapBootstrap.paired_weighting_gap_difference(
+        [0.2,NaN], [0.1,0.1], [0.4,0.5], [0.2,0.2])
 end
