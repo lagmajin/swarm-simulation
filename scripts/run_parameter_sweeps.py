@@ -17,8 +17,11 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
+import os
 import re
+import tempfile
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -32,6 +35,28 @@ LEADER_FRACTIONS = (0.15, 0.20, 0.25, 0.30)
 PERCEPTION_SCALES = (2.0, 2.5, 3.0)
 AVOIDANCE_WEIGHTS = (3.0, 6.0)
 AVOIDANCE_RADII = (14.0, 18.0, 21.0, 24.0)
+
+
+def _stage_text(path: Path, text: str) -> Path:
+    """Write a complete sibling temporary file ready for publication."""
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            dir=path.parent,
+            prefix=f".{path.stem}.",
+            suffix=path.suffix or ".tmp",
+            encoding="utf-8",
+            newline="",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            handle.write(text)
+        return temporary_path
+    except BaseException:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
 
 
 def parse_args() -> argparse.Namespace:
@@ -160,6 +185,14 @@ def main() -> None:
     base = load_experiment_params(args.config, FlightParams, "flight")
     if args.n is not None:
         base = replace(base, n=args.n)
+    args.output.mkdir(parents=True, exist_ok=True)
+    incomplete_marker = args.output / ".parameter-sweeps-output-incomplete"
+    if incomplete_marker.exists():
+        raise RuntimeError(
+            "incomplete parameter-sweep output publication detected: "
+            f"{incomplete_marker}; inspect or restore the output files before "
+            "removing this marker"
+        )
 
     leader_records: list[dict[str, object]] = []
     for fraction in LEADER_FRACTIONS:
@@ -205,7 +238,6 @@ def main() -> None:
                 )
             print(f"predator weight={weight} radius={radius} done")
 
-    args.output.mkdir(parents=True, exist_ok=True)
     metadata = {
         "base_params": asdict(base),
         "steps": args.steps,
@@ -215,17 +247,45 @@ def main() -> None:
         "avoidance_weights": AVOIDANCE_WEIGHTS,
         "avoidance_radii": AVOIDANCE_RADII,
     }
-    (args.output / "metadata.json").write_text(
-        json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
-    )
+    metadata_text = json.dumps(metadata, indent=2) + "\n"
+    destinations: list[tuple[Path, str]] = [
+        (args.output / "metadata.json", metadata_text)
+    ]
     for filename, records in (
         ("leader_sweep.csv", leader_records),
         ("predator_sweep.csv", predator_records),
     ):
-        with (args.output / filename).open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(records[0]))
-            writer.writeheader()
-            writer.writerows(records)
+        buffer = io.StringIO(newline="")
+        writer = csv.DictWriter(buffer, fieldnames=list(records[0]))
+        writer.writeheader()
+        writer.writerows(records)
+        destinations.append((args.output / filename, buffer.getvalue()))
+
+    temporary_paths: list[Path] = []
+    try:
+        for destination, text in destinations:
+            temporary_paths.append(_stage_text(destination, text))
+        try:
+            with incomplete_marker.open("x", encoding="utf-8") as handle:
+                handle.write(
+                    "Parameter-sweep output publication is incomplete. Inspect "
+                    "or restore metadata.json, leader_sweep.csv and "
+                    "predator_sweep.csv before removing this marker.\n"
+                )
+        except FileExistsError as error:
+            raise RuntimeError(
+                "incomplete parameter-sweep output publication detected: "
+                f"{incomplete_marker}; inspect or restore the output files "
+                "before removing this marker"
+            ) from error
+        for temporary_path, (destination, _text) in zip(
+            temporary_paths, destinations
+        ):
+            os.replace(temporary_path, destination)
+        incomplete_marker.unlink()
+    finally:
+        for temporary_path in temporary_paths:
+            temporary_path.unlink(missing_ok=True)
     print(f"saved sweeps to {args.output}")
 
 

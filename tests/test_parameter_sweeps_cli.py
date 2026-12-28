@@ -1,5 +1,6 @@
 import importlib.util
 from argparse import Namespace
+import json
 from pathlib import Path
 
 import numpy as np
@@ -153,3 +154,77 @@ def test_parameter_sweep_tail_summaries_match_metric_step_window(monkeypatch):
     assert summary["mean_speed_tail_valid_samples"] == 3.0
     assert summary["spread_tail_valid_samples"] == 3.0
     assert summary["follower_centroid_to_waypoint_tail_valid_samples"] == 3.0
+
+
+def _parameter_sweep_args(tmp_path):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"n": 2, "dimensions": 2}), encoding="utf-8")
+    return Namespace(
+        seeds="0",
+        steps=1,
+        config=config,
+        n=None,
+        output=tmp_path / "sweep-output",
+    )
+
+
+def test_parameter_sweep_publishes_complete_outputs_and_clears_marker(
+    tmp_path, monkeypatch
+):
+    args = _parameter_sweep_args(tmp_path)
+    monkeypatch.setattr(module, "parse_args", lambda: args)
+    monkeypatch.setattr(module, "run_sim", lambda *_args, **_kwargs: {"result": 1.0})
+
+    module.main()
+
+    assert {
+        path.name for path in args.output.iterdir()
+    } == {"metadata.json", "leader_sweep.csv", "predator_sweep.csv"}
+    metadata = json.loads(
+        (args.output / "metadata.json").read_text(encoding="utf-8")
+    )
+    assert metadata["seeds"] == [0]
+
+
+def test_parameter_sweep_marks_failed_publication_and_blocks_rerun(
+    tmp_path, monkeypatch
+):
+    args = _parameter_sweep_args(tmp_path)
+    args.output.mkdir()
+    previous = {
+        "metadata.json": "old metadata\n",
+        "leader_sweep.csv": "old leader\n",
+        "predator_sweep.csv": "old predator\n",
+    }
+    for name, contents in previous.items():
+        (args.output / name).write_text(contents, encoding="utf-8")
+    monkeypatch.setattr(module, "parse_args", lambda: args)
+    run_calls = []
+    monkeypatch.setattr(
+        module,
+        "run_sim",
+        lambda *_args, **_kwargs: run_calls.append(None) or {"result": 1.0},
+    )
+    original_replace = module.os.replace
+
+    def fail_csv_replace(source, destination):
+        if Path(destination).name == "metadata.json":
+            raise OSError("simulated parameter-sweep publication failure")
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(module.os, "replace", fail_csv_replace)
+    with pytest.raises(OSError, match="simulated parameter-sweep publication failure"):
+        module.main()
+
+    marker = args.output / ".parameter-sweeps-output-incomplete"
+    assert marker.is_file()
+    assert {
+        name: (args.output / name).read_text(encoding="utf-8")
+        for name in previous
+    } == previous
+    calls_after_failure = len(run_calls)
+    with pytest.raises(
+        RuntimeError, match="incomplete parameter-sweep output publication detected"
+    ):
+        module.main()
+    assert len(run_calls) == calls_after_failure
