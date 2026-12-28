@@ -101,6 +101,23 @@ def test_render_flight_preview_writes_png_with_requested_dimensions(
     assert png_dimensions(output) == (320, 200)
 
 
+def test_render_flight_preview_accepts_numpy_integer_options(tmp_path):
+    trajectory = tmp_path / "trajectory.csv"
+    output = tmp_path / "preview.png"
+    write_trajectory(trajectory)
+
+    render_flight_preview(
+        trajectory,
+        output,
+        step=np.int64(0),
+        width=np.int64(240),
+        height=np.int64(160),
+        dpi=np.int64(80),
+    )
+
+    assert png_dimensions(output) == (240, 160)
+
+
 def test_render_flight_preview_rejects_non_png_suffix_before_loading(tmp_path, monkeypatch):
     monkeypatch.setattr(
         cg_preview,

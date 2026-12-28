@@ -131,10 +131,18 @@ def render_flight_preview(
     dpi: int = 100,
 ) -> Path:
     """Render one flight trajectory step to a PNG without Blender."""
-    if isinstance(step, bool) or not isinstance(step, int) or step < 0:
+    if (
+        isinstance(step, (bool, np.bool_))
+        or not isinstance(step, (int, np.integer))
+        or step < 0
+    ):
         raise ValueError("step must be a non-negative integer")
     for name, value in (("width", width), ("height", height), ("dpi", dpi)):
-        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        if (
+            isinstance(value, (bool, np.bool_))
+            or not isinstance(value, (int, np.integer))
+            or value <= 0
+        ):
             raise ValueError(f"{name} must be a positive integer")
 
     trajectory_path = Path(trajectory_path)
