@@ -90,6 +90,32 @@ def test_render_flight_preview_overlays_matching_predator_sample(tmp_path):
     assert png_dimensions(output) == (240, 160)
 
 
+def test_predator_preview_header_trims_column_name_whitespace(tmp_path):
+    predator = tmp_path / "predator-spaced-header.csv"
+    predator.write_text(
+        " step , time , x , y , z \n0,0.0,3,3,3\n",
+        encoding="utf-8",
+    )
+
+    position = cg_preview._predator_position(predator, step=0, dimensions=3)
+
+    assert position.tolist() == [3.0, 3.0, 3.0]
+
+
+def test_predator_preview_rejects_duplicate_columns_after_trimming(tmp_path):
+    predator = tmp_path / "predator-duplicate-header.csv"
+    predator.write_text(
+        "step,time,x, x ,y,z\n0,0.0,3,4,3,3\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="predator trajectory header contains duplicate columns",
+    ):
+        cg_preview._predator_position(predator, step=0, dimensions=3)
+
+
 def test_render_flight_preview_rejects_missing_predator_step(tmp_path):
     trajectory = tmp_path / "trajectory.csv"
     predator = tmp_path / "predator.csv"

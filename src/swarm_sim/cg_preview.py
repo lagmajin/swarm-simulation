@@ -39,9 +39,13 @@ def _predator_position(path: Path, step: int, dimensions: int) -> np.ndarray:
     with handle:
         reader = csv.DictReader(handle)
         try:
-            fields = reader.fieldnames or []
+            raw_fields = reader.fieldnames or []
         except UnicodeDecodeError as error:
             raise ValueError(f"predator trajectory {path} is not valid UTF-8") from error
+        if not raw_fields or any(not name or not name.strip() for name in raw_fields):
+            raise ValueError("predator trajectory header contains an empty column name")
+        fields = [name.strip() for name in raw_fields]
+        reader.fieldnames = fields
         if len(fields) != len(set(fields)):
             raise ValueError("predator trajectory header contains duplicate columns")
         required = {"step", "x", "y"}
