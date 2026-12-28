@@ -207,3 +207,24 @@ def test_downsample_cli_labels_single_frame_frequency_as_unknown(
     module.main()
 
     assert "stride=1 (sampling frequency unknown)" in capsys.readouterr().out
+
+
+def test_downsample_cli_preserves_sub_hertz_frequency_precision(
+    tmp_path, monkeypatch, capsys
+):
+    trajectory = tmp_path / "slow_sampling.csv"
+    trajectory.write_text(
+        "step,time,agent_id,species,x,y,v_x,v_y\n"
+        "0,0.0,0,fly,0,0,1,0\n"
+        "1,10.0,0,fly,10,0,1,0\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(strides="1", trajectory=trajectory),
+    )
+
+    module.main()
+
+    assert "stride=1 (0.1 Hz nominal)" in capsys.readouterr().out

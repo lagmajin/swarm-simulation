@@ -145,7 +145,7 @@ def main() -> None:
         speed_median, turn_median, turn_p95 = summarise(data, stride)
         nominal_hz = nominal_frequency(data.dt, stride)
         frequency_label = (
-            f"{nominal_hz:.0f} Hz nominal"
+            f"{nominal_hz:g} Hz nominal"
             if math.isfinite(nominal_hz)
             else "sampling frequency unknown"
         )
