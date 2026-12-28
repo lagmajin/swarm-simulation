@@ -173,7 +173,7 @@ python scripts/render_flight_preview.py `
   --step 300 --output results/flight-preview-predator.png
 ```
 
-このソフトプレビューはMatplotlibの2D/3D scatter表示です。出力ファイルの形式・寸法は自動検査できますが、目視品質やBlenderの見た目との一致は保証しません。
+このソフトプレビューはMatplotlibの2D/3D scatter表示です。出力ファイルの形式・寸法は自動検査できますが、目視品質やBlenderの見た目との一致は保証しません。`--output`はtrajectory／predator入力と別のパスにしてください（入力CSVへの上書きは拒否）。寸法は正の整数です。PNG書き込みに失敗した場合、既存のプレビューは保持されます。
 
 ```powershell
 blender --background --python scripts/blender_render_flight.py -- `
