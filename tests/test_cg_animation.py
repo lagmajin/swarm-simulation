@@ -1,4 +1,5 @@
 import math
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -93,6 +94,23 @@ def test_phase_helpers_avoid_overflow_for_large_finite_inputs():
         amplitude=0.5,
     )
     assert math.isfinite(angle)
+
+
+def test_phase_keeps_fractional_product_for_large_finite_agent_id():
+    golden_numerator, denominator = Fraction(
+        0.6180339887498949
+    ).as_integer_ratio()
+    agent_factor = (
+        (denominator - 1) * pow(golden_numerator, -1, denominator)
+    ) % denominator
+    expected_fraction = Fraction(
+        agent_factor * golden_numerator, denominator
+    ) % 1
+
+    phase = deterministic_phase(agent_factor - 1, seed=0)
+
+    assert phase == float(expected_fraction) * 2.0 * math.pi
+    assert phase > 6.0
 
 
 def test_wing_flap_accepts_huge_integer_time_and_frequency():

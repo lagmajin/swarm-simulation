@@ -36,8 +36,24 @@ def _validate_finite(name: str, value: float) -> None:
 def _fractional_product(first: Real, second: Real) -> float:
     """Return ``first * second`` modulo one without float overflow."""
     try:
-        product = float(first) * float(second)
-        if math.isfinite(product):
+        first_float = float(first)
+        second_float = float(second)
+        product = first_float * second_float
+        integral_conversion_is_exact = all(
+            not isinstance(value, Integral)
+            or int(float_value) == int(value)
+            for value, float_value in (
+                (first, first_float),
+                (second, second_float),
+            )
+        )
+        # Keep the fast path where the product still has useful fractional
+        # precision; larger products can round away the phase before modulo.
+        if (
+            math.isfinite(product)
+            and abs(product) < 2**20
+            and integral_conversion_is_exact
+        ):
             return product % 1.0
     except OverflowError:
         pass
