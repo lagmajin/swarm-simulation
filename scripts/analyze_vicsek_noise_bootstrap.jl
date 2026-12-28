@@ -4,15 +4,22 @@ using Statistics
 
 function main()
     length(ARGS) >= 2 || error("usage: julia script input.csv output.csv [bootstrap-replicates]")
-    input, output = ARGS[1], ARGS[2]
-    replicates = length(ARGS) >= 3 ? parse(Int,ARGS[3]) : 20_000
+    if length(ARGS) >= 3 && tryparse(Int,ARGS[end]) !== nothing
+        inputs, output = ARGS[1:end-2], ARGS[end-1]
+        replicates = parse(Int,ARGS[end])
+    else
+        inputs, output = ARGS[1:end-1], ARGS[end]
+        replicates = 20_000
+    end
     starts = (35,39,43,47)
     groups = Dict{Tuple{Int,Float64,Int},Vector{Vector{Float64}}}()
-    for line in readlines(input)[2:end]
-        f = split(line, ',')
-        n, noise, seed = parse(Int,f[1]),parse(Float64,f[3]),parse(Int,f[4])
-        gaps = [parse(Float64,f[i])-parse(Float64,f[i+1]) for i in starts]
-        push!(get!(groups,(n,noise,seed),Vector{Float64}[]),gaps)
+    for input in inputs
+        for line in readlines(input)[2:end]
+            f = split(line, ',')
+            n, noise, seed = parse(Int,f[1]),parse(Float64,f[3]),parse(Int,f[4])
+            gaps = [parse(Float64,f[i])-parse(Float64,f[i+1]) for i in starts]
+            push!(get!(groups,(n,noise,seed),Vector{Float64}[]),gaps)
+        end
     end
     noises = sort(unique(noise for (_,noise,_) in keys(groups)))
     length(noises)==2 || error("input must contain exactly two noise levels")
