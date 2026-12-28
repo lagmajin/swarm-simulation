@@ -14,13 +14,38 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import math
+import os
 from pathlib import Path
+import tempfile
 
 from swarm_sim.calibration import compare_to_profiles, estimate_species_stats, load_trajectory
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _stage_text(path: Path, text: str) -> Path:
+    """Write a complete sibling temporary file ready for atomic replacement."""
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            dir=path.parent,
+            prefix=f".{path.stem}.",
+            suffix=path.suffix or ".tmp",
+            encoding="utf-8",
+            newline="",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            handle.write(text)
+        return temporary_path
+    except BaseException:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
 
 
 def _finite_or_none(value):
@@ -64,6 +89,14 @@ def main() -> None:
             raise SystemExit(
                 "--world-size must be a comma-separated list of finite positive numbers"
             )
+    output_dir = args.output or (ROOT / "results" / "calibration" / args.trajectory.stem)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    incomplete_marker = output_dir / ".calibration-output-incomplete"
+    if incomplete_marker.exists():
+        raise RuntimeError(
+            f"incomplete calibration output publication detected: {incomplete_marker}; "
+            "inspect or restore the output files before removing the marker"
+        )
     data = load_trajectory(args.trajectory, assume_species=args.assume_species)
     if args.wrap and (world_size is None or len(world_size) != data.dimensions):
         raise SystemExit("--world-size must contain one value per dimension")
@@ -83,8 +116,6 @@ def main() -> None:
         {key: _finite_or_none(value) for key, value in row.items()}
         for row in comparisons
     ]
-    output_dir = args.output or (ROOT / "results" / "calibration" / args.trajectory.stem)
-    output_dir.mkdir(parents=True, exist_ok=True)
     report = {
         "trajectory": str(args.trajectory),
         "dimensions": data.dimensions,
@@ -107,29 +138,60 @@ def main() -> None:
             "they do not by themselves validate or refute a profile."
         ),
     }
-    (output_dir / "calibration.json").write_text(
-        json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    report_text = json.dumps(report, indent=2, allow_nan=False) + "\n"
+    stats_buffer = io.StringIO(newline="")
+    stats_fields = ["species"] + sorted(
+        {key for values in stats.values() for key in values}
     )
-    with (output_dir / "species_stats.csv").open("w", newline="", encoding="utf-8") as handle:
-        fieldnames = ["species"] + sorted(
-            {key for values in stats.values() for key in values}
-        )
-        writer = csv.DictWriter(handle, fieldnames=fieldnames)
-        writer.writeheader()
-        for species, values in sorted(serialized_stats.items()):
-            writer.writerow({"species": species, **values})
-    with (output_dir / "profile_comparison.csv").open("w", newline="", encoding="utf-8") as handle:
-        fieldnames = [
+    stats_writer = csv.DictWriter(stats_buffer, fieldnames=stats_fields)
+    stats_writer.writeheader()
+    for species, values in sorted(serialized_stats.items()):
+        stats_writer.writerow({"species": species, **values})
+
+    comparison_buffer = io.StringIO(newline="")
+    comparison_writer = csv.DictWriter(
+        comparison_buffer,
+        fieldnames=[
             "species",
             "metric",
             "profile_field",
             "profile_value",
             "estimate",
             "ratio_estimate_over_profile",
-        ]
-        writer = csv.DictWriter(handle, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(serialized_comparisons)
+        ],
+    )
+    comparison_writer.writeheader()
+    comparison_writer.writerows(serialized_comparisons)
+
+    destinations = (
+        (output_dir / "calibration.json", report_text),
+        (output_dir / "species_stats.csv", stats_buffer.getvalue()),
+        (output_dir / "profile_comparison.csv", comparison_buffer.getvalue()),
+    )
+    temporary_paths: list[Path] = []
+    try:
+        for destination, text in destinations:
+            temporary_paths.append(_stage_text(destination, text))
+        try:
+            with incomplete_marker.open("x", encoding="utf-8") as handle:
+                handle.write(
+                    "Calibration output publication is incomplete. Inspect or "
+                    "restore calibration.json, species_stats.csv and "
+                    "profile_comparison.csv before removing this marker.\n"
+                )
+        except FileExistsError as error:
+            raise RuntimeError(
+                f"incomplete calibration output publication detected: {incomplete_marker}; "
+                "inspect or restore the output files before removing the marker"
+            ) from error
+        for temporary_path, (destination, _text) in zip(
+            temporary_paths, destinations
+        ):
+            os.replace(temporary_path, destination)
+        incomplete_marker.unlink()
+    finally:
+        for temporary_path in temporary_paths:
+            temporary_path.unlink(missing_ok=True)
     print(f"calibration saved to {output_dir}")
     for row in comparisons:
         print(
