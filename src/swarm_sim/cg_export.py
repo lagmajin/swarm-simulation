@@ -280,6 +280,12 @@ def export_trajectory_obj(trajectory: Path, output_dir: Path, radius: float = 0.
     """Export every recorded step as ``step_{step:06d}.obj``."""
     trajectory = Path(trajectory)
     output_dir = Path(output_dir)
+    incomplete_marker = output_dir / ".obj-export-incomplete"
+    if incomplete_marker.exists():
+        raise RuntimeError(
+            f"incomplete OBJ export detected: {incomplete_marker}; inspect or "
+            "restore the frame files before removing the marker"
+        )
     grouped = load_3d_trajectory(trajectory)
     if (
         isinstance(radius, bool)
@@ -298,8 +304,20 @@ def export_trajectory_obj(trajectory: Path, output_dir: Path, radius: float = 0.
             text = _step_obj_text(agents, radius)
             staged.append((output, _stage_text(output, text, staging_dir)))
         output_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            with incomplete_marker.open("x", encoding="utf-8") as handle:
+                handle.write(
+                    "OBJ frame publication is incomplete. Inspect or restore all "
+                    "step_*.obj files before removing this marker.\n"
+                )
+        except FileExistsError as error:
+            raise RuntimeError(
+                f"incomplete OBJ export detected: {incomplete_marker}; inspect or "
+                "restore the frame files before removing the marker"
+            ) from error
         for output, temporary_path in staged:
             os.replace(temporary_path, output)
+        incomplete_marker.unlink()
         return [output for output, _temporary_path in staged]
     finally:
         for _output, temporary_path in staged:

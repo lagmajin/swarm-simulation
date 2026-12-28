@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -15,6 +17,7 @@ def test_export_trajectory_obj_writes_steps_and_faces(tmp_path):
     )
     outputs = export_trajectory_obj(trajectory, tmp_path / "obj")
     assert [output.name for output in outputs] == ["step_000000.obj", "step_000001.obj"]
+    assert not (tmp_path / "obj" / ".obj-export-incomplete").exists()
     text = outputs[0].read_text(encoding="utf-8")
     assert text.count("\nv ") == 5  # plus the first vertex at file start
     assert "o agent_0" in text
@@ -66,6 +69,42 @@ def test_export_stages_each_frame_before_building_the_next(tmp_path, monkeypatch
     assert len(outputs) == 3
     assert staged_before_build == [0, 1, 2]
     assert not list(tmp_path.glob(".step_*.obj.*.tmp"))
+
+
+def test_export_marks_partial_publication_and_blocks_rerun(tmp_path, monkeypatch):
+    trajectory = tmp_path / "trajectory.csv"
+    trajectory.write_text(
+        "step,agent_id,x,y,z,v_x,v_y,v_z\n"
+        "0,0,1,2,3,1,0,0\n"
+        "1,0,2,2,3,1,0,0\n",
+        encoding="utf-8",
+    )
+    output_dir = tmp_path / "obj"
+    output_dir.mkdir()
+    (output_dir / "step_000000.obj").write_text("old frame zero\n", encoding="utf-8")
+    (output_dir / "step_000001.obj").write_text("old frame one\n", encoding="utf-8")
+    original_replace = cg_export.os.replace
+
+    def fail_second_frame(source, destination):
+        if Path(destination).name == "step_000001.obj":
+            raise OSError("simulated OBJ publication failure")
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(cg_export.os, "replace", fail_second_frame)
+    with pytest.raises(OSError, match="simulated OBJ publication failure"):
+        export_trajectory_obj(trajectory, output_dir)
+
+    marker = output_dir / ".obj-export-incomplete"
+    assert marker.is_file()
+    assert (output_dir / "step_000000.obj").read_text(encoding="utf-8") != "old frame zero\n"
+    assert (output_dir / "step_000001.obj").read_text(encoding="utf-8") == "old frame one\n"
+    monkeypatch.setattr(
+        cg_export,
+        "load_3d_trajectory",
+        lambda *_args, **_kwargs: pytest.fail("trajectory loaded before marker check"),
+    )
+    with pytest.raises(RuntimeError, match="incomplete OBJ export detected"):
+        export_trajectory_obj(trajectory, output_dir)
 
 
 def test_cg_export_public_functions_accept_string_paths(tmp_path):
