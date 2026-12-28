@@ -83,6 +83,10 @@ def read_source(path: Path) -> list[dict[str, float]]:
         previous_frame: int | None = None
         previous_time: float | None = None
         for row_number, row in enumerate(reader, start=2):
+            if row.get(None) is None and all(
+                value is None or not value.strip() for value in row.values()
+            ):
+                continue
             if None in row or any(value is None for value in row.values()):
                 raise ValueError(
                     f"{path.name}: row {row_number} has a different number of "

@@ -133,6 +133,22 @@ def test_source_parser_rejects_duplicate_frames_with_row_context(tmp_path):
         module.read_source(source)
 
 
+def test_source_parser_skips_empty_rows_without_weakening_field_validation(tmp_path):
+    source = tmp_path / "blank_rows.csv"
+    source.write_text(
+        "x,y,z,xvel,yvel,zvel,time,frame\n"
+        "0.0,0.0,0.2,1.0,0.1,0.0,0.0,10\n"
+        "\n"
+        "0.1,0.0,0.2,1.0,0.1,0.0,0.01,11\n"
+        "   ,   ,   ,   ,   ,   ,   ,   \n",
+        encoding="utf-8",
+    )
+
+    records = module.read_source(source)
+
+    assert [record["frame"] for record in records] == [10, 11]
+
+
 @pytest.mark.parametrize(
     ("second_row", "message"),
     [
