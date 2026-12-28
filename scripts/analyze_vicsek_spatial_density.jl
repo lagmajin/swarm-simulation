@@ -2,7 +2,40 @@ module VicsekSpatialDensity
 
 using Statistics
 
-export spatial_density_metrics, low_wavenumber_power
+export spatial_density_metrics, low_wavenumber_power, local_alignment_metrics
+
+function local_alignment_metrics(positions::AbstractMatrix{<:Real},
+                                 angles::AbstractVector{<:Real},
+                                 width::Real, height::Real;
+                                 bin_length::Real=10.0)
+    size(positions, 2) == 2 || throw(ArgumentError("positions must have two columns"))
+    size(positions, 1) == length(angles) ||
+        throw(ArgumentError("positions and angles must have the same number of agents"))
+    isempty(angles) && throw(ArgumentError("at least one angle is required"))
+    all(isfinite, positions) && all(isfinite, angles) ||
+        throw(ArgumentError("positions and angles must be finite"))
+    all(isfinite, (width, height, bin_length)) &&
+        width > 0 && height > 0 && bin_length > 0 ||
+        throw(ArgumentError("box dimensions and bin length must be finite and positive"))
+    nx, ny = max(1, floor(Int, width / bin_length)), max(1, floor(Int, height / bin_length))
+    counts = zeros(Int, nx * ny)
+    sx, sy = zeros(nx * ny), zeros(nx * ny)
+    dx, dy = width / nx, height / ny
+    for i in eachindex(angles)
+        x, y = mod(positions[i,1], width), mod(positions[i,2], height)
+        cell = min(nx, floor(Int, x / dx) + 1) + nx * (min(ny, floor(Int, y / dy) + 1) - 1)
+        counts[cell] += 1
+        sx[cell] += cos(angles[i])
+        sy[cell] += sin(angles[i])
+    end
+    occupied = findall(>(0), counts)
+    local_order = [hypot(sx[i], sy[i]) / counts[i] for i in occupied]
+    global_order = hypot(sum(cos, angles), sum(sin, angles)) / length(angles)
+    weighted_local = sum(hypot(sx[i], sy[i]) for i in occupied) / length(angles)
+    return (global_order=global_order, occupied_bins=length(occupied),
+            mean_local_order=mean(local_order), weighted_local_order=weighted_local,
+            high_order_bin_fraction=count(>=(0.8), local_order) / length(local_order))
+end
 
 function low_wavenumber_power(positions::AbstractMatrix{<:Real},
                               width::Real, height::Real; max_mode=2)
@@ -97,7 +130,7 @@ function main()
     end
     mkpath(dirname(output))
     open(output, "w") do io
-        println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,low_k_second_peak_power,low_k_peak_ratio,peak_mode_x,peak_mode_y")
+        println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,low_k_second_peak_power,low_k_peak_ratio,peak_mode_x,peak_mode_y,global_order,occupied_bins,mean_local_order,weighted_local_order,high_order_bin_fraction")
         for (n, noise) in conditions
             side = sqrt(n / 0.03)
             params = VicsekParams(n=n, width=side, height=side, noise=noise)
@@ -109,7 +142,9 @@ function main()
                         m = spatial_density_metrics(sim.positions, side, side;
                                                     bin_length=2 * params.radius)
                         k = low_wavenumber_power(sim.positions, side, side)
-                        println(io, "$n,0.03,$noise,$seed,$step,$(m.nx),$(m.ny),$(m.mean_count),$(m.fano),$(m.empty_fraction),$(m.max_bin_fraction),$(k.mean_power),$(k.peak_power),$(k.second_peak_power),$(k.peak_ratio),$(k.peak_mode_x),$(k.peak_mode_y)")
+                        a = local_alignment_metrics(sim.positions, sim.angles, side, side;
+                                                    bin_length=2 * params.radius)
+                        println(io, "$n,0.03,$noise,$seed,$step,$(m.nx),$(m.ny),$(m.mean_count),$(m.fano),$(m.empty_fraction),$(m.max_bin_fraction),$(k.mean_power),$(k.peak_power),$(k.second_peak_power),$(k.peak_ratio),$(k.peak_mode_x),$(k.peak_mode_y),$(a.global_order),$(a.occupied_bins),$(a.mean_local_order),$(a.weighted_local_order),$(a.high_order_bin_fraction)")
                     end
                 end
             end

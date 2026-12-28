@@ -142,6 +142,17 @@ end
     @test spectral.second_peak_power <= spectral.peak_power
     @test spectral.peak_ratio >= 1.0
     @test_throws ArgumentError VicsekSpatialDensity.low_wavenumber_power(lattice, 4.0, 4.0; max_mode=0)
+    aligned = VicsekSpatialDensity.local_alignment_metrics(positions, zeros(4), 4.0, 4.0;
+                                                            bin_length=2.0)
+    @test aligned.global_order ≈ 1.0
+    @test aligned.mean_local_order ≈ 1.0
+    @test aligned.weighted_local_order ≈ 1.0
+    @test aligned.high_order_bin_fraction == 1.0
+    opposed = VicsekSpatialDensity.local_alignment_metrics(positions, [0.0, π, 0.0, π],
+                                                            4.0, 4.0; bin_length=2.0)
+    @test opposed.global_order ≈ 0.0 atol=1e-12
+    @test opposed.mean_local_order ≈ 0.0 atol=1e-12
+    @test_throws ArgumentError VicsekSpatialDensity.local_alignment_metrics(positions, [0.0], 4, 4)
 end
 
 @testset "Vicsek low-k mode persistence" begin
