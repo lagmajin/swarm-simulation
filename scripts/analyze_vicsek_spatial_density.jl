@@ -275,7 +275,7 @@ function main()
     end
     mkpath(dirname(output))
     open(output, "w") do io
-        println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,low_k_second_peak_power,low_k_peak_ratio,peak_mode_x,peak_mode_y,global_order,occupied_bins,mean_local_order,weighted_local_order,high_order_bin_fraction,local_order_1r,local_order_2r,local_order_4r,high_bin_fraction_1r,high_bin_fraction_2r,high_bin_fraction_4r,density_local_order_corr,low_density_local_order,high_density_local_order,median_occupied_count,density_local_order_null_z_corr,mean_local_order_null_z,permutation_observed,permutation_null_mean,permutation_null_sd,permutation_z")
+        println(io, "n,density,noise,seed,step,nx,ny,mean_count,fano,empty_fraction,max_bin_fraction,low_k_mean_power,low_k_peak_power,low_k_second_peak_power,low_k_peak_ratio,peak_mode_x,peak_mode_y,global_order,occupied_bins,mean_local_order,weighted_local_order,high_order_bin_fraction,local_order_1r,local_order_2r,local_order_4r,high_bin_fraction_1r,high_bin_fraction_2r,high_bin_fraction_4r,density_local_order_corr,low_density_local_order,high_density_local_order,median_occupied_count,density_local_order_null_z_corr,mean_local_order_null_z,permutation_observed_1r,permutation_null_mean_1r,permutation_null_sd_1r,permutation_z_1r,permutation_observed_2r,permutation_null_mean_2r,permutation_null_sd_2r,permutation_z_2r,permutation_observed_4r,permutation_null_mean_4r,permutation_null_sd_4r,permutation_z_4r,permutation_observed_8r,permutation_null_mean_8r,permutation_null_sd_8r,permutation_z_8r")
         for (n, noise) in conditions
             side = sqrt(n / 0.03)
             params = VicsekParams(n=n, width=side, height=side, noise=noise)
@@ -294,13 +294,17 @@ function main()
                         coupling = density_alignment_coupling(sim.positions, sim.angles,
                                                               side, side;
                                                               bin_length=2 * params.radius)
-                        permutation = permutation_replicates > 1 ?
-                            spatial_permutation_null(sim.positions, sim.angles, side, side;
-                                bin_length=2 * params.radius, replicates=permutation_replicates,
-                                seed=seed * 10_000 + step) :
-                            (observed=NaN, null_mean=NaN, null_sd=NaN, z=NaN)
+                        permutations = permutation_replicates > 1 ?
+                            [spatial_permutation_null(sim.positions, sim.angles, side, side;
+                                bin_length=scale * params.radius,
+                                replicates=permutation_replicates,
+                                seed=seed * 100_000 + step * 10 + scale)
+                             for scale in (1,2,4,8)] :
+                            fill((observed=NaN, null_mean=NaN, null_sd=NaN, z=NaN), 4)
                         a = local_scales[2]
-                        println(io, "$n,0.03,$noise,$seed,$step,$(m.nx),$(m.ny),$(m.mean_count),$(m.fano),$(m.empty_fraction),$(m.max_bin_fraction),$(k.mean_power),$(k.peak_power),$(k.second_peak_power),$(k.peak_ratio),$(k.peak_mode_x),$(k.peak_mode_y),$(a.global_order),$(a.occupied_bins),$(a.mean_local_order),$(a.weighted_local_order),$(a.high_order_bin_fraction),$(local_scales[1].mean_local_order),$(local_scales[2].mean_local_order),$(local_scales[3].mean_local_order),$(local_scales[1].high_order_bin_fraction),$(local_scales[2].high_order_bin_fraction),$(local_scales[3].high_order_bin_fraction),$(coupling.correlation),$(coupling.mean_order_low_density),$(coupling.mean_order_high_density),$(coupling.median_bin_count),$(coupling.null_z_correlation),$(coupling.mean_null_z),$(permutation.observed),$(permutation.null_mean),$(permutation.null_sd),$(permutation.z)")
+                        permutation_columns = join((string(x) for p in permutations
+                            for x in (p.observed,p.null_mean,p.null_sd,p.z)), ',')
+                        println(io, "$n,0.03,$noise,$seed,$step,$(m.nx),$(m.ny),$(m.mean_count),$(m.fano),$(m.empty_fraction),$(m.max_bin_fraction),$(k.mean_power),$(k.peak_power),$(k.second_peak_power),$(k.peak_ratio),$(k.peak_mode_x),$(k.peak_mode_y),$(a.global_order),$(a.occupied_bins),$(a.mean_local_order),$(a.weighted_local_order),$(a.high_order_bin_fraction),$(local_scales[1].mean_local_order),$(local_scales[2].mean_local_order),$(local_scales[3].mean_local_order),$(local_scales[1].high_order_bin_fraction),$(local_scales[2].high_order_bin_fraction),$(local_scales[3].high_order_bin_fraction),$(coupling.correlation),$(coupling.mean_order_low_density),$(coupling.mean_order_high_density),$(coupling.median_bin_count),$(coupling.null_z_correlation),$(coupling.mean_null_z),$permutation_columns")
                     end
                 end
             end
