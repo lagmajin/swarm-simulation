@@ -1,7 +1,10 @@
 using Test
+using Statistics
 
 include(joinpath(@__DIR__, "..", "julia", "vicsek.jl"))
 using .VicsekModel
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_autocorrelation.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 
 function brute_force_step!(sim::VicsekSim)
     p, pos, angles = sim.params, sim.positions, sim.angles
@@ -87,4 +90,19 @@ end
         step!(sim)
         @test 0.0 <= order_parameter(sim) <= 1.0
     end
+end
+
+@testset "Vicsek block autocorrelation" begin
+    @test VicsekAutocorrelation.lag_one_correlation([1.0, -1.0, 1.0, -1.0]) ≈ -0.75
+    @test VicsekAutocorrelation.integrated_autocorrelation_time([1.0, -1.0, 1.0, -1.0]) == 1.0
+    @test VicsekAutocorrelation.integrated_autocorrelation_time([1.0, 2.0, 3.0, 4.0]) > 1.0
+    @test_throws ArgumentError VicsekAutocorrelation.integrated_autocorrelation_time([2.0, 2.0])
+end
+
+@testset "neural surrogate learns a smooth response" begin
+    x = reshape(collect(range(-1.0, 1.0; length=80)), 1, :)
+    y = 0.25 .+ 0.4 .* vec(x)
+    model = VicsekNeuralSurrogate.train_surrogate(x, y; hidden=8, epochs=100, seed=2)
+    @test mean(abs.(VicsekNeuralSurrogate.predict(model, x) .- y)) < 0.03
+    @test_throws ArgumentError VicsekNeuralSurrogate.train_surrogate(zeros(2, 0), Float64[])
 end
