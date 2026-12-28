@@ -133,4 +133,10 @@ end
     @test metrics.empty_fraction == 0.5
     @test metrics.max_bin_fraction == 0.5
     @test_throws ArgumentError VicsekSpatialDensity.spatial_density_metrics(zeros(0, 2), 4, 4)
+    lattice = reduce(vcat, ([x y] for y in (0.5,1.5,2.5,3.5)
+                               for x in (0.5,1.5,2.5,3.5)))
+    spectral = VicsekSpatialDensity.low_wavenumber_power(lattice, 4.0, 4.0)
+    @test spectral.mean_power < 1e-25
+    @test spectral.peak_power < 1e-25
+    @test_throws ArgumentError VicsekSpatialDensity.low_wavenumber_power(lattice, 4.0, 4.0; max_mode=0)
 end
