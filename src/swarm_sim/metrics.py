@@ -96,11 +96,19 @@ def summary(sim: Boids) -> dict[str, float]:
         sim.velocities
     ):
         raise ValueError("simulation positions and velocities must be finite")
-    nn = nearest_neighbor_distances(sim.positions, p.width, p.height)
+    delta = sim.pairwise_deltas()
+    distances = np.hypot.reduce(np.abs(delta), axis=-1)
+    np.fill_diagonal(distances, np.inf)
+    nearest = (
+        np.full(p.n, np.nan)
+        if p.n == 1
+        else distances.min(axis=1)
+    )
+    mean_neighbors = float((distances < p.perception).sum(axis=1).mean())
     return {
         "step": float(sim.steps),
         "polarization": polarization(sim.velocities),
         "mean_speed": _mean_speed(sim.velocities),
-        "mean_nn_distance": _stable_mean(nn),
-        "mean_neighbors": float(neighbor_counts(sim).mean()),
+        "mean_nn_distance": _stable_mean(nearest),
+        "mean_neighbors": mean_neighbors,
     }

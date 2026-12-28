@@ -346,6 +346,29 @@ def test_single_agent_summary_reports_undefined_mean_nearest_distance():
     assert np.isnan(metrics["mean_nn_distance"])
 
 
+def test_summary_computes_pairwise_distances_once_for_neighbor_metrics(monkeypatch):
+    sim = Boids(BoidsParams(n=4), seed=17)
+    expected_nearest = nearest_neighbor_distances(
+        sim.positions, sim.params.width, sim.params.height
+    ).mean()
+    expected_neighbors = neighbor_counts(sim).mean()
+    original = sim.pairwise_deltas
+    calls = 0
+
+    def counted_pairwise_deltas():
+        nonlocal calls
+        calls += 1
+        return original()
+
+    monkeypatch.setattr(sim, "pairwise_deltas", counted_pairwise_deltas)
+
+    metrics = summary(sim)
+
+    assert calls == 1
+    assert metrics["mean_nn_distance"] == pytest.approx(expected_nearest)
+    assert metrics["mean_neighbors"] == pytest.approx(expected_neighbors)
+
+
 def test_large_finite_pairwise_distances_do_not_overflow_metric_calculations():
     sim = Boids(
         BoidsParams(
