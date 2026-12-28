@@ -28,7 +28,7 @@ from swarm_sim.flight import FlightParams, FlightSimulation
 from swarm_sim.species import FLY, MOSQUITO
 
 ROOT = Path(__file__).resolve().parents[1]
-CONDITIONS = (("fly_only", 0.0), ("mosquito_only", 1.0), ("mixed", 0.35))
+CONDITION_ENDPOINTS = (("fly_only", 0.0), ("mosquito_only", 1.0))
 
 
 def _atomic_write(path: Path, write_content) -> None:
@@ -172,14 +172,18 @@ def main() -> None:
         "base_params": asdict(base),
         "steps": args.steps,
         "seeds": seeds,
-        "conditions": {name: fraction for name, fraction in CONDITIONS},
+        "conditions": {
+            **dict(CONDITION_ENDPOINTS),
+            "mixed": base.mosquito_fraction,
+        },
         "species_flight_params": {
             "fly": asdict(FLY),
             "mosquito": asdict(MOSQUITO),
         },
         "note": "Archetype flight values are uncalibrated hypotheses, not measurements.",
     }
-    for condition, fraction in CONDITIONS:
+    conditions = (*CONDITION_ENDPOINTS, ("mixed", base.mosquito_fraction))
+    for condition, fraction in conditions:
         params = replace(
             base, species_mode="mixed", mosquito_fraction=fraction, species_seed=0
         )

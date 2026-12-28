@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from argparse import Namespace
 from pathlib import Path
 
@@ -119,6 +120,46 @@ def test_species_ablation_tail_means_ignore_nonfinite_samples(monkeypatch):
     assert summary["mean_speed_tail_valid_samples"] == 2.0
     assert summary["mean_nearest_distance_tail_valid_samples"] == 1.0
     assert summary["mean_neighbors_tail_valid_samples"] == 1.0
+
+
+def test_species_ablation_mixed_condition_uses_configured_mosquito_fraction(
+    tmp_path, monkeypatch
+):
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps({"n": 4, "species_mode": "mixed", "mosquito_fraction": 0.2}),
+        encoding="utf-8",
+    )
+    output = tmp_path / "results"
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds="0",
+            steps=1,
+            config=config,
+            n=None,
+            output=output,
+        ),
+    )
+    observed_params = []
+    monkeypatch.setattr(
+        module,
+        "run_condition",
+        lambda params, seed, steps: (
+            observed_params.append(params) or {"seed_seen": float(seed + steps)}
+        ),
+    )
+
+    module.main()
+
+    assert [params.mosquito_fraction for params in observed_params] == [
+        0.0,
+        1.0,
+        0.2,
+    ]
+    metadata = json.loads((output / "metadata.json").read_text(encoding="utf-8"))
+    assert metadata["conditions"]["mixed"] == pytest.approx(0.2)
 
 
 def test_species_ablation_atomic_write_preserves_existing_file_on_replace_failure(
