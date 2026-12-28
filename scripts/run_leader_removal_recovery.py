@@ -124,6 +124,15 @@ def window_mean(series: list[dict[str, float]], key: str, start: int, end: int) 
     return float(np.mean(values)) if values else float("nan")
 
 
+def window_valid_samples(
+    series: list[dict[str, float]], key: str, start: int, end: int
+) -> int:
+    return sum(
+        start <= row["step"] < end and bool(np.isfinite(row[key]))
+        for row in series
+    )
+
+
 def pre_removal_start(removal_step: int) -> int:
     return max(0, removal_step - 50)
 
@@ -213,6 +222,18 @@ def main() -> None:
                     pre_removal_start(args.removal_step),
                     args.removal_step,
                 ),
+                "pre_polarization_valid_samples": window_valid_samples(
+                    series,
+                    "polarization",
+                    pre_removal_start(args.removal_step),
+                    args.removal_step,
+                ),
+                "pre_alignment_valid_samples": window_valid_samples(
+                    series,
+                    "former_leader_alignment",
+                    pre_removal_start(args.removal_step),
+                    args.removal_step,
+                ),
             }
             for horizon in HORIZONS:
                 start = args.removal_step + horizon
@@ -224,9 +245,19 @@ def main() -> None:
                     record[f"alignment_at_{horizon}"] = window_mean(
                         series, "former_leader_alignment", start, end
                     )
+                    record[f"polarization_at_{horizon}_valid_samples"] = (
+                        window_valid_samples(series, "polarization", start, end)
+                    )
+                    record[f"alignment_at_{horizon}_valid_samples"] = (
+                        window_valid_samples(
+                            series, "former_leader_alignment", start, end
+                        )
+                    )
                 else:
                     record[f"polarization_at_{horizon}"] = float("nan")
                     record[f"alignment_at_{horizon}"] = float("nan")
+                    record[f"polarization_at_{horizon}_valid_samples"] = 0
+                    record[f"alignment_at_{horizon}_valid_samples"] = 0
             summary_records.append(record)
             print(condition, f"seed={seed}", record)
             if seed == seeds[0]:

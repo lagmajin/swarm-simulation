@@ -36,6 +36,17 @@ def test_recovery_run_condition_always_snapshots_final_step():
     assert [snapshot[0] for snapshot in snapshots] == [0, 2, 3]
 
 
+def test_recovery_window_valid_samples_respect_bounds_and_ignore_nan():
+    series = [
+        {"step": 9.0, "polarization": 0.1},
+        {"step": 10.0, "polarization": 0.2},
+        {"step": 11.0, "polarization": float("nan")},
+        {"step": 12.0, "polarization": 0.4},
+    ]
+
+    assert module.window_valid_samples(series, "polarization", 10, 12) == 1
+
+
 def test_recovery_run_condition_rejects_seed_with_no_selected_leaders():
     params = module.FlightParams(
         n=2,
