@@ -29,6 +29,24 @@ def test_leader_ablation_centroid_waypoint_distance_handles_wrap_seam():
     assert distance == pytest.approx(0.0)
 
 
+def test_leader_ablation_centroid_distance_avoids_overflowing_mean():
+    params = module.FlightParams(
+        n=3,
+        dimensions=2,
+        world_size=(1.7e308, 1.7e308),
+        boundary="open",
+    )
+
+    distance = module.follower_centroid_waypoint_distance(
+        np.asarray([[1e308, 0.0], [1e308, 0.0], [0.0, 0.0]]),
+        np.asarray([False, False, True]),
+        np.zeros(2),
+        params,
+    )
+
+    assert distance == pytest.approx(1e308)
+
+
 @pytest.mark.parametrize(
     "seeds",
     ["", "0,,2", "0,not-an-int", "0,-2", "+1", "1_0", "0x10"],

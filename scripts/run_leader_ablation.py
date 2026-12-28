@@ -21,7 +21,12 @@ from pathlib import Path
 import numpy as np
 
 from swarm_sim.cli_config import load_experiment_params
-from swarm_sim.flight import FlightParams, FlightSimulation, mean_spatial_spread
+from swarm_sim.flight import (
+    FlightParams,
+    FlightSimulation,
+    mean_spatial_spread,
+    pairwise_deltas,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 CONDITIONS = (("leader_absent", False), ("leader_present", True))
@@ -48,11 +53,17 @@ def follower_centroid_waypoint_distance(
     params: FlightParams,
 ) -> float:
     """Distance from followers' centroid to waypoint in boundary space."""
-    displacement = positions[~leader_mask] - waypoint
     if params.boundary == "wrap":
-        size = np.asarray(params.world_size, dtype=float)
-        displacement = (displacement + size / 2.0) % size - size / 2.0
-    mean_displacement = displacement.mean(axis=0)
+        points = np.concatenate((waypoint[None, :], positions[~leader_mask]), axis=0)
+        displacement = pairwise_deltas(points, params.world_size, wrap=True)[0, 1:]
+    else:
+        displacement = positions[~leader_mask] - waypoint
+    scale = float(np.max(np.abs(displacement)))
+    mean_displacement = (
+        np.mean(displacement / scale, axis=0) * scale
+        if scale > 0.0
+        else np.zeros(displacement.shape[1], dtype=float)
+    )
     return float(np.hypot.reduce(np.abs(mean_displacement)))
 
 
