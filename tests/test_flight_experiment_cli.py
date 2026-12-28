@@ -105,13 +105,23 @@ def test_flight_config_accepts_utf8_bom(tmp_path):
     assert params.dimensions == 2
 
 
-def test_flight_experiment_trajectory_includes_final_step(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("steps", "snapshot_every", "trajectory_steps"),
+    [
+        (3, 2, [0, 2, 3]),
+        (3, 10, [0, 3]),
+    ],
+)
+def test_flight_experiment_outputs_keep_step_schedules_aligned(
+    tmp_path, monkeypatch, steps, snapshot_every, trajectory_steps
+):
     config = tmp_path / "config.json"
     config.write_text(
         json.dumps(
             {
                 "n": 4,
                 "dimensions": 2,
+                "predator_enabled": True,
                 "leader_enabled": True,
                 "leader_fraction": 0.5,
             }
@@ -123,8 +133,8 @@ def test_flight_experiment_trajectory_includes_final_step(tmp_path, monkeypatch)
         module,
         "parse_args",
         lambda: Namespace(
-            steps=3,
-            snapshot_every=2,
+            steps=steps,
+            snapshot_every=snapshot_every,
             seed=1,
             n=None,
             config=config,
@@ -134,12 +144,18 @@ def test_flight_experiment_trajectory_includes_final_step(tmp_path, monkeypatch)
 
     module.main()
 
-    trajectory = (
-        output / "config" / "seed1" / "trajectory.csv"
-    )
-    with trajectory.open(encoding="utf-8", newline="") as handle:
-        steps = sorted({int(row["step"]) for row in csv.DictReader(handle)})
-    assert steps == [0, 2, 3]
+    run_dir = output / "config" / "seed1"
+    with (run_dir / "trajectory.csv").open(encoding="utf-8", newline="") as handle:
+        trajectory_rows = list(csv.DictReader(handle))
+    with (run_dir / "metrics.csv").open(encoding="utf-8", newline="") as handle:
+        metric_rows = list(csv.DictReader(handle))
+    with (run_dir / "predator.csv").open(encoding="utf-8", newline="") as handle:
+        predator_rows = list(csv.DictReader(handle))
+
+    assert sorted({int(row["step"]) for row in trajectory_rows}) == trajectory_steps
+    assert len(trajectory_rows) == 4 * len(trajectory_steps)
+    assert [int(float(row["step"])) for row in metric_rows] == list(range(steps + 1))
+    assert [int(row["step"]) for row in predator_rows] == list(range(steps + 1))
 
 
 def test_disabled_predator_rerun_removes_stale_predator_output(tmp_path, monkeypatch):
