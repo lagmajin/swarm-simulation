@@ -17,7 +17,7 @@ import argparse
 from collections import defaultdict
 from fractions import Fraction
 import math
-from numbers import Integral
+from numbers import Integral, Real
 from pathlib import Path
 import re
 
@@ -43,10 +43,20 @@ def _unit_direction(vector: np.ndarray) -> np.ndarray:
 
 def nominal_frequency(dt: float | None, stride: int) -> float:
     """Return ``1 / (dt * stride)`` without overflowing the product."""
+    if isinstance(stride, bool) or not isinstance(stride, Integral) or stride <= 0:
+        raise ValueError("stride must be a positive integer")
     if dt is None:
         return float("nan")
+    if isinstance(dt, bool) or not isinstance(dt, Real):
+        raise ValueError("dt must be a finite positive number or None")
+    try:
+        dt = float(dt)
+    except (OverflowError, TypeError, ValueError) as error:
+        raise ValueError("dt must be a finite positive number or None") from error
+    if not math.isfinite(dt) or dt <= 0:
+        raise ValueError("dt must be a finite positive number or None")
     frequency = Fraction(1, 1) / (
-        Fraction.from_float(float(dt)) * int(stride)
+        Fraction.from_float(dt) * int(stride)
     )
     try:
         return float(frequency)

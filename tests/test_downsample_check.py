@@ -52,6 +52,18 @@ def test_nominal_frequency_is_unknown_without_observed_interval():
     assert math.isnan(module.nominal_frequency(None, 1))
 
 
+@pytest.mark.parametrize("stride", [0, -1, True, 1.5])
+def test_nominal_frequency_rejects_invalid_stride(stride):
+    with pytest.raises(ValueError, match="stride must be a positive integer"):
+        module.nominal_frequency(None, stride)
+
+
+@pytest.mark.parametrize("dt", [0.0, -0.1, float("nan"), float("inf"), True])
+def test_nominal_frequency_rejects_invalid_interval(dt):
+    with pytest.raises(ValueError, match="dt must be a finite positive number"):
+        module.nominal_frequency(dt, 1)
+
+
 def test_downsample_check_uses_elapsed_time_not_global_median_dt(tmp_path):
     path = tmp_path / "irregular.csv"
     rows = [
