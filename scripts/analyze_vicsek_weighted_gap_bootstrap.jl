@@ -35,10 +35,15 @@ using Statistics
 
 function main()
     length(ARGS) >= 2 ||
-        error("usage: julia script input.csv output.csv [bootstrap-replicates]")
-    input, output = ARGS[1], ARGS[2]
-    replicates = length(ARGS) >= 3 ? parse(Int, ARGS[3]) : 20_000
-    header = split(readline(input), ',')
+        error("usage: julia script input.csv [input2.csv ...] output.csv [bootstrap-replicates]")
+    if length(ARGS) >= 3 && tryparse(Int, ARGS[end]) !== nothing
+        inputs, output = ARGS[1:end-2], ARGS[end-1]
+        replicates = parse(Int, ARGS[end])
+    else
+        inputs, output = ARGS[1:end-1], ARGS[end]
+        replicates = 20_000
+    end
+    header = split(readline(first(inputs)), ',')
     column(name) = begin
         index = findfirst(==(name), header)
         index === nothing && error("missing CSV column: $name")
@@ -51,16 +56,20 @@ function main()
     weighted_null = [column("weighted_null_mean_$(scale)r") for scale in (1,2,4,8)]
 
     grouped = Dict{Tuple{Int,Float64,Int},Vector{NTuple{16,Float64}}}()
-    for line in Iterators.drop(eachline(input), 1)
-        isempty(line) && continue
-        row = split(line, ',')
-        n, noise, seed = parse(Int,row[1]), parse(Float64,row[3]), parse(Int,row[4])
-        values = ntuple(i -> parse(Float64,row[i <= 4 ? unweighted_observed[i] :
-                                                    unweighted_null[i-4]]), 8)
-        weighted_values = ntuple(i -> parse(Float64,row[i <= 4 ? weighted_observed[i] :
-                                                            weighted_null[i-4]]), 8)
-        push!(get!(grouped,(n,noise,seed),NTuple{16,Float64}[]),
-              (values..., weighted_values...))
+    for input in inputs
+        split(readline(input), ',') == header ||
+            error("CSV headers differ in $input")
+        for line in Iterators.drop(eachline(input), 1)
+            isempty(line) && continue
+            row = split(line, ',')
+            n, noise, seed = parse(Int,row[1]), parse(Float64,row[3]), parse(Int,row[4])
+            values = ntuple(i -> parse(Float64,row[i <= 4 ? unweighted_observed[i] :
+                                                        unweighted_null[i-4]]), 8)
+            weighted_values = ntuple(i -> parse(Float64,row[i <= 4 ? weighted_observed[i] :
+                                                                weighted_null[i-4]]), 8)
+            push!(get!(grouped,(n,noise,seed),NTuple{16,Float64}[]),
+                  (values..., weighted_values...))
+        end
     end
 
     mkpath(dirname(output))
