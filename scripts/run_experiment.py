@@ -137,6 +137,8 @@ def main() -> None:
     save_snapshot(out / "final_state.png", sim)
     if not args.no_animation:
         save_animation(out / "flock.gif", positions, velocities, params)
+    else:
+        (out / "flock.gif").unlink(missing_ok=True)
     _save_json_atomic(
         out / "metadata.json",
         {

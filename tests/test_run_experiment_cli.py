@@ -211,3 +211,31 @@ def test_boids_animation_history_always_includes_final_step(tmp_path, monkeypatc
         expected.step()
     np.testing.assert_array_equal(captured["positions"][-1], expected.positions)
     np.testing.assert_array_equal(captured["velocities"][-1], expected.velocities)
+
+
+def test_no_animation_rerun_removes_stale_gif_and_updates_metadata(
+    tmp_path, monkeypatch
+):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"n": 4}), encoding="utf-8")
+    output = tmp_path / "out"
+    args = _valid_args(config, output)
+    args.steps = 1
+    args.no_animation = False
+    monkeypatch.setattr(module, "parse_args", lambda: args)
+
+    def write_test_gif(path, *_args, **_kwargs):
+        Path(path).write_bytes(b"GIF89a")
+
+    monkeypatch.setattr(module, "save_animation", write_test_gif)
+    module.main()
+    run_dir = output / "seed0"
+    gif = run_dir / "flock.gif"
+    assert gif.read_bytes() == b"GIF89a"
+
+    args.no_animation = True
+    module.main()
+
+    assert not gif.exists()
+    metadata = json.loads((run_dir / "metadata.json").read_text(encoding="utf-8"))
+    assert metadata["animation_enabled"] is False
