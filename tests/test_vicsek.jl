@@ -3,12 +3,51 @@ using Test
 include(joinpath(@__DIR__, "..", "julia", "vicsek.jl"))
 using .VicsekModel
 
+function brute_force_step!(sim::VicsekSim)
+    p, pos, angles = sim.params, sim.positions, sim.angles
+    next_angles = similar(angles)
+    for i in 1:p.n
+        sine_sum = cosine_sum = 0.0
+        for j in 1:p.n
+            dx = VicsekModel.wrap_delta(pos[j, 1] - pos[i, 1], p.width)
+            dy = VicsekModel.wrap_delta(pos[j, 2] - pos[i, 2], p.height)
+            if dx * dx + dy * dy <= p.radius^2
+                sine_sum += sin(angles[j])
+                cosine_sum += cos(angles[j])
+            end
+        end
+        noise = p.noise > 0 ? (rand(sim.rng) - 0.5) * p.noise : 0.0
+        next_angles[i] = atan(sine_sum, cosine_sum) + noise
+    end
+    sim.angles = next_angles
+    for i in 1:p.n
+        pos[i, 1] = mod(pos[i, 1] + p.speed * cos(next_angles[i]) * p.dt, p.width)
+        pos[i, 2] = mod(pos[i, 2] + p.speed * sin(next_angles[i]) * p.dt, p.height)
+    end
+    sim.steps += 1
+    return sim
+end
+
 @testset "Vicsek params validation" begin
     @test_throws ArgumentError VicsekParams(n=0)
     @test_throws ArgumentError VicsekParams(width=0.0)
     @test_throws ArgumentError VicsekParams(noise=-0.1)
     @test_throws ArgumentError VicsekParams(noise=NaN)
     @test_throws ArgumentError VicsekSim(seed=-1)
+end
+
+@testset "cell-list step matches all-pairs reference" begin
+    for radius in (0.2, 2.5, 100.0)
+        p = VicsekParams(n=37, width=13.0, height=7.0, radius=radius, noise=0.7)
+        cell_sim = VicsekSim(p; seed=42)
+        reference_sim = VicsekSim(p; seed=42)
+        for _ in 1:8
+            step!(cell_sim)
+            brute_force_step!(reference_sim)
+            @test cell_sim.positions == reference_sim.positions
+            @test cell_sim.angles == reference_sim.angles
+        end
+    end
 end
 
 @testset "seed reproduces trajectory" begin

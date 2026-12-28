@@ -50,15 +50,40 @@ end
 # Shortest displacement on a torus of length L (mirrors the Python model).
 wrap_delta(d, L) = mod(d + L / 2, L) - L / 2
 
+function cell_axis_count(length, radius, max_cells)
+    ratio = length / radius
+    !isfinite(ratio) || ratio >= max_cells ? max_cells : max(1, floor(Int, ratio))
+end
+
 function step!(sim::VicsekSim)
     p = sim.params
     pos, ang = sim.positions, sim.angles
     r2 = p.radius^2
+    max_cells = max(1, ceil(Int, sqrt(p.n)))
+    nx = cell_axis_count(p.width, p.radius, max_cells)
+    ny = cell_axis_count(p.height, p.radius, max_cells)
+    cell_width, cell_height = p.width / nx, p.height / ny
+    cells = [Int[] for _ in 1:(nx * ny)]
+    for j in 1:p.n
+        cx = mod(floor(Int, pos[j, 1] / cell_width), nx)
+        cy = mod(floor(Int, pos[j, 2] / cell_height), ny)
+        push!(cells[cx + nx * cy + 1], j)
+    end
+
     new_angles = similar(ang)
     for i in 1:p.n
         xi, yi = pos[i, 1], pos[i, 2]
         s = c = 0.0
-        for j in 1:p.n
+        cx = mod(floor(Int, xi / cell_width), nx)
+        cy = mod(floor(Int, yi / cell_height), ny)
+        xcells = unique!(sort!([mod(cx + offset, nx) for offset in -1:1]))
+        ycells = unique!(sort!([mod(cy + offset, ny) for offset in -1:1]))
+        candidates = Int[]
+        for cell_y in ycells, cell_x in xcells
+            append!(candidates, cells[cell_x + nx * cell_y + 1])
+        end
+        sort!(unique!(candidates))
+        for j in candidates
             dx = wrap_delta(pos[j, 1] - xi, p.width)
             dy = wrap_delta(pos[j, 2] - yi, p.height)
             if dx * dx + dy * dy <= r2
