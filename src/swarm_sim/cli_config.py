@@ -46,6 +46,10 @@ def load_experiment_params(path: Path | str, params_cls: type[T], label: str) ->
         )
     except ValueError as error:
         raise SystemExit(f"invalid JSON in config {path}: {error}") from error
+    if not isinstance(data, dict):
+        raise SystemExit(
+            f"invalid {label} config {path}: top-level JSON value must be an object"
+        )
     try:
         return params_cls(**data)
     except (OverflowError, TypeError, ValueError) as error:

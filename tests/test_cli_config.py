@@ -62,3 +62,15 @@ def test_load_experiment_params_rejects_nonstandard_json_constants(
 
     with pytest.raises(SystemExit, match=f"invalid JSON.*{constant}"):
         load_experiment_params(config, BoidsParams, "boids")
+
+
+@pytest.mark.parametrize("text", ["[]", "null", "5", "true", '"boids"'])
+def test_load_experiment_params_rejects_non_object_top_level_json(tmp_path, text):
+    config = tmp_path / "non-object-config.json"
+    config.write_text(text, encoding="utf-8")
+
+    with pytest.raises(
+        SystemExit,
+        match="top-level JSON value must be an object",
+    ):
+        load_experiment_params(config, BoidsParams, "boids")
