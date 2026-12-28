@@ -56,6 +56,23 @@ def test_waypoint_sweep_rejects_invalid_seed_lists_before_loading_config(
         module.main()
 
 
+def test_waypoint_sweep_rejects_duplicate_seeds_before_loading_config(monkeypatch):
+    monkeypatch.setattr(
+        module,
+        "parse_args",
+        lambda: Namespace(
+            seeds="0,2,0",
+            steps=1,
+            config=Path("missing.json"),
+            n=None,
+            output=Path("unused"),
+        ),
+    )
+
+    with pytest.raises(SystemExit, match="--seeds must not contain duplicates"):
+        module.main()
+
+
 @pytest.mark.parametrize(
     ("steps", "n", "message"),
     [
