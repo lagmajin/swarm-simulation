@@ -12,6 +12,7 @@ include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_null_spread_bootstra
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_phi_adjusted_size_gap.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_time_slopes.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_gap_persistence.jl"))
+include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_positive_gap_persistence.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "experiment_vicsek_neural_surrogate.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_order_runs.jl"))
 include(joinpath(@__DIR__, "..", "scripts", "analyze_vicsek_spatial_density.jl"))
@@ -308,4 +309,17 @@ end
     @test result.replicates==300
     @test_throws ArgumentError VicsekGapPersistence.paired_persistence_difference(
         target,reference[1:2];replicates=20)
+end
+
+@testset "Vicsek positive-gap persistence fraction" begin
+    @test VicsekPositiveGapPersistence.positive_gap_fraction([-1.0,0.2,0.0,0.4]) == 0.5
+    @test_throws ArgumentError VicsekPositiveGapPersistence.positive_gap_fraction(Float64[])
+    @test_throws ArgumentError VicsekPositiveGapPersistence.positive_gap_fraction([0.1,NaN])
+    target=[[0.1,0.2,-0.1],[0.2,0.3,0.4],[-0.1,0.0,0.2]]
+    reference=[[0.1,-0.2,-0.3],[0.1,0.2,0.3],[-0.2,-0.1,0.2]]
+    result=VicsekPositiveGapPersistence.paired_positive_fraction_difference(
+        target,reference;replicates=300,seed=41)
+    @test isfinite(result.mean_difference)
+    @test result.lower<=result.mean_difference<=result.upper
+    @test result.replicates==300
 end

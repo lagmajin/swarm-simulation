@@ -893,6 +893,10 @@ linear Φ調整後も8r contrastは両weightingで正側。短〜中scaleはunwe
 
 従ってこの10 seed・7時点の延長観測でも、gap persistenceがサイズで異なるという明瞭な証拠は得られなかった。7点lag-1推定はなお粗く、これは「同じ持続性」の証明ではなく、seed数と時系列長を増やす必要があるという探索的結果。
 
+同じ系列を「各時点でgap>0だった割合」でも要約すると、1r/2rは両統計量で全サイズ10 seedが7/7 positive、4rもweightedは全て7/7で、明確なceiling effectとなった。8r unweightedではN=300が平均0.657、N=600が0.757（差 +0.100 [−0.043, +0.243]）、N=1200が0.943（差 +0.286 [+0.143, +0.429]）、N=2400が0.986（差 +0.329 [+0.200, +0.457]）。一方8r weightedもN=300の0.957に対し各大サイズは1.000で、差は+0.043 [0.000, 0.086]に留まる。
+
+このsign-persistenceはlag相関より単純だが、全positive系列ではseed bootstrap区間が[0,0]に退化する。したがって1r/2rのゼロ差を精密推定と見なさず、8r unweightedで正gapのsnapshot割合が増える傾向も10 seed・7時点の記述的結果に限る。連続positive-runの強さやnull差の大きさそのものを置き換える指標ではない。
+
 ### noise 1.75の20-seed統合bootstrap（seed 260–279）
 
 2つの独立10-seedバッチを統合し、N=300との差をpaired bootstrap 20,000回で更新:
