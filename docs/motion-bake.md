@@ -174,6 +174,17 @@ cacheも589,824 bytes（3 frames）で一定。`performance.memory`のround end�
 2.001 ms、平均36.39 reads/s。preview Worker errorなし。test用localhost pageのfavicon 404は1件。
 これは同一CSV・同一SSD・単一sessionの3反復で、長期間の製品運用やHDDの結果を保証しない。
 
+### Google Drive mountの書込可否probe
+
+別媒体候補のG:（Google Drive mount）は論理disk情報で15 GB total、約254 MB freeと報告された。
+ただし実測用の4K/200-frame bakeはCSV本体を作れず、0-byte `.partial`だけが残った。
+同じ専用test directoryでの小さなwrite/read probeもWindowsから「There is not enough space on the disk」
+で失敗したため、Drive mountをread/write可能なbenchmark媒体とは確認できなかった。
+これは保存容量表示と書込API結果が一致しない状態で、Google Driveのremote容量・同期状態・file-system
+制約のどれかはこの環境から判別できない。途中ファイルとtest directoryは削除し、CSV uploadや
+scrub/playback測定は行っていない。使用可能な別媒体としてはユーザー側でG:の書込可能状態を
+回復するか、別の低速媒体を接続する必要がある。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
