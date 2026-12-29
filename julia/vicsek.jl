@@ -34,6 +34,7 @@ mutable struct VicsekSim
     rng::MersenneTwister
     positions::Matrix{Float64}  # (n, 2)
     angles::Vector{Float64}
+    waypoint_index::Vector{Int}
     steps::Int
 end
 
@@ -43,7 +44,7 @@ function VicsekSim(params::VicsekParams=VicsekParams(); seed::Union{Nothing,Inte
     rng = MersenneTwister(seed === nothing ? rand(UInt32) : Int(seed))
     sim = VicsekSim(params, rng,
                     params.n .* rand(rng, params.n, 2) .* [params.width params.height],
-                    2π .* rand(rng, params.n), 0)
+                    2π .* rand(rng, params.n), ones(Int,params.n), 0)
     return sim
 end
 
@@ -59,7 +60,9 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                region=nothing, region_turn_rate=0.0,
                flow_center=nothing, flow_turn_rate=0.0, flow_radius=Inf,
                obstacle=nothing, obstacle_radius=nothing, obstacle_margin=0.0,
-               obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing)
+               obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing,
+               waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
+               waypoint_loop=false)
     p = sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -75,6 +78,17 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
         throw(ArgumentError("region must be ((xmin,xmax),(ymin,ymax)) inside the domain"))
     region_turn_rate==0 || region!==nothing ||
         throw(ArgumentError("positive region_turn_rate requires a region"))
+    isfinite(waypoint_turn_rate) && waypoint_turn_rate>=0 ||
+        throw(ArgumentError("waypoint_turn_rate must be finite and non-negative"))
+    waypoints===nothing || (length(waypoints)>=1 &&
+        all(w->length(w)==2 && all(isfinite,w),waypoints)) ||
+        throw(ArgumentError("waypoints must be a non-empty list of finite 2D points"))
+    waypoint_turn_rate==0 || waypoints!==nothing ||
+        throw(ArgumentError("positive waypoint_turn_rate requires waypoints"))
+    (waypoint_radius isa Real && isfinite(waypoint_radius) && waypoint_radius>0) ||
+        throw(ArgumentError("waypoint_radius must be finite and positive"))
+    waypoint_loop isa Bool ||
+        throw(ArgumentError("waypoint_loop must be true or false"))
     isfinite(flow_turn_rate) && flow_turn_rate>=0 ||
         throw(ArgumentError("flow_turn_rate must be finite and non-negative"))
     flow_center===nothing || (length(flow_center)==2 && all(isfinite,flow_center)) ||
@@ -150,6 +164,22 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                 desired=atan(dy,dx)
                 correction=wrap_delta(desired-new_angles[i],2π)
                 new_angles[i]+=clamp(correction,-turn_rate*p.dt,turn_rate*p.dt)
+            end
+        end
+        if waypoints!==nothing && waypoint_turn_rate>0
+            index=sim.waypoint_index[i]
+            point=waypoints[index]
+            if hypot(wrap_delta(point[1]-xi,p.width),wrap_delta(point[2]-yi,p.height))<=waypoint_radius
+                index=index<length(waypoints) ? index+1 : (waypoint_loop ? 1 : index)
+                sim.waypoint_index[i]=index
+                point=waypoints[index]
+            end
+            dx=wrap_delta(point[1]-xi,p.width); dy=wrap_delta(point[2]-yi,p.height)
+            if hypot(dx,dy)>eps(Float64)
+                desired=atan(dy,dx)
+                correction=wrap_delta(desired-new_angles[i],2π)
+                limit=waypoint_turn_rate*p.dt
+                new_angles[i]+=clamp(correction,-limit,limit)
             end
         end
         if flow_center!==nothing && flow_turn_rate>0

@@ -35,6 +35,7 @@ mutable struct Vicsek3DSim
     rng::MersenneTwister
     positions::Matrix{Float64}  # columns are x, y, z
     directions::Matrix{Float64} # unit vectors
+    waypoint_index::Vector{Int}
     steps::Int
 end
 
@@ -58,7 +59,7 @@ function Vicsek3DSim(params::Vicsek3DParams=Vicsek3DParams();
     dims=[params.width,params.height,params.depth]
     positions=rand(rng,params.n,3) .* permutedims(dims)
     return Vicsek3DSim(params,rng,positions,
-                       random_unit_directions(rng,params.n),0)
+                       random_unit_directions(rng,params.n),ones(Int,params.n),0)
 end
 
 wrap_delta(d,L)=mod(d+L/2,L)-L/2
@@ -84,7 +85,9 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                region=nothing, region_turn_rate=0.0,
                flow_center=nothing, flow_turn_rate=0.0, flow_radius=Inf,
                obstacle=nothing, obstacle_radius=nothing, obstacle_margin=0.0,
-               obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing)
+               obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing,
+               waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
+               waypoint_loop=false)
     p=sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -100,6 +103,17 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
         throw(ArgumentError("region must be ((xmin,xmax),(ymin,ymax),(zmin,zmax)) inside the domain"))
     region_turn_rate==0 || region!==nothing ||
         throw(ArgumentError("positive region_turn_rate requires a region"))
+    isfinite(waypoint_turn_rate) && waypoint_turn_rate>=0 ||
+        throw(ArgumentError("waypoint_turn_rate must be finite and non-negative"))
+    waypoints===nothing || (length(waypoints)>=1 &&
+        all(w->length(w)==3 && all(isfinite,w),waypoints)) ||
+        throw(ArgumentError("waypoints must be a non-empty list of finite 3D points"))
+    waypoint_turn_rate==0 || waypoints!==nothing ||
+        throw(ArgumentError("positive waypoint_turn_rate requires waypoints"))
+    (waypoint_radius isa Real && isfinite(waypoint_radius) && waypoint_radius>0) ||
+        throw(ArgumentError("waypoint_radius must be finite and positive"))
+    waypoint_loop isa Bool ||
+        throw(ArgumentError("waypoint_loop must be true or false"))
     isfinite(flow_turn_rate) && flow_turn_rate>=0 ||
         throw(ArgumentError("flow_turn_rate must be finite and non-negative"))
     flow_center===nothing || (length(flow_center)==3 && all(isfinite,flow_center)) ||
@@ -192,6 +206,18 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
             dist=hypot(delta...)
             dist>eps(Float64) ?
                 _steer_toward([vx,vy,vz],delta./dist,rate*p.dt) : [vx,vy,vz]
+        end
+        if waypoints!==nothing && waypoint_turn_rate>0
+            index=sim.waypoint_index[i]
+            point=waypoints[index]
+            delta=[wrap_delta(point[1]-xi,p.width),wrap_delta(point[2]-yi,p.height),
+                   wrap_delta(point[3]-zi,p.depth)]
+            if hypot(delta...)<=waypoint_radius
+                index=index<length(waypoints) ? index+1 : (waypoint_loop ? 1 : index)
+                sim.waypoint_index[i]=index
+                point=waypoints[index]
+            end
+            vx,vy,vz=steer_to(point,waypoint_turn_rate)
         end
         if target!==nothing && turn_rate>0
             vx,vy,vz=steer_to(target,turn_rate)

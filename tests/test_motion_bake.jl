@@ -59,6 +59,13 @@ end
     @test_throws ArgumentError render(obstacle_x=50.0)
     @test_throws ArgumentError render(obstacle_radius=10.0)
     @test_throws ArgumentError render(;obstacle_kw...,obstacle_radius=0.0)
+    waypoint_kw=(waypoints=[(50.0,50.0),(60.0,50.0)],waypoint_turn_rate=2.0,
+                 waypoint_radius=6.0,waypoint_loop=true)
+    @test render(;seed=17,waypoint_kw...)==render(;seed=17,waypoint_kw...)
+    @test render(;seed=17,waypoint_kw...)!=render(seed=17)
+    @test_throws ArgumentError render(waypoint_turn_rate=1.0)
+    @test_throws ArgumentError render(;waypoint_kw...,waypoint_radius=0.0)
+    @test_throws ArgumentError render(;waypoint_kw...,waypoint_loop=1)
 end
 
 @testset "True 3D point bake" begin
@@ -141,6 +148,28 @@ end
     model.step!(steer;obstacles=[(50.0,50.0,50.0),(80.0,50.0,50.0)],
         obstacle_radii=[10.0,10.0],obstacle_turn_rate=0.0)
     @test steer.positions[1,:]≈[70.0,50.0,50.0]
+
+    steer.positions[1,:]=[50.0,50.0,50.0]
+    steer.directions[1,:]=[0.0,0.0,1.0]
+    steer.waypoint_index[1]=1
+    model.step!(steer;waypoints=[(50.0,50.0,55.0),(60.0,50.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=6.0)
+    @test steer.waypoint_index[1]==2
+    @test steer.directions[1,:]≈[1.0,0.0,0.0] atol=1e-12
+    steer.positions[1,:]=[60.0,50.0,50.0]
+    steer.directions[1,:]=[1.0,0.0,0.0]
+    steer.waypoint_index[1]=2
+    model.step!(steer;waypoints=[(50.0,50.0,50.0),(60.0,50.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0,waypoint_loop=true)
+    @test steer.waypoint_index[1]==1
+    @test steer.directions[1,:]≈[-1.0,0.0,0.0] atol=1e-12
+    steer.positions[1,:]=[60.0,50.0,50.0]
+    steer.directions[1,:]=[1.0,0.0,0.0]
+    steer.waypoint_index[1]=2
+    model.step!(steer;waypoints=[(50.0,50.0,50.0),(60.0,50.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0,waypoint_loop=false)
+    @test steer.waypoint_index[1]==2
+    @test steer.directions[1,:]≈[1.0,0.0,0.0] atol=1e-12
 end
 
 @testset "Target steering geometry" begin
@@ -204,4 +233,27 @@ end
     @test_throws ArgumentError model.step!(sim;
         obstacle=(50.0,50.0),obstacle_radius=10.0,
         obstacles=[(50.0,50.0)],obstacle_radii=[10.0])
+
+    sim.positions[1,:]=[50.0,50.0]
+    sim.angles[1]=π/2
+    sim.waypoint_index[1]=1
+    model.step!(sim;waypoints=[(50.0,55.0),(60.0,50.0)],waypoint_turn_rate=100.0,
+        waypoint_radius=6.0)
+    @test sim.waypoint_index[1]==2
+    @test sim.angles[1]≈0.0 atol=1e-12
+    sim.positions[1,:]=[60.0,50.0]
+    sim.angles[1]=0.0
+    sim.waypoint_index[1]=2
+    model.step!(sim;waypoints=[(50.0,50.0),(60.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0,waypoint_loop=true)
+    @test sim.waypoint_index[1]==1
+    @test abs(abs(sim.angles[1])-π)<1e-12
+    sim.positions[1,:]=[60.0,50.0]
+    sim.angles[1]=0.0
+    sim.waypoint_index[1]=2
+    model.step!(sim;waypoints=[(50.0,50.0),(60.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0,waypoint_loop=false)
+    @test sim.waypoint_index[1]==2
+    @test sim.angles[1]≈0.0 atol=1e-12
+    @test_throws ArgumentError model.step!(sim;waypoint_turn_rate=1.0)
 end
