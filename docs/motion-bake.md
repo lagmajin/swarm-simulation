@@ -274,6 +274,42 @@ V:側のサイクル中にJavaScript実行エラーは発生せず（先行す�
 これはX: NVMeとV: SATAの単一Chrome sessionでの短い比較に限り、媒体一般の性能差を結論づけない。
 V:試験CSVと一時HTTP serverは試験後に削除した。
 
+### 再利用可能なpreview benchmark runner
+
+`docs/preview-benchmark.js`を追加。通常のpreview UIはrunnerを読み込まない。
+CSVを読み込んだidle状態でDevTools consoleから次のloaderを一度実行し、続けてbenchmarkを呼ぶ:
+
+```js
+await new Promise((resolve, reject) => {
+  const script = document.createElement("script");
+  script.src = "./preview-benchmark.js";
+  script.onload = resolve;
+  script.onerror = reject;
+  document.head.append(script);
+});
+await window.runPreviewBenchmark({
+  cycles: 10,
+  durationMs: 1000,
+  patterns: ["reverse", "forward", "pingpong"],
+  workerDelayMs: 0
+})
+```
+
+runnerはrequestAnimationFrameごとにslider inputを送り、scrub drain後に毎回全長再生する。
+返り値はper-cycle input/drain/playback時間、target到達、pending/queue peak、rAF間隔、
+heap-used samplesと最終cache/request stateを含む。`workerDelayMs`は任意のsynthetic stress knobで、
+0ならWorkerを遅らせない。推定実行時間が5分を超える設定は拒否する。CSVや結果ファイルを自動生成・
+保持せず、外部benchmark依存も追加しない。
+比較時は同じCSV・browser・window foreground状態で実行し、合成遅延を使った結果と実媒体の観測を
+混同しない。
+
+Runner smoke testは128-agent / 12-frame CSVで実行。3 cycles、200 ms scrub、reverse/forward/pingpong、
+80 ms synthetic frame delayで、各scrub targetは0/11/0に到達、scrub pending peak 1・queue peak 1、
+各再生はframe 11へ到達し、最終pending/request map 0・queue null・draining false。
+delayありplaybackのpending peakは2（通常frame request + prefetch）を返すことも確認。
+delayなしreverse 1-cycleでもframe 0→全長再生frame 11、pending peak 1、console errorなし。
+`node --check docs/preview-benchmark.js`と`git diff --check`は成功。smoke CSVは削除済み。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
