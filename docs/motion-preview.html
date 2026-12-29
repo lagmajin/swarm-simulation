@@ -29,7 +29,7 @@ let frameIndex=null, agents=0, bounds=[], currentFrame=null, currentIndex=0;
 let frameCache=new Map(), pendingFrames=new Map(), requestByFrame=new Map();
 let running=false, start=0, base=0, parseWorker=null, parseWorkerUrl=null;
 let cancelScan=null, loadGeneration=0, requestSerial=0, displayGeneration=0;
-let displayPending=false;
+let displayPending=false, queuedScrubFrame=null, drainingScrub=false;
 const workerSource=`
 "use strict";
 let sourceFile=null,agentCount=0,idSlots=new Map();
@@ -144,6 +144,7 @@ function cancelActiveParse(){
   if(cancelScan){cancelScan();cancelScan=null;}
   if(parseWorker){parseWorker.terminate();parseWorker=null;}
   if(parseWorkerUrl){URL.revokeObjectURL(parseWorkerUrl);parseWorkerUrl=null;}
+  queuedScrubFrame=null;
   for(const request of pendingFrames.values())request.reject(Error("読み込みを中止しました"));
   pendingFrames.clear();requestByFrame.clear();frameCache.clear();
 }
@@ -200,18 +201,39 @@ function requestFrame(index){
 function prefetchFrame(index){
   if(frameIndex&&index>=0&&index<frameIndex.length/3)requestFrame(index).catch(()=>{});
 }
-async function showFrame(index){
+async function showFrame(index,prefetch=true,updateSlider=true){
   const generation=++displayGeneration;displayPending=true;
   status.textContent=`frame ${index} · 読み込み中…`;
   try{
     const frame=await requestFrame(index);
     if(generation!==displayGeneration)return;
-    currentFrame=frame;currentIndex=index;slider.value=index;draw();prefetchFrame(index+1);
+    currentFrame=frame;currentIndex=index;
+    if(updateSlider)slider.value=index;
+    draw();
+    if(prefetch)prefetchFrame(index+1);
   }catch(error){
     if(generation===displayGeneration)status.textContent=error.message;
   }finally{
     if(generation===displayGeneration)displayPending=false;
   }
+}
+function queueScrubFrame(index){
+  stop();
+  if(!frameIndex)return;
+  queuedScrubFrame=index;
+  if(drainingScrub)return;
+  drainingScrub=true;
+  void (async()=>{
+    try{
+      while(frameIndex&&queuedScrubFrame!==null){
+        const target=queuedScrubFrame;queuedScrubFrame=null;
+        if(target!==currentIndex)await showFrame(target,false,false);
+      }
+    }finally{
+      drainingScrub=false;
+      if(frameIndex&&queuedScrubFrame!==null)queueScrubFrame(queuedScrubFrame);
+    }
+  })();
 }
 function draw(){
   const w=canvas.width=canvas.clientWidth*devicePixelRatio;
@@ -250,12 +272,13 @@ file.onchange=async()=>{
 };
 play.onclick=async()=>{
   if(running){stop();return;}
+  queuedScrubFrame=null;
   if(!frameIndex||!currentFrame)return;
   if(currentIndex===frameIndex.length/3-1)await showFrame(0);
   if(!currentFrame)return;
   base=currentFrame.time;start=performance.now();running=true;play.textContent="停止";
 };
-slider.oninput=()=>{stop();showFrame(Number(slider.value));};plane.onchange=draw;
+slider.oninput=()=>queueScrubFrame(Number(slider.value));plane.onchange=draw;
 window.addEventListener("resize",draw);
 function tick(now){
   if(running&&frameIndex){

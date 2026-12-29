@@ -187,6 +187,23 @@ probeを試したが、1箇所は同じdisk-full、2箇所はdirectory create時
 行っていない。使用可能な別媒体としてはユーザー側でG:の書込可能状態を回復するか、別の低速媒体を
 接続する必要がある。
 
+### 連続scrub request coalescing
+
+既存slider handlerは各`input`ごとに`showFrame()`を呼び、`pendingFrames`に別indexのrequestを
+そのまま積んでいた。4K 3D・120 framesの測定CSV（66,958,574 bytes）で、Workerへのframe
+postMessageをtest-onlyに500 ms遅らせ、3秒/180 inputを送ったところ、pending peak 21、
+scrub終了後のdrainに1.02秒かかった。これは実媒体遅延ではなく、dispatch delayを注入した
+stress条件。
+
+slider操作をsingle-flightにして、読込中は最新target indexだけを保持し、次の読込完了後に
+そのtargetへ進むよう変更。manual scrub中は先読みを止め、initial draw/playbackのprefetchは維持。
+同条件の再試験は181 input（最後にframe 119を明示）でpending peak 1、latest-target slotは1、
+drain 640 ms、frame 119表示、pending 0。通常playbackは4.987秒でframe 119まで完走し、
+最大rAF 16.8 ms、pending peak 1。ArrayBuffer backing store 592,704 bytes
+（120-frame index 2,880 + 3-frame cache 589,824）で一致、console errorなし。
+これで長時間scrub時の未処理request蓄積を防ぐが、単一の極端に遅いframe read中は最新target表示も
+そのread完了まで待つ。CSV・stress delayは削除し、delay injectionは製品コードに含めない。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
