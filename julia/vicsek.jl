@@ -292,8 +292,9 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                         next_speed=waypoint_speeds===nothing ? p.speed : waypoint_speeds[next_index]
                         current_speed=waypoint_speeds===nothing ? p.speed : waypoint_speeds[index]
                         waypoint_step_speeds[i]=(1-progress)*current_speed+progress*next_speed
+                        heading_progress=0.25*progress
                         desired_delta=_blend_waypoint_direction(
-                            desired_delta,outgoing./outgoing_length,progress)
+                            desired_delta,outgoing./outgoing_length,heading_progress)
                     end
                 end
                 if distance>eps(Float64)

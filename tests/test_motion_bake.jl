@@ -282,7 +282,7 @@ end
     eased3d.directions[1,:]=[1.0,0.0,0.0]
     smooth_progress=0.55^2*(3-2*0.55)
     speed3d=2.0+(6.0-2.0)*smooth_progress
-    heading3d=[cos(0.5π*smooth_progress),sin(0.5π*smooth_progress),0.0]
+    heading3d=[cos(0.125π*smooth_progress),sin(0.125π*smooth_progress),0.0]
     model.step!(eased3d;waypoints=[(50.0,50.0,50.0),(50.0,60.0,50.0)],
         waypoint_turn_rate=100.0,waypoint_radius=0.1,waypoint_speeds=[2.0,6.0],
         waypoint_transition_distance=2.0,waypoint_easing=:smoothstep)
@@ -420,7 +420,7 @@ end
     linear_progress=0.55
     smooth_progress_2d=linear_progress^2*(3-2linear_progress)
     speed_linear=2.0+(6.0-2.0)*linear_progress
-    heading_linear=[cos(0.5π*linear_progress),-sin(0.5π*linear_progress)]
+    heading_linear=[cos(0.125π*linear_progress),-sin(0.125π*linear_progress)]
     model.step!(eased;waypoints=[(50.0,50.0),(50.0,40.0)],
         waypoint_turn_rate=100.0,waypoint_radius=0.1,waypoint_speeds=[2.0,6.0],
         waypoint_transition_distance=2.0,waypoint_easing=:linear)
@@ -435,7 +435,7 @@ end
         waypoint_turn_rate=100.0,waypoint_radius=0.1,waypoint_speeds=[2.0,6.0],
         waypoint_transition_distance=2.0,waypoint_easing=:smoothstep)
     @test [cos(eased_smooth.angles[1]),sin(eased_smooth.angles[1])]≈
-          [cos(0.5π*smooth_progress_2d),-sin(0.5π*smooth_progress_2d)]
+          [cos(0.125π*smooth_progress_2d),-sin(0.125π*smooth_progress_2d)]
     @test eased_smooth.positions[1,1]≈49.0+0.1*(2.0+4.0*smooth_progress_2d)*
           cos(eased_smooth.angles[1])
     opposite2d=model._blend_waypoint_direction([1.0,0.0],[-1.0,0.0],0.5)

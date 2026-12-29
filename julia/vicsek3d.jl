@@ -349,8 +349,9 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                         next_speed=waypoint_speeds===nothing ? p.speed : waypoint_speeds[next_index]
                         current_speed=waypoint_speeds===nothing ? p.speed : waypoint_speeds[index]
                         waypoint_step_speeds[i]=(1-progress)*current_speed+progress*next_speed
+                        heading_progress=0.25*progress
                         desired=_blend_waypoint_direction(
-                            desired,outgoing./outgoing_length,progress)
+                            desired,outgoing./outgoing_length,heading_progress)
                     end
                 end
                 vx,vy,vz=distance>eps(Float64) ?
