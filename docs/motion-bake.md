@@ -350,6 +350,23 @@ heap trendの判別に使えなかった。従ってseparate-profile runではre
 heap値を精密なメモリ比較として扱わない。Chrome未導入のためEdge Chromiumを代替使用した結果であり、
 Google Chrome固有の挙動を確認したものではない。profile、server、CSVは試験後に破棄した。
 
+### 独立profileでのmalformed CSV recovery
+
+Chromeは再確認でもPATH・標準install path・App Pathsに見つからなかったため、Edge 159の新規profileを
+3つ使い、異なるmalformed CSVを先にloadした後で4K valid CSVへ復帰する試験を実施。invalid caseは
+wrong header（56 bytes）、frame gap（89 bytes）、NaN coordinate（66 bytes）。それぞれ30–32 msで
+期待したvalidation statusになり、Worker null、frame indexなし、pending/request map 0、queue null、
+draining falseを確認。
+
+各profileでvalid 4K 3D CSV（4096 agents / 120 frames / 66,886,374 bytes）へ置換すると
+603–644 msでframe 0まで再index。続くforward scrub / playbackは全sessionでframe 119に到達し、
+playback 4,980.5–4,983.3 ms、pending peak 1、終了時request state 0。CDP明示GC後のusedSizeは
+3 sessionすべて673,360 bytes、backingStorageSizeは616,881 bytes。runner終了時cache 3 frames /
+589,824 bytes、Worker alive、CDP exception / console errorなし。invalid dataからの復帰後にも
+stale indexやrequestの残留を観測しなかった。headless Edgeの`performance.memory`は10,000,000 bytes固定。
+これは検証した3種類の入力形式エラーに限り、任意のI/O障害やGoogle Chrome固有挙動は含まない。
+test CSVとprofileは削除した。
+
 ### 3つの独立profileでのmulti-session再現
 
 さらに新規user-data-dirのEdge processを3つ順番に起動し、各processで実ファイルinputから同一の
