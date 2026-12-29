@@ -481,6 +481,18 @@ frame indexなし、pending/request 0、queue null、draining/running false、co
 cache 3 frames。CDP exception / console errorなし。これはheadless Edgeのclear-change eventによる検証で、
 file chooserのOS固有動作やChrome固有挙動は対象外。test CSVとprofileは削除した。
 
+### 最小frame-countのpreview boundary
+
+Edge 159の独立profileを3つ用意し、128-agent CSVの1 / 2 / 6 framesを各profileでload。
+1-frame入力はslider max 0・slider enabled・Play disabledでframe 0を保持し、誤clickでも再生状態へ入らない。
+2-frameと6-frame入力はPlay enabled、slider maxは1 / 5。playbackはそれぞれframe 1まで50.2 ms、
+frame 5まで216.6 msで完了した。
+
+全caseで終了時pending/request map 0、queue null、draining/running false、Worker alive、
+CDP exception / console errorなし。2-frame cacheは2 frames / 12,288 bytes、6-frame cacheは3 frames /
+18,432 bytes。これは1-frame disable境界と短尺playbackのheadless Edge検証で、Chrome固有挙動は対象外。
+CSVとprofileは試験後に削除した。
+
 ### Pending frame中のplayback stop / restart
 
 3つの新規Edge profileで4K 3D・120-frame CSV（66,942,270 bytes、4096 agents）をload。
