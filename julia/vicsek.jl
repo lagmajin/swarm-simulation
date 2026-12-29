@@ -56,7 +56,8 @@ function cell_axis_count(length, radius, max_cells)
 end
 
 function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
-               region=nothing, region_turn_rate=0.0)
+               region=nothing, region_turn_rate=0.0,
+               flow_center=nothing, flow_turn_rate=0.0, flow_radius=Inf)
     p = sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -72,6 +73,14 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
         throw(ArgumentError("region must be ((xmin,xmax),(ymin,ymax)) inside the domain"))
     region_turn_rate==0 || region!==nothing ||
         throw(ArgumentError("positive region_turn_rate requires a region"))
+    isfinite(flow_turn_rate) && flow_turn_rate>=0 ||
+        throw(ArgumentError("flow_turn_rate must be finite and non-negative"))
+    flow_center===nothing || (length(flow_center)==2 && all(isfinite,flow_center)) ||
+        throw(ArgumentError("flow_center must contain two finite coordinates"))
+    flow_turn_rate==0 || flow_center!==nothing ||
+        throw(ArgumentError("positive flow_turn_rate requires a flow_center"))
+    (flow_radius===Inf || (flow_radius isa Real && isfinite(flow_radius) && flow_radius>0)) ||
+        throw(ArgumentError("flow_radius must be positive, finite, or Inf"))
     pos, ang = sim.positions, sim.angles
     r2 = p.radius^2
     max_cells = max(1, ceil(Int, sqrt(p.n)))
@@ -114,6 +123,17 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                 desired=atan(dy,dx)
                 correction=wrap_delta(desired-new_angles[i],2π)
                 new_angles[i]+=clamp(correction,-turn_rate*p.dt,turn_rate*p.dt)
+            end
+        end
+        if flow_center!==nothing && flow_turn_rate>0
+            dx=wrap_delta(xi-flow_center[1],p.width)
+            dy=wrap_delta(yi-flow_center[2],p.height)
+            radial=hypot(dx,dy)
+            if radial>eps(Float64) && radial<=flow_radius
+                desired=atan(dx,-dy)
+                correction=wrap_delta(desired-new_angles[i],2π)
+                limit=flow_turn_rate*p.dt
+                new_angles[i]+=clamp(correction,-limit,limit)
             end
         end
         if region!==nothing && region_turn_rate>0 &&

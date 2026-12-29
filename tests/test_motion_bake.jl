@@ -47,6 +47,12 @@ end
     @test_throws ArgumentError render(region_xmin=40.0)
     @test_throws ArgumentError render(region_turn_rate=1.0)
     @test_throws ArgumentError render(;region_kw...,region_xmax=140.0)
+    flow_kw=(flow_x=50.0,flow_y=50.0,flow_turn_rate=2.0,flow_radius=30.0)
+    @test render(;seed=17,flow_kw...)==render(;seed=17,flow_kw...)
+    @test render(;seed=17,flow_kw...)!=render(seed=17)
+    @test_throws ArgumentError render(flow_x=50.0)
+    @test_throws ArgumentError render(flow_turn_rate=1.0)
+    @test_throws ArgumentError render(;flow_kw...,flow_radius=0.0)
 end
 
 @testset "True 3D point bake" begin
@@ -106,6 +112,15 @@ end
     @test_throws ArgumentError model.step!(steer;region_turn_rate=1.0)
     @test_throws ArgumentError model.step!(steer;
         region=((40.0,140.0),(40.0,60.0),(40.0,60.0)),region_turn_rate=1.0)
+
+    steer.positions[1,:]=[60.0,50.0,50.0]
+    steer.directions[1,:]=[1.0,0.0,0.0]
+    model.step!(steer;flow_center=(50.0,50.0,50.0),flow_turn_rate=100.0,flow_radius=20.0)
+    @test steer.directions[1,:]≈[0.0,1.0,0.0] atol=1e-12
+
+    steer.directions[1,:]=[1.0,0.0,0.0]
+    model.step!(steer;flow_center=(50.0,50.0,50.0),flow_turn_rate=100.0,flow_radius=5.0)
+    @test steer.directions[1,:]≈[1.0,0.0,0.0] atol=1e-12
 end
 
 @testset "Target steering geometry" begin
@@ -134,4 +149,15 @@ end
     @test sim.angles[1]≈π/2-0.1
     @test sim.positions[1,1]==40.0
     @test_throws ArgumentError model.step!(sim;region_turn_rate=1.0)
+
+    sim.positions[1,:]=[60.0,50.0]
+    sim.angles[1]=0.0
+    model.step!(sim;flow_center=(50.0,50.0),flow_turn_rate=100.0,flow_radius=20.0)
+    @test sim.angles[1]≈π/2 atol=1e-12
+
+    sim.positions[1,:]=[90.0,50.0]
+    sim.angles[1]=0.0
+    model.step!(sim;flow_center=(50.0,50.0),flow_turn_rate=100.0,flow_radius=20.0)
+    @test sim.angles[1]≈0.0 atol=1e-12
+    @test_throws ArgumentError model.step!(sim;flow_turn_rate=1.0)
 end

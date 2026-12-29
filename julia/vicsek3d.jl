@@ -81,7 +81,8 @@ function _steer_toward(current,desired,maximum_turn)
 end
 
 function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
-               region=nothing, region_turn_rate=0.0)
+               region=nothing, region_turn_rate=0.0,
+               flow_center=nothing, flow_turn_rate=0.0, flow_radius=Inf)
     p=sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -97,6 +98,14 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
         throw(ArgumentError("region must be ((xmin,xmax),(ymin,ymax),(zmin,zmax)) inside the domain"))
     region_turn_rate==0 || region!==nothing ||
         throw(ArgumentError("positive region_turn_rate requires a region"))
+    isfinite(flow_turn_rate) && flow_turn_rate>=0 ||
+        throw(ArgumentError("flow_turn_rate must be finite and non-negative"))
+    flow_center===nothing || (length(flow_center)==3 && all(isfinite,flow_center)) ||
+        throw(ArgumentError("flow_center must contain three finite coordinates"))
+    flow_turn_rate==0 || flow_center!==nothing ||
+        throw(ArgumentError("positive flow_turn_rate requires a flow_center"))
+    (flow_radius===Inf || (flow_radius isa Real && isfinite(flow_radius) && flow_radius>0)) ||
+        throw(ArgumentError("flow_radius must be positive, finite, or Inf"))
     pos,dirs=sim.positions,sim.directions
     r2=p.radius^2
     max_cells=max(1,ceil(Int,round(Int,cbrt(p.n))))
@@ -159,6 +168,15 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
         end
         if target!==nothing && turn_rate>0
             vx,vy,vz=steer_to(target,turn_rate)
+        end
+        if flow_center!==nothing && flow_turn_rate>0
+            dx=wrap_delta(xi-flow_center[1],p.width)
+            dy=wrap_delta(yi-flow_center[2],p.height)
+            radial=hypot(dx,dy)
+            if radial>eps(Float64) && radial<=flow_radius
+                vx,vy,vz=_steer_toward([vx,vy,vz],[-dy/radial,dx/radial,0.0],
+                                       flow_turn_rate*p.dt)
+            end
         end
         if region!==nothing && region_turn_rate>0 &&
            !(region[1][1]<=xi<=region[1][2] && region[2][1]<=yi<=region[2][2] &&
