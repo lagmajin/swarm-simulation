@@ -3,10 +3,13 @@ using Statistics
 include(joinpath(@__DIR__,"..","julia","motion_bake.jl"))
 using .MotionBake
 
-const LONG_FRAMES=10800
 const LONG_FPS=30.0
+const LONG_MINUTES=parse(Int,get(ENV,"SWARM_EASING_MINUTES","6"))
+LONG_MINUTES>0 || error("SWARM_EASING_MINUTES must be a positive integer")
+const LONG_FRAMES=LONG_MINUTES*60*Int(LONG_FPS)
 const LONG_SUBSTEPS=2
 const LONG_COUNT=24
+const LONG_SEEDS=(7,19,41,73,101,203,307,509,887,997)
 const ROUTE_2D=[(20.0,20.0),(80.0,20.0),(80.0,80.0),(20.0,80.0)]
 const ROUTE_3D=[(20.0,20.0,20.0),(80.0,20.0,20.0),
                 (80.0,80.0,80.0),(20.0,80.0,20.0)]
@@ -77,7 +80,8 @@ function check_long_bake(dimension,seed)
 end
 
 @testset "Long multi-seed waypoint transition easing" begin
-    for dimension in (2,3), seed in (7,19,41,73,101,203,307,509,887)
+    println("minutes=$LONG_MINUTES frames=$LONG_FRAMES seeds=$(length(LONG_SEEDS))")
+    for dimension in (2,3), seed in LONG_SEEDS
         legacy=long_step_metrics(dimension,seed,0.0)
         eased=long_step_metrics(dimension,seed,20.0)
         @test legacy.finite && eased.finite
