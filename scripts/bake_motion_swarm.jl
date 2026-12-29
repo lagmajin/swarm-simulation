@@ -4,8 +4,8 @@ using .MotionBake
 function main(args=ARGS)
     isempty(args) && error("usage: julia scripts/bake_motion_swarm.jl output.csv [name=value ...]")
     options=Dict{Symbol,Any}()
-    integer_keys=(:n,:frames,:substeps,:seed)
-    real_keys=(:fps,:width,:height,:speed,:radius,:noise,:scale,:offset,
+    integer_keys=(:n,:frames,:substeps,:seed,:dimension)
+    real_keys=(:fps,:width,:height,:depth,:speed,:radius,:noise,:scale,:offset,
                :target_x,:target_y,:turn_rate)
     for arg in args[2:end]
         parts=split(arg,'=';limit=2)
@@ -20,8 +20,19 @@ function main(args=ARGS)
     ispath(output) && error("output already exists: $output")
     mkpath(dirname(output))
     temporary,io=mktemp(dirname(output))
+    dimension=get(options,:dimension,2)
+    delete!(options,:dimension)
+    dimension in (2,3) || error("dimension must be 2 or 3")
+    if dimension==2 && haskey(options,:depth)
+        error("depth requires dimension=3")
+    end
+    if dimension==3
+        for key in (:plane,:target_x,:target_y,:turn_rate)
+            haskey(options,key) && error("$key is not supported with dimension=3")
+        end
+    end
     try
-        bake(io;options...)
+        dimension==3 ? bake3d(io;options...) : bake(io;options...)
         close(io)
         mv(temporary,output)
     finally

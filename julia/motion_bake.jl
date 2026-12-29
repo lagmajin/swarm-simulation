@@ -2,8 +2,11 @@ module MotionBake
 
 include("vicsek.jl")
 using .VicsekModel
+include("vicsek3d.jl")
+using .VicsekModel3D: Vicsek3DParams
+const Model3D = VicsekModel3D
 
-export bake
+export bake, bake3d
 
 """Bake a periodic 2D flock to frame-indexed XYZ points on a chosen plane.
 Frame zero is the initial state; time is in seconds. IDs remain stable.
@@ -49,6 +52,35 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
         if frame<frames-1
             for _ in 1:substeps
                 step!(sim;target,turn_rate)
+            end
+        end
+    end
+    return nothing
+end
+
+"""Bake a periodic 3D flock to frame-indexed XYZ points with 3D unit directions."""
+function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
+                seed=0, width=100.0, height=100.0, depth=100.0, speed=10.0,
+                radius=5.0, noise=0.5, scale=1.0, offset=0.0)
+    for (name,value) in (("frames",frames),("substeps",substeps))
+        value isa Integer && !(value isa Bool) && value>0 ||
+            throw(ArgumentError("$name must be a positive integer"))
+    end
+    all(v->v isa Real && !(v isa Bool) && isfinite(v) && v>0,(fps,scale)) ||
+        throw(ArgumentError("fps and scale must be finite and positive"))
+    offset isa Real && isfinite(offset) || throw(ArgumentError("offset must be finite"))
+    dt=1.0/fps/substeps
+    sim=Model3D.Vicsek3DSim(Vicsek3DParams(;n,width,height,depth,speed,radius,noise,dt);seed)
+    println(io,"frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z")
+    for frame in 0:frames-1
+        for id in 1:n
+            xyz=sim.positions[id,:].*scale
+            xyz[3]+=offset
+            println(io,join((frame,frame/fps,id,xyz...,sim.directions[id,:]...),','))
+        end
+        if frame<frames-1
+            for _ in 1:substeps
+                Model3D.step!(sim)
             end
         end
     end

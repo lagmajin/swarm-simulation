@@ -1,0 +1,143 @@
+module VicsekModel3D
+
+using Random
+
+export Vicsek3DParams, Vicsek3DSim, step!, order_parameter
+
+struct Vicsek3DParams
+    n::Int
+    width::Float64
+    height::Float64
+    depth::Float64
+    speed::Float64
+    radius::Float64
+    noise::Float64
+    dt::Float64
+
+    function Vicsek3DParams(; n=300, width=100.0, height=100.0, depth=100.0,
+                            speed=1.0, radius=5.0, noise=0.5, dt=1.0)
+        n isa Integer && !(n isa Bool) && n >= 1 ||
+            throw(ArgumentError("n must be a positive integer"))
+        for (name, v) in (("width", width), ("height", height), ("depth", depth),
+                          ("speed", speed), ("radius", radius), ("dt", dt))
+            (v isa Real) && !(v isa Bool) && isfinite(v) && v > 0 ||
+                throw(ArgumentError("$name must be a finite positive number"))
+        end
+        (noise isa Real) && !(noise isa Bool) && isfinite(noise) && noise >= 0 ||
+            throw(ArgumentError("noise must be a finite non-negative number"))
+        new(Int(n), Float64(width), Float64(height), Float64(depth),
+            Float64(speed), Float64(radius), Float64(noise), Float64(dt))
+    end
+end
+
+mutable struct Vicsek3DSim
+    params::Vicsek3DParams
+    rng::MersenneTwister
+    positions::Matrix{Float64}  # columns are x, y, z
+    directions::Matrix{Float64} # unit vectors
+    steps::Int
+end
+
+random_unit_directions(rng,n)=begin
+    dirs=randn(rng,n,3)
+    for i in 1:n
+        norm=hypot(dirs[i,1],dirs[i,2],dirs[i,3])
+        if norm<=eps(Float64)
+            dirs[i,:]=[1.0,0.0,0.0]
+        else
+            dirs[i,:]./=norm
+        end
+    end
+    dirs
+end
+
+function Vicsek3DSim(params::Vicsek3DParams=Vicsek3DParams();
+                     seed::Union{Nothing,Integer}=nothing)
+    seed===nothing || seed>=0 || throw(ArgumentError("seed must be non-negative"))
+    rng=MersenneTwister(seed===nothing ? rand(UInt32) : Int(seed))
+    dims=[params.width,params.height,params.depth]
+    positions=rand(rng,params.n,3) .* permutedims(dims)
+    return Vicsek3DSim(params,rng,positions,
+                       random_unit_directions(rng,params.n),0)
+end
+
+wrap_delta(d,L)=mod(d+L/2,L)-L/2
+
+function _cell_count(length,radius,max_cells)
+    ratio=length/radius
+    return !isfinite(ratio)||ratio>=max_cells ? max_cells : max(1,floor(Int,ratio))
+end
+
+function step!(sim::Vicsek3DSim)
+    p=sim.params
+    pos,dirs=sim.positions,sim.directions
+    r2=p.radius^2
+    max_cells=max(1,ceil(Int,round(Int,cbrt(p.n))))
+    nx=_cell_count(p.width,p.radius,max_cells)
+    ny=_cell_count(p.height,p.radius,max_cells)
+    nz=_cell_count(p.depth,p.radius,max_cells)
+    cw,ch,cd=p.width/nx,p.height/ny,p.depth/nz
+    cells=[Int[] for _ in 1:nx*ny*nz]
+    cell_index(x,y,z)=begin
+        cx=mod(floor(Int,x/cw),nx); cy=mod(floor(Int,y/ch),ny); cz=mod(floor(Int,z/cd),nz)
+        cx+nx*cy+nx*ny*cz+1
+    end
+    for axis in 1:p.n
+        push!(cells[cell_index(pos[axis,1],pos[axis,2],pos[axis,3])],axis)
+    end
+    new_directions=similar(dirs)
+    for i in 1:p.n
+        xi,yi,zi=pos[i,1],pos[i,2],pos[i,3]
+        cx=mod(floor(Int,xi/cw),nx); cy=mod(floor(Int,yi/ch),ny); cz=mod(floor(Int,zi/cd),nz)
+        xs=unique!(sort!([mod(cx+o,nx) for o in -1:1]))
+        ys=unique!(sort!([mod(cy+o,ny) for o in -1:1]))
+        zs=unique!(sort!([mod(cz+o,nz) for o in -1:1]))
+        candidates=Int[]
+        for zc in zs, yc in ys, xc in xs
+            append!(candidates,cells[xc+nx*yc+nx*ny*zc+1])
+        end
+        sx=sy=sz=0.0
+        for j in unique!(sort!(candidates))
+            dx=wrap_delta(pos[j,1]-xi,p.width)
+            dy=wrap_delta(pos[j,2]-yi,p.height)
+            dz=wrap_delta(pos[j,3]-zi,p.depth)
+            if dx*dx+dy*dy+dz*dz<=r2
+                sx+=dirs[j,1]; sy+=dirs[j,2]; sz+=dirs[j,3]
+            end
+        end
+        norm=hypot(sx,sy,sz)
+        if norm<=eps(Float64)
+            vx,vy,vz=dirs[i,1],dirs[i,2],dirs[i,3]
+        else
+            vx,vy,vz=sx/norm,sy/norm,sz/norm
+        end
+        if p.noise>0
+            vx+=p.noise*randn(sim.rng)
+            vy+=p.noise*randn(sim.rng)
+            vz+=p.noise*randn(sim.rng)
+            norm=hypot(vx,vy,vz)
+            if norm<=eps(Float64)
+                vx,vy,vz=dirs[i,1],dirs[i,2],dirs[i,3]
+            else
+                vx,vy,vz=vx/norm,vy/norm,vz/norm
+            end
+        end
+        new_directions[i,:]=[vx,vy,vz]
+    end
+    sim.directions=new_directions
+    dims=[p.width,p.height,p.depth]
+    for i in 1:p.n
+        for axis in 1:3
+            pos[i,axis]=mod(pos[i,axis]+p.speed*new_directions[i,axis]*p.dt,dims[axis])
+        end
+    end
+    sim.steps+=1
+    return sim
+end
+
+function order_parameter(sim::Vicsek3DSim)
+    s=[sum(sim.directions[:,axis]) for axis in 1:3]./sim.params.n
+    return hypot(s...)
+end
+
+end

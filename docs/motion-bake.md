@@ -1,12 +1,19 @@
 # モーショングラフィックス向け群れベイク
 
-既存Julia Vicsekモデルの2D群れを、安定した粒子ID付きXYZ CSVとして保存する。
-XYは2D制作、XZ/YZは3Dシーン内の平面配置に使える。自由な3D運動ではない。
+Juliaモデルの2D群れ、または真の3D群れを、安定した粒子ID付きXYZ CSVとして保存する。
+XYは2D制作、XZ/YZは3Dシーン内の平面配置に使える。
 
 ```powershell
 julia scripts/bake_motion_swarm.jl results/motion/demo.csv n=300 frames=120 fps=24 substeps=2 seed=17 plane=xz scale=0.1 offset=0
+julia scripts/bake_motion_swarm.jl results/motion/demo3d.csv dimension=3 n=300 frames=120 fps=24 seed=23 depth=80 scale=0.1
 julia tests/test_motion_bake.jl
 ```
+
+`dimension=3` では周期的な3D箱（width×height×depth）で方向ベクトルを整列させる。
+座標と方向は三成分とも単位系のまま出力する（scaleは座標のみ）。
+3Dターゲット追従はまだ未実装で、`plane,target_x,target_y,turn_rate` は3Dで指定できない。
+3Dの `noise` は各simulation stepで方向ベクトルに加える軸ごとのGaussian成分の標準偏差で、
+2Dの角度ノイズとは意味・尺度が異なる。
 
 出力: `frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z`。
 frameは0始まり、idは1始まり。方向ベクトルは単位長。
@@ -50,8 +57,9 @@ Blender実行ファイルはローカル探索で見つからなかったため�
 `docs/motion-preview.html` をブラウザで開き、生成したCSVを選択すると再生・停止・フレーム移動・XY/XZ/YZ投影で確認できる。サーバー不要。CSVの時刻で再生し、最終フレームで停止する。
 
 1. DCCへの取り込み例。
-2. ターゲット追従・領域制御など演出用パラメータ。
-3. 3D方向・近傍探索・境界を備える真の3Dモデル。
+2. 領域制御など演出用パラメータ（2Dターゲット追従は実装済み）。
+3. [x] 3D方向・近傍探索・境界を備える真の3Dモデル（`dimension=3`）。
+   次は3Dターゲット追従と、ブラウザ投影での動き確認。
 
 各段階は再現性・時間整合性のテストに加え、制作上の動きを確認して進める。
 

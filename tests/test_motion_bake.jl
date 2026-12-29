@@ -1,4 +1,5 @@
 using Test
+using LinearAlgebra
 include(joinpath(@__DIR__,"..","julia","motion_bake.jl"))
 using .MotionBake
 
@@ -36,6 +37,38 @@ end
     @test_throws ArgumentError render(target_x=10.0)
     @test_throws ArgumentError render(turn_rate=1.0)
     @test_throws ArgumentError render(target_x=10.0,target_y=20.0,turn_rate=-1.0)
+end
+
+@testset "True 3D point bake" begin
+    render3d(;kw...)=begin
+        io=IOBuffer()
+        bake3d(io;n=5,frames=3,noise=0.0,kw...)
+        String(take!(io))
+    end
+    out=render3d(seed=23,fps=25.0,depth=80.0)
+    @test out==render3d(seed=23,fps=25.0,depth=80.0)
+    rows=[parse.(Float64,split(line,',')) for line in split(chomp(out),'\n')[2:end]]
+    @test length(rows)==15
+    @test [r[3] for r in rows]==repeat(collect(1:5),3)
+    @test all(r->0<=r[4]<100 && 0<=r[5]<100 && 0<=r[6]<80,rows)
+    @test all(r->sum(abs2,r[7:9])≈1,rows)
+    for id in 1:5
+        displacement=[mod(rows[id+5][axis]-rows[id][axis]+50,100)-50 for axis in 4:5]
+        push!(displacement,mod(rows[id+5][6]-rows[id][6]+40,80)-40)
+        @test displacement≈(10/25).*rows[id+5][7:9]
+    end
+    @test_throws ArgumentError render3d(depth=0.0)
+    @test_throws ArgumentError render3d(scale=0.0)
+
+    model=MotionBake.Model3D
+    sim=model.Vicsek3DSim(model.Vicsek3DParams(n=2,width=20.0,height=20.0,
+        depth=20.0,noise=0.0,speed=1.0,dt=0.25,radius=100.0);seed=3)
+    sim.directions .= [1.0 0.0 0.0; 0.0 1.0 0.0]
+    sim.positions .= [10.0 10.0 10.0; 10.0 10.0 10.0]
+    model.step!(sim)
+    expected=normalize!([1.0,1.0,0.0])
+    @test sim.directions[1,:]≈expected
+    @test sim.directions[2,:]≈expected
 end
 
 @testset "Target steering geometry" begin
