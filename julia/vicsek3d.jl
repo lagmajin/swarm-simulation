@@ -68,8 +68,14 @@ function _cell_count(length,radius,max_cells)
     return !isfinite(ratio)||ratio>=max_cells ? max_cells : max(1,floor(Int,ratio))
 end
 
-function step!(sim::Vicsek3DSim)
+function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0)
     p=sim.params
+    isfinite(turn_rate) && turn_rate>=0 ||
+        throw(ArgumentError("turn_rate must be finite and non-negative"))
+    target===nothing || (length(target)==3 && all(isfinite,target)) ||
+        throw(ArgumentError("target must contain three finite coordinates"))
+    turn_rate==0 || target!==nothing ||
+        throw(ArgumentError("positive turn_rate requires a target"))
     pos,dirs=sim.positions,sim.directions
     r2=p.radius^2
     max_cells=max(1,ceil(Int,round(Int,cbrt(p.n))))
@@ -120,6 +126,33 @@ function step!(sim::Vicsek3DSim)
                 vx,vy,vz=dirs[i,1],dirs[i,2],dirs[i,3]
             else
                 vx,vy,vz=vx/norm,vy/norm,vz/norm
+            end
+        end
+        if target!==nothing && turn_rate>0
+            dx=wrap_delta(target[1]-xi,p.width)
+            dy=wrap_delta(target[2]-yi,p.height)
+            dz=wrap_delta(target[3]-zi,p.depth)
+            dist=hypot(dx,dy,dz)
+            if dist>eps(Float64)
+                desired=[dx/dist,dy/dist,dz/dist]
+                current=[vx,vy,vz]
+                cosine=clamp(sum(current .* desired),-1.0,1.0)
+                angle=acos(cosine)
+                maximum_turn=turn_rate*p.dt
+                if angle>eps(Float64)
+                    if angle<=maximum_turn
+                        vx,vy,vz=desired
+                    else
+                        tangent=desired .- (cosine .* current)
+                        tnorm=hypot(tangent...)
+                        if tnorm>eps(Float64)
+                            tangent./=tnorm
+                            rotated=(cos(maximum_turn) .* current) .+
+                                     (sin(maximum_turn) .* tangent)
+                            vx,vy,vz=rotated
+                        end
+                    end
+                end
             end
         end
         new_directions[i,:]=[vx,vy,vz]

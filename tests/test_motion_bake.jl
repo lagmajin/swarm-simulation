@@ -69,6 +69,19 @@ end
     expected=normalize!([1.0,1.0,0.0])
     @test sim.directions[1,:]≈expected
     @test sim.directions[2,:]≈expected
+
+    steer=model.Vicsek3DSim(model.Vicsek3DParams(n=1,width=100.0,height=100.0,
+        depth=100.0,noise=0.0,speed=1.0,dt=0.1,radius=1.0);seed=1)
+    steer.positions[1,:]=[50.0,50.0,50.0]
+    steer.directions[1,:]=[1.0,0.0,0.0]
+    model.step!(steer;target=(50.0,60.0,50.0),turn_rate=1.0)
+    @test steer.directions[1,:]≈[cos(0.1),sin(0.1),0.0]
+
+    steer.directions[1,:]=[1.0,0.0,0.0]
+    steer.positions[1,:]=[99.0,50.0,50.0]
+    model.step!(steer;target=(1.0,50.0,50.0),turn_rate=100.0)
+    @test steer.directions[1,:]≈[1.0,0.0,0.0] atol=1e-12
+    @test_throws ArgumentError model.step!(steer;turn_rate=1.0)
 end
 
 @testset "Target steering geometry" begin

@@ -6,7 +6,7 @@ function main(args=ARGS)
     options=Dict{Symbol,Any}()
     integer_keys=(:n,:frames,:substeps,:seed,:dimension)
     real_keys=(:fps,:width,:height,:depth,:speed,:radius,:noise,:scale,:offset,
-               :target_x,:target_y,:turn_rate)
+               :target_x,:target_y,:target_z,:turn_rate)
     for arg in args[2:end]
         parts=split(arg,'=';limit=2)
         length(parts)==2 || error("expected name=value: $arg")
@@ -26,8 +26,11 @@ function main(args=ARGS)
     if dimension==2 && haskey(options,:depth)
         error("depth requires dimension=3")
     end
+    if dimension==2 && haskey(options,:target_z)
+        error("target_z requires dimension=3")
+    end
     if dimension==3
-        for key in (:plane,:target_x,:target_y,:turn_rate)
+        for key in (:plane,)
             haskey(options,key) && error("$key is not supported with dimension=3")
         end
     end
