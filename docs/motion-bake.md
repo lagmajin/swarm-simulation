@@ -138,6 +138,27 @@ prefetch込み360 frame request）の応答p95は6.2 ms、最大6.7 ms。20秒�
 1,200-frame index 28,800 bytesと3-frame cache 589,824 bytesに一致した。
 console errorなし。分割は受け渡しのためだけで、連結後の本体preview parserに変更は加えていない。
 
+### 実SATA SSD・4K 3D持続I/O試験
+
+このWindows環境にはHDDがなく、作業用X:はNVMe、V:は物理disk 2のEDILOCA ES580E SATA SSD
+（NTFS）。同じ4,096-agent/1,200-frame 3D CSV（670,840,283 bytes）をV:に生成し、
+一時HTTP range bridgeからWindows `FILE_FLAG_NO_BUFFERING`でSATAファイルを読む試験Workerへ渡した。
+range sliceも同じunbuffered SATA readを通し、OSファイルcacheの再利用を避けた。
+これはpreview parser/drawと同じWorker処理を保ち、Fileの供給元だけ実SATA rangeにした測定用adapter。
+製品HTMLは変更していない。
+
+全CSV scanは4.54秒。連続scrubは3秒間180 slider input、prefetch込み329 range requestsで、
+response p50/p95/maxは11.1/16.5/30.7 ms。3-frame cacheは589,824 bytesを維持。
+その直後の全長再生はframe 0から1199まで進み、CSV time 49.958秒地点で正常終了。
+最大rAF間隔16.8 ms。最終JSArrayBufferDataは618,624 bytes
+（index 28,800 + 3-frame cache 589,824）、pending requestなし。
+
+同時に採ったV: PhysicalDisk counterは60秒間で42 active samples。active時の平均read帯域は
+30.04 MB/s（scrub時peak 119.9 MB/sを含む）、平均read latency 2.154 ms。
+再生後半のread rateは約24.6–25.9 MB/s、約23.4–24.7 reads/s。これはHDDではなくSATA SSDの
+実測で、デバイス・Windows・Chromeの他負荷や個体差を含む単一run。browserにtest用HTMLを
+localhostで表示した際のfavicon 404が2件あったが、preview Worker errorはなく、最終frameまで完走。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
