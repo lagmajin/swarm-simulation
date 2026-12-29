@@ -84,7 +84,7 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                region=nothing, region_turn_rate=0.0,
                flow_center=nothing, flow_turn_rate=0.0, flow_radius=Inf,
                obstacle=nothing, obstacle_radius=nothing, obstacle_margin=0.0,
-               obstacle_turn_rate=0.0)
+               obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing)
     p=sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -118,6 +118,21 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
         throw(ArgumentError("obstacle_margin must be finite and non-negative"))
     isfinite(obstacle_turn_rate) && obstacle_turn_rate>=0 ||
         throw(ArgumentError("obstacle_turn_rate must be finite and non-negative"))
+    obstacle_centers,obstacle_lengths=if obstacles!==nothing
+        obstacle===nothing || throw(ArgumentError("use either obstacle or obstacles"))
+        length(obstacles)>=1 && obstacle_radii!==nothing &&
+            length(obstacle_radii)==length(obstacles) ||
+            throw(ArgumentError("obstacles and obstacle_radii must have equal non-zero lengths"))
+        all(c->length(c)==3 && all(isfinite,c),obstacles) ||
+            throw(ArgumentError("each obstacle must contain three finite coordinates"))
+        all(r->r isa Real && isfinite(r) && r>0,obstacle_radii) ||
+            throw(ArgumentError("obstacle_radii must be finite and positive"))
+        (obstacles,obstacle_radii)
+    elseif obstacle!==nothing
+        ([obstacle],[obstacle_radius])
+    else
+        ([],[])
+    end
     pos,dirs=sim.positions,sim.directions
     r2=p.radius^2
     max_cells=max(1,ceil(Int,round(Int,cbrt(p.n))))
@@ -190,13 +205,15 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                                        flow_turn_rate*p.dt)
             end
         end
-        if obstacle!==nothing && obstacle_turn_rate>0
-            delta=[wrap_delta(xi-obstacle[1],p.width),
-                   wrap_delta(yi-obstacle[2],p.height),
-                   wrap_delta(zi-obstacle[3],p.depth)]
-            dist=hypot(delta...)
-            if dist>eps(Float64) && dist<=obstacle_radius+obstacle_margin
-                vx,vy,vz=_steer_toward([vx,vy,vz],delta./dist,obstacle_turn_rate*p.dt)
+        if obstacle_turn_rate>0
+            for (center,radius) in zip(obstacle_centers,obstacle_lengths)
+                delta=[wrap_delta(xi-center[1],p.width),
+                       wrap_delta(yi-center[2],p.height),
+                       wrap_delta(zi-center[3],p.depth)]
+                dist=hypot(delta...)
+                if dist>eps(Float64) && dist<=radius+obstacle_margin
+                    vx,vy,vz=_steer_toward([vx,vy,vz],delta./dist,obstacle_turn_rate*p.dt)
+                end
             end
         end
         if region!==nothing && region_turn_rate>0 &&
@@ -216,16 +233,16 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                 pos[i,axis]=clamp(pos[i,axis],region[axis][1],region[axis][2])
             end
         end
-        if obstacle!==nothing
-            delta=[wrap_delta(pos[i,1]-obstacle[1],p.width),
-                   wrap_delta(pos[i,2]-obstacle[2],p.height),
-                   wrap_delta(pos[i,3]-obstacle[3],p.depth)]
+        for (center,radius) in zip(obstacle_centers,obstacle_lengths)
+            delta=[wrap_delta(pos[i,1]-center[1],p.width),
+                   wrap_delta(pos[i,2]-center[2],p.height),
+                   wrap_delta(pos[i,3]-center[3],p.depth)]
             dist=hypot(delta...)
-            if dist<obstacle_radius
+            if dist<radius
                 direction=dist>eps(Float64) ? delta./dist : [1.0,0.0,0.0]
                 dims=[p.width,p.height,p.depth]
                 for axis in 1:3
-                    pos[i,axis]=mod(obstacle[axis]+direction[axis]*obstacle_radius,dims[axis])
+                    pos[i,axis]=mod(center[axis]+direction[axis]*radius,dims[axis])
                 end
             end
         end

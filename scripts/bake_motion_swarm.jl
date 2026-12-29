@@ -17,9 +17,19 @@ function main(args=ARGS)
         length(parts)==2 || error("expected name=value: $arg")
         key=Symbol(parts[1])
         haskey(options,key) && error("duplicate option: $key")
-        options[key]=key in integer_keys ? parse(Int,parts[2]) :
-            key in real_keys ? parse(Float64,parts[2]) :
-            key==:plane ? Symbol(parts[2]) : error("unknown option: $key")
+        options[key]=if key==:obstacles
+            [Tuple(parse.(Float64,split(center,','))) for center in split(parts[2],';')]
+        elseif key==:obstacle_radii
+            parse.(Float64,split(parts[2],';'))
+        elseif key in integer_keys
+            parse(Int,parts[2])
+        elseif key in real_keys
+            parse(Float64,parts[2])
+        elseif key==:plane
+            Symbol(parts[2])
+        else
+            error("unknown option: $key")
+        end
     end
     output=abspath(args[1])
     ispath(output) && error("output already exists: $output")

@@ -135,6 +135,12 @@ end
     @test steer.directions[1,:]≈[1.0,0.0,0.0] atol=1e-12
     @test steer.positions[1,:]≈[60.0,50.0,50.0]
     @test_throws ArgumentError model.step!(steer;obstacle=(50.0,50.0,50.0))
+
+    steer.positions[1,:]=[75.0,50.0,50.0]
+    steer.directions[1,:]=[1.0,0.0,0.0]
+    model.step!(steer;obstacles=[(50.0,50.0,50.0),(80.0,50.0,50.0)],
+        obstacle_radii=[10.0,10.0],obstacle_turn_rate=0.0)
+    @test steer.positions[1,:]≈[70.0,50.0,50.0]
 end
 
 @testset "Target steering geometry" begin
@@ -187,4 +193,15 @@ end
     model.step!(sim;obstacle=(50.0,50.0),obstacle_radius=10.0,
         obstacle_margin=5.0,obstacle_turn_rate=100.0)
     @test sim.angles[1]≈π atol=1e-12
+
+    sim.positions[1,:]=[75.0,50.0]
+    sim.angles[1]=0.0
+    model.step!(sim;obstacles=[(50.0,50.0),(80.0,50.0)],obstacle_radii=[10.0,10.0],
+        obstacle_turn_rate=0.0)
+    @test sim.positions[1,:]≈[70.0,50.0]
+    @test_throws ArgumentError model.step!(sim;
+        obstacles=[(50.0,50.0)],obstacle_radii=[10.0,5.0])
+    @test_throws ArgumentError model.step!(sim;
+        obstacle=(50.0,50.0),obstacle_radius=10.0,
+        obstacles=[(50.0,50.0)],obstacle_radii=[10.0])
 end

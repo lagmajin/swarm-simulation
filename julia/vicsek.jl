@@ -59,7 +59,7 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                region=nothing, region_turn_rate=0.0,
                flow_center=nothing, flow_turn_rate=0.0, flow_radius=Inf,
                obstacle=nothing, obstacle_radius=nothing, obstacle_margin=0.0,
-               obstacle_turn_rate=0.0)
+               obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing)
     p = sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -93,6 +93,21 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
         throw(ArgumentError("obstacle_margin must be finite and non-negative"))
     isfinite(obstacle_turn_rate) && obstacle_turn_rate>=0 ||
         throw(ArgumentError("obstacle_turn_rate must be finite and non-negative"))
+    obstacle_centers,obstacle_lengths=if obstacles!==nothing
+        obstacle===nothing || throw(ArgumentError("use either obstacle or obstacles"))
+        length(obstacles)>=1 && obstacle_radii!==nothing &&
+            length(obstacle_radii)==length(obstacles) ||
+            throw(ArgumentError("obstacles and obstacle_radii must have equal non-zero lengths"))
+        all(c->length(c)==2 && all(isfinite,c),obstacles) ||
+            throw(ArgumentError("each obstacle must contain two finite coordinates"))
+        all(r->r isa Real && isfinite(r) && r>0,obstacle_radii) ||
+            throw(ArgumentError("obstacle_radii must be finite and positive"))
+        (obstacles,obstacle_radii)
+    elseif obstacle!==nothing
+        ([obstacle],[obstacle_radius])
+    else
+        ([],[])
+    end
     pos, ang = sim.positions, sim.angles
     r2 = p.radius^2
     max_cells = max(1, ceil(Int, sqrt(p.n)))
@@ -148,15 +163,17 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                 new_angles[i]+=clamp(correction,-limit,limit)
             end
         end
-        if obstacle!==nothing && obstacle_turn_rate>0
-            dx=wrap_delta(xi-obstacle[1],p.width)
-            dy=wrap_delta(yi-obstacle[2],p.height)
-            dist=hypot(dx,dy)
-            if dist<=obstacle_radius+obstacle_margin && dist>eps(Float64)
-                desired=atan(dy,dx)
-                correction=wrap_delta(desired-new_angles[i],2π)
-                limit=obstacle_turn_rate*p.dt
-                new_angles[i]+=clamp(correction,-limit,limit)
+        if obstacle_turn_rate>0
+            for (center,radius) in zip(obstacle_centers,obstacle_lengths)
+                dx=wrap_delta(xi-center[1],p.width)
+                dy=wrap_delta(yi-center[2],p.height)
+                dist=hypot(dx,dy)
+                if dist<=radius+obstacle_margin && dist>eps(Float64)
+                    desired=atan(dy,dx)
+                    correction=wrap_delta(desired-new_angles[i],2π)
+                    limit=obstacle_turn_rate*p.dt
+                    new_angles[i]+=clamp(correction,-limit,limit)
+                end
             end
         end
         if region!==nothing && region_turn_rate>0 &&
@@ -177,18 +194,18 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
         vx = p.speed * cos(new_angles[i]); vy = p.speed * sin(new_angles[i])
         pos[i, 1] = mod(pos[i, 1] + vx * p.dt, p.width)
         pos[i, 2] = mod(pos[i, 2] + vy * p.dt, p.height)
-        if obstacle!==nothing
-            dx=wrap_delta(pos[i,1]-obstacle[1],p.width)
-            dy=wrap_delta(pos[i,2]-obstacle[2],p.height)
+        for (center,radius) in zip(obstacle_centers,obstacle_lengths)
+            dx=wrap_delta(pos[i,1]-center[1],p.width)
+            dy=wrap_delta(pos[i,2]-center[2],p.height)
             dist=hypot(dx,dy)
-            if dist<obstacle_radius
+            if dist<radius
                 if dist>eps(Float64)
                     ux,uy=dx/dist,dy/dist
                 else
                     ux,uy=1.0,0.0
                 end
-                pos[i,1]=mod(obstacle[1]+ux*obstacle_radius,p.width)
-                pos[i,2]=mod(obstacle[2]+uy*obstacle_radius,p.height)
+                pos[i,1]=mod(center[1]+ux*radius,p.width)
+                pos[i,2]=mod(center[2]+uy*radius,p.height)
             end
         end
         if region!==nothing
