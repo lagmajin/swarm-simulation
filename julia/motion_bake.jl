@@ -17,7 +17,9 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
               target_x=nothing, target_y=nothing, turn_rate=0.0,
               region_xmin=nothing, region_xmax=nothing,
               region_ymin=nothing, region_ymax=nothing, region_turn_rate=0.0,
-              flow_x=nothing, flow_y=nothing, flow_turn_rate=0.0, flow_radius=Inf)
+              flow_x=nothing, flow_y=nothing, flow_turn_rate=0.0, flow_radius=Inf,
+              obstacle_x=nothing, obstacle_y=nothing, obstacle_radius=nothing,
+              obstacle_margin=0.0, obstacle_turn_rate=0.0)
     for (name,value) in (("frames",frames),("substeps",substeps))
         value isa Integer && !(value isa Bool) && value>0 ||
             throw(ArgumentError("$name must be a positive integer"))
@@ -60,6 +62,14 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
             throw(ArgumentError("flow_x and flow_y must both be finite"))
         (flow_x,flow_y)
     end
+    obstacle=if obstacle_x===nothing && obstacle_y===nothing
+        obstacle_radius===nothing || throw(ArgumentError("obstacle_radius requires obstacle_x and obstacle_y"))
+        nothing
+    else
+        all(v->v isa Real && isfinite(v),(obstacle_x,obstacle_y)) ||
+            throw(ArgumentError("obstacle_x and obstacle_y must both be finite"))
+        (obstacle_x,obstacle_y)
+    end
     dt=1.0/fps/substeps
     sim=VicsekSim(VicsekParams(;n,width,height,speed,radius,noise,dt);seed)
     # Normalize the existing model's initial coordinates into its periodic domain.
@@ -77,7 +87,8 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
         if frame<frames-1
             for _ in 1:substeps
                 step!(sim;target,turn_rate,region,region_turn_rate,
-                      flow_center,flow_turn_rate,flow_radius)
+                      flow_center,flow_turn_rate,flow_radius,
+                      obstacle,obstacle_radius,obstacle_margin,obstacle_turn_rate)
             end
         end
     end
@@ -94,7 +105,9 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
                 region_ymin=nothing, region_ymax=nothing,
                 region_zmin=nothing, region_zmax=nothing, region_turn_rate=0.0,
                 flow_x=nothing, flow_y=nothing, flow_z=nothing,
-                flow_turn_rate=0.0, flow_radius=Inf)
+                flow_turn_rate=0.0, flow_radius=Inf,
+                obstacle_x=nothing, obstacle_y=nothing, obstacle_z=nothing,
+                obstacle_radius=nothing, obstacle_margin=0.0, obstacle_turn_rate=0.0)
     for (name,value) in (("frames",frames),("substeps",substeps))
         value isa Integer && !(value isa Bool) && value>0 ||
             throw(ArgumentError("$name must be a positive integer"))
@@ -136,6 +149,15 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
             throw(ArgumentError("flow_x, flow_y and flow_z must all be finite"))
         (flow_x,flow_y,flow_z)
     end
+    obstacle=if obstacle_x===nothing && obstacle_y===nothing && obstacle_z===nothing
+        obstacle_radius===nothing ||
+            throw(ArgumentError("obstacle_radius requires obstacle_x, obstacle_y, obstacle_z"))
+        nothing
+    else
+        all(v->v isa Real && isfinite(v),(obstacle_x,obstacle_y,obstacle_z)) ||
+            throw(ArgumentError("obstacle_x, obstacle_y and obstacle_z must all be finite"))
+        (obstacle_x,obstacle_y,obstacle_z)
+    end
     dt=1.0/fps/substeps
     sim=Model3D.Vicsek3DSim(Vicsek3DParams(;n,width,height,depth,speed,radius,noise,dt);seed)
     println(io,"frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z")
@@ -148,7 +170,8 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
         if frame<frames-1
             for _ in 1:substeps
                 Model3D.step!(sim;target,turn_rate,region,region_turn_rate,
-                              flow_center,flow_turn_rate,flow_radius)
+                              flow_center,flow_turn_rate,flow_radius,
+                              obstacle,obstacle_radius,obstacle_margin,obstacle_turn_rate)
             end
         end
     end

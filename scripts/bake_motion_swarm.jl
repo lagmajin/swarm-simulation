@@ -9,7 +9,9 @@ function main(args=ARGS)
                :target_x,:target_y,:target_z,:turn_rate,
                :region_xmin,:region_xmax,:region_ymin,:region_ymax,
                :region_zmin,:region_zmax,:region_turn_rate,
-               :flow_x,:flow_y,:flow_z,:flow_turn_rate,:flow_radius)
+               :flow_x,:flow_y,:flow_z,:flow_turn_rate,:flow_radius,
+               :obstacle_x,:obstacle_y,:obstacle_z,:obstacle_radius,
+               :obstacle_margin,:obstacle_turn_rate)
     for arg in args[2:end]
         parts=split(arg,'=';limit=2)
         length(parts)==2 || error("expected name=value: $arg")
@@ -37,6 +39,9 @@ function main(args=ARGS)
     end
     if dimension==2 && haskey(options,:flow_z)
         error("flow_z requires dimension=3")
+    end
+    if dimension==2 && haskey(options,:obstacle_z)
+        error("obstacle_z requires dimension=3")
     end
     if dimension==3
         for key in (:plane,)

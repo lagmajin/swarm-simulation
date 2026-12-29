@@ -82,7 +82,9 @@ end
 
 function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                region=nothing, region_turn_rate=0.0,
-               flow_center=nothing, flow_turn_rate=0.0, flow_radius=Inf)
+               flow_center=nothing, flow_turn_rate=0.0, flow_radius=Inf,
+               obstacle=nothing, obstacle_radius=nothing, obstacle_margin=0.0,
+               obstacle_turn_rate=0.0)
     p=sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -106,6 +108,16 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
         throw(ArgumentError("positive flow_turn_rate requires a flow_center"))
     (flow_radius===Inf || (flow_radius isa Real && isfinite(flow_radius) && flow_radius>0)) ||
         throw(ArgumentError("flow_radius must be positive, finite, or Inf"))
+    obstacle===nothing || (length(obstacle)==3 && all(isfinite,obstacle)) ||
+        throw(ArgumentError("obstacle must contain three finite coordinates"))
+    if obstacle!==nothing
+        (obstacle_radius isa Real && isfinite(obstacle_radius) && obstacle_radius>0) ||
+            throw(ArgumentError("obstacle_radius must be finite and positive"))
+    end
+    isfinite(obstacle_margin) && obstacle_margin>=0 ||
+        throw(ArgumentError("obstacle_margin must be finite and non-negative"))
+    isfinite(obstacle_turn_rate) && obstacle_turn_rate>=0 ||
+        throw(ArgumentError("obstacle_turn_rate must be finite and non-negative"))
     pos,dirs=sim.positions,sim.directions
     r2=p.radius^2
     max_cells=max(1,ceil(Int,round(Int,cbrt(p.n))))
@@ -178,6 +190,15 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                                        flow_turn_rate*p.dt)
             end
         end
+        if obstacle!==nothing && obstacle_turn_rate>0
+            delta=[wrap_delta(xi-obstacle[1],p.width),
+                   wrap_delta(yi-obstacle[2],p.height),
+                   wrap_delta(zi-obstacle[3],p.depth)]
+            dist=hypot(delta...)
+            if dist>eps(Float64) && dist<=obstacle_radius+obstacle_margin
+                vx,vy,vz=_steer_toward([vx,vy,vz],delta./dist,obstacle_turn_rate*p.dt)
+            end
+        end
         if region!==nothing && region_turn_rate>0 &&
            !(region[1][1]<=xi<=region[1][2] && region[2][1]<=yi<=region[2][2] &&
              region[3][1]<=zi<=region[3][2])
@@ -193,6 +214,19 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
             pos[i,axis]=mod(pos[i,axis]+p.speed*new_directions[i,axis]*p.dt,dims[axis])
             if region!==nothing
                 pos[i,axis]=clamp(pos[i,axis],region[axis][1],region[axis][2])
+            end
+        end
+        if obstacle!==nothing
+            delta=[wrap_delta(pos[i,1]-obstacle[1],p.width),
+                   wrap_delta(pos[i,2]-obstacle[2],p.height),
+                   wrap_delta(pos[i,3]-obstacle[3],p.depth)]
+            dist=hypot(delta...)
+            if dist<obstacle_radius
+                direction=dist>eps(Float64) ? delta./dist : [1.0,0.0,0.0]
+                dims=[p.width,p.height,p.depth]
+                for axis in 1:3
+                    pos[i,axis]=mod(obstacle[axis]+direction[axis]*obstacle_radius,dims[axis])
+                end
             end
         end
     end

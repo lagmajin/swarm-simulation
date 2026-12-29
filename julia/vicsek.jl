@@ -57,7 +57,9 @@ end
 
 function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                region=nothing, region_turn_rate=0.0,
-               flow_center=nothing, flow_turn_rate=0.0, flow_radius=Inf)
+               flow_center=nothing, flow_turn_rate=0.0, flow_radius=Inf,
+               obstacle=nothing, obstacle_radius=nothing, obstacle_margin=0.0,
+               obstacle_turn_rate=0.0)
     p = sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -81,6 +83,16 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
         throw(ArgumentError("positive flow_turn_rate requires a flow_center"))
     (flow_radius===Inf || (flow_radius isa Real && isfinite(flow_radius) && flow_radius>0)) ||
         throw(ArgumentError("flow_radius must be positive, finite, or Inf"))
+    obstacle===nothing || (length(obstacle)==2 && all(isfinite,obstacle)) ||
+        throw(ArgumentError("obstacle must contain two finite coordinates"))
+    if obstacle!==nothing
+        (obstacle_radius isa Real && isfinite(obstacle_radius) && obstacle_radius>0) ||
+            throw(ArgumentError("obstacle_radius must be finite and positive"))
+    end
+    isfinite(obstacle_margin) && obstacle_margin>=0 ||
+        throw(ArgumentError("obstacle_margin must be finite and non-negative"))
+    isfinite(obstacle_turn_rate) && obstacle_turn_rate>=0 ||
+        throw(ArgumentError("obstacle_turn_rate must be finite and non-negative"))
     pos, ang = sim.positions, sim.angles
     r2 = p.radius^2
     max_cells = max(1, ceil(Int, sqrt(p.n)))
@@ -136,6 +148,17 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                 new_angles[i]+=clamp(correction,-limit,limit)
             end
         end
+        if obstacle!==nothing && obstacle_turn_rate>0
+            dx=wrap_delta(xi-obstacle[1],p.width)
+            dy=wrap_delta(yi-obstacle[2],p.height)
+            dist=hypot(dx,dy)
+            if dist<=obstacle_radius+obstacle_margin && dist>eps(Float64)
+                desired=atan(dy,dx)
+                correction=wrap_delta(desired-new_angles[i],2π)
+                limit=obstacle_turn_rate*p.dt
+                new_angles[i]+=clamp(correction,-limit,limit)
+            end
+        end
         if region!==nothing && region_turn_rate>0 &&
            !(region[1][1]<=xi<=region[1][2] && region[2][1]<=yi<=region[2][2])
             center=[(region[1][1]+region[1][2])/2,(region[2][1]+region[2][2])/2]
@@ -154,6 +177,20 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
         vx = p.speed * cos(new_angles[i]); vy = p.speed * sin(new_angles[i])
         pos[i, 1] = mod(pos[i, 1] + vx * p.dt, p.width)
         pos[i, 2] = mod(pos[i, 2] + vy * p.dt, p.height)
+        if obstacle!==nothing
+            dx=wrap_delta(pos[i,1]-obstacle[1],p.width)
+            dy=wrap_delta(pos[i,2]-obstacle[2],p.height)
+            dist=hypot(dx,dy)
+            if dist<obstacle_radius
+                if dist>eps(Float64)
+                    ux,uy=dx/dist,dy/dist
+                else
+                    ux,uy=1.0,0.0
+                end
+                pos[i,1]=mod(obstacle[1]+ux*obstacle_radius,p.width)
+                pos[i,2]=mod(obstacle[2]+uy*obstacle_radius,p.height)
+            end
+        end
         if region!==nothing
             pos[i,1]=clamp(pos[i,1],region[1][1],region[1][2])
             pos[i,2]=clamp(pos[i,2],region[2][1],region[2][2])
