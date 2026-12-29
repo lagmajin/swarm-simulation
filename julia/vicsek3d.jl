@@ -64,6 +64,28 @@ end
 
 wrap_delta(d,L)=mod(d+L/2,L)-L/2
 
+function _segment_hits_periodic_ball(delta, displacement, dims, radius)
+    ranges=ntuple(axis->begin
+        lower=min(0.0,displacement[axis])-radius
+        upper=max(0.0,displacement[axis])+radius
+        first_image=ceil(Int,(lower-delta[axis])/dims[axis])
+        last_image=floor(Int,(upper-delta[axis])/dims[axis])
+        first_image:last_image
+    end,length(dims))
+    any(isempty,ranges) && return false
+    segment_length_squared=sum(abs2,displacement)
+    for image in Iterators.product(ranges...)
+        target=[delta[axis]+image[axis]*dims[axis] for axis in eachindex(dims)]
+        projection=sum(target[axis]*displacement[axis] for axis in eachindex(dims))
+        t=segment_length_squared>0 ?
+            clamp(projection/segment_length_squared,0.0,1.0) : 0.0
+        distance_squared=sum((target[axis]-t*displacement[axis])^2
+                             for axis in eachindex(dims))
+        distance_squared<=radius^2 && return true
+    end
+    return false
+end
+
 function _cell_count(length,radius,max_cells)
     ratio=length/radius
     return !isfinite(ratio)||ratio>=max_cells ? max_cells : max(1,floor(Int,ratio))
@@ -253,6 +275,18 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
     sim.directions=new_directions
     dims=[p.width,p.height,p.depth]
     for i in 1:p.n
+        if waypoints!==nothing && waypoint_turn_rate>0
+            index=sim.waypoint_index[i]
+            point=waypoints[index]
+            delta=[wrap_delta(point[1]-pos[i,1],p.width),
+                   wrap_delta(point[2]-pos[i,2],p.height),
+                   wrap_delta(point[3]-pos[i,3],p.depth)]
+            displacement=p.speed*p.dt.*new_directions[i,:]
+            if _segment_hits_periodic_ball(delta,displacement,dims,waypoint_radius)
+                sim.waypoint_index[i]=index<length(waypoints) ? index+1 :
+                    (waypoint_loop ? 1 : index)
+            end
+        end
         for axis in 1:3
             pos[i,axis]=mod(pos[i,axis]+p.speed*new_directions[i,axis]*p.dt,dims[axis])
             if region!==nothing

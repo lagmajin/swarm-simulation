@@ -51,6 +51,28 @@ end
 # Shortest displacement on a torus of length L (mirrors the Python model).
 wrap_delta(d, L) = mod(d + L / 2, L) - L / 2
 
+function _segment_hits_periodic_ball(delta, displacement, dims, radius)
+    ranges=ntuple(axis->begin
+        lower=min(0.0,displacement[axis])-radius
+        upper=max(0.0,displacement[axis])+radius
+        first_image=ceil(Int,(lower-delta[axis])/dims[axis])
+        last_image=floor(Int,(upper-delta[axis])/dims[axis])
+        first_image:last_image
+    end,length(dims))
+    any(isempty,ranges) && return false
+    segment_length_squared=sum(abs2,displacement)
+    for image in Iterators.product(ranges...)
+        target=[delta[axis]+image[axis]*dims[axis] for axis in eachindex(dims)]
+        projection=sum(target[axis]*displacement[axis] for axis in eachindex(dims))
+        t=segment_length_squared>0 ?
+            clamp(projection/segment_length_squared,0.0,1.0) : 0.0
+        distance_squared=sum((target[axis]-t*displacement[axis])^2
+                             for axis in eachindex(dims))
+        distance_squared<=radius^2 && return true
+    end
+    return false
+end
+
 function cell_axis_count(length, radius, max_cells)
     ratio = length / radius
     !isfinite(ratio) || ratio >= max_cells ? max_cells : max(1, floor(Int, ratio))
@@ -222,6 +244,18 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
     sim.angles = new_angles
     for i in 1:p.n
         vx = p.speed * cos(new_angles[i]); vy = p.speed * sin(new_angles[i])
+        if waypoints!==nothing && waypoint_turn_rate>0
+            index=sim.waypoint_index[i]
+            point=waypoints[index]
+            delta=[wrap_delta(point[1]-pos[i,1],p.width),
+                   wrap_delta(point[2]-pos[i,2],p.height)]
+            displacement=[vx*p.dt,vy*p.dt]
+            if _segment_hits_periodic_ball(delta,displacement,
+                    [p.width,p.height],waypoint_radius)
+                sim.waypoint_index[i]=index<length(waypoints) ? index+1 :
+                    (waypoint_loop ? 1 : index)
+            end
+        end
         pos[i, 1] = mod(pos[i, 1] + vx * p.dt, p.width)
         pos[i, 2] = mod(pos[i, 2] + vy * p.dt, p.height)
         for (center,radius) in zip(obstacle_centers,obstacle_lengths)

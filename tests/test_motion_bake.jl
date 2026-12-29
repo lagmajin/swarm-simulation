@@ -170,6 +170,20 @@ end
         waypoint_turn_rate=100.0,waypoint_radius=1.0,waypoint_loop=false)
     @test steer.waypoint_index[1]==2
     @test steer.directions[1,:]≈[1.0,0.0,0.0] atol=1e-12
+
+    crossing=model.Vicsek3DSim(model.Vicsek3DParams(n=1,width=100.0,height=100.0,
+        depth=100.0,noise=0.0,speed=100.0,dt=0.1,radius=1.0);seed=4)
+    crossing.positions[1,:]=[45.0,50.0,50.0]
+    crossing.directions[1,:]=[1.0,0.0,0.0]
+    model.step!(crossing;waypoints=[(50.0,50.0,50.0),(80.0,50.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0)
+    @test crossing.waypoint_index[1]==2
+    crossing.positions[1,:]=[98.0,50.0,50.0]
+    crossing.directions[1,:]=[1.0,0.0,0.0]
+    crossing.waypoint_index[1]=1
+    model.step!(crossing;waypoints=[(2.0,50.0,50.0),(40.0,50.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0)
+    @test crossing.waypoint_index[1]==2
 end
 
 @testset "Target steering geometry" begin
@@ -256,4 +270,18 @@ end
     @test sim.waypoint_index[1]==2
     @test sim.angles[1]≈0.0 atol=1e-12
     @test_throws ArgumentError model.step!(sim;waypoint_turn_rate=1.0)
+
+    crossing=model.VicsekSim(model.VicsekParams(n=1,width=100.0,height=100.0,
+        noise=0.0,speed=100.0,dt=0.1,radius=1.0);seed=5)
+    crossing.positions[1,:]=[45.0,50.0]
+    crossing.angles[1]=0.0
+    model.step!(crossing;waypoints=[(50.0,50.0),(80.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0)
+    @test crossing.waypoint_index[1]==2
+    crossing.positions[1,:]=[98.0,50.0]
+    crossing.angles[1]=0.0
+    crossing.waypoint_index[1]=1
+    model.step!(crossing;waypoints=[(2.0,50.0),(40.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0)
+    @test crossing.waypoint_index[1]==2
 end

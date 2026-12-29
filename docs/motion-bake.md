@@ -54,7 +54,8 @@ turn_rateは各stepで群れの整列・ノイズ後に加える補正の上限�
 
 ウェイポイント経路: `waypoints="20,20;50,50;80,30" waypoint_turn_rate=2 waypoint_radius=5 waypoint_loop=true`
 （3Dでは各点を `x,y,z` で指定）。各粒子は個別に先頭の点を追い、周期境界の最短距離が
-`waypoint_radius` 以下になると次の点へ移る。`waypoint_loop=false` では最後の点を維持し、
+`waypoint_radius` 以下、またはstep中の移動線分が到達半径を通ると次の点へ移る。
+`waypoint_loop=false` では最後の点を維持し、
 `true` では先頭へ戻る。旋回は各stepで最大 `waypoint_turn_rate*dt` で、点で停止はしない。
 ベイク中の各粒子の経路インデックスは独立して進む。制御順はターゲットの後、flow・障害物・
 領域の前。ターゲット等と重ねた場合は、後段の制御も方向を補正する。
@@ -186,3 +187,7 @@ loop=true）と対応する2Dベイクを確認。
 - Juliaテスト99件成功（motion bake 41、3D bake 34、幾何 24）。
 
 単一seedのベイク確認であり、経路追従の見た目や複数seedでの品質評価ではない。
+
+2026-12-29: 大きなstepでウェイポイント半径を飛び越えるケースを2D/3D幾何テストで確認。
+通常の到達と周期境界越し（x=98からx=2へ向かう）移動のどちらも、
+線分が半径を通過したstepで次のpoint indexへ進む。motion-bakeテスト103件成功。
