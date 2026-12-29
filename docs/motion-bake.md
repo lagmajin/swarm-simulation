@@ -350,6 +350,24 @@ heap trendの判別に使えなかった。従ってseparate-profile runではre
 heap値を精密なメモリ比較として扱わない。Chrome未導入のためEdge Chromiumを代替使用した結果であり、
 Google Chrome固有の挙動を確認したものではない。profile、server、CSVは試験後に破棄した。
 
+### 3つの独立profileでのmulti-session再現
+
+さらに新規user-data-dirのEdge processを3つ順番に起動し、各processで実ファイルinputから同一の
+4K 3D・120-frame CSV（66,704,736 bytes、seed 293）を再ロード。各sessionでrunnerを2 cycles、
+500 ms scrub、reverse/forward、delay 0で実行した。全6 cyclesでscrub target 0→119、playback frame 119、
+pending peak 1。各sessionのqueue peakはreverseで1、forwardで0、drainは16.4/17.0/16.5 msの後に
+各forward cycleで0 ms。playbackは4,966.9–4,983.9 ms、最大rAF gap 32.3 ms。
+各processの終了時はpending/request map 0、queue null、draining false、Worker alive、
+cache 3 frames / 589,824 bytes、CDP/console errorなし。profileを毎回新規作成したため、
+前sessionのJS heapやWorker状態は引き継がれない。
+
+`performance.memory.usedJSHeapSize`は依然10,000,000 bytes固定。一方CDP `Runtime.getHeapUsage`は
+各sessionでCSV load直後 usedSize 712,568–721,656 bytes、runner後GC前711,920–714,492 bytes、
+明示GC後は全session 675,016 bytesに一致。`backingStorageSize`もGC後616,881 bytesで3 session一致
+（runner後GC前は2,189,805–2,386,413 bytes）。この値はCDP/Edge headless上の短期sampleで、
+他ブラウザーや長時間の上限保証ではない。3 sessionとも新profileからload・run・cleanupまで完了し、
+session間の残留pendingやheap増加を観測しなかった。
+
 長めのrunner sessionとして、別の4K 3D・120-frame CSV（66,819,130 bytes、seed 257）を同じChrome
 tab / Workerに読み込み、4-cycle runner callを2回連続実行（合計8 cycles、500 ms scrub、遅延注入なし）。
 各回31 input、input phase 506.2–517.6 ms。patternはreverse/forward/pingpong/reverseを2周し、
