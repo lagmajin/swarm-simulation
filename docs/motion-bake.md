@@ -73,6 +73,25 @@ scrub測定は20個の均等に離れたframeを逐次読込した単一runで�
 追加測定コマンド: `julia scripts/bake_motion_swarm.jl docs/preview-bench-long-2d.csv n=100 frames=2000 fps=24 seed=77 noise=0.1 chunk_frames=200`
 および`dimension=3`の同等設定。ベンチCSVは削除しcommitに含めない。
 
+### 500 agents・遅延条件の追加測定
+
+`n=500, frames=1200, fps=24, seed=91, noise=0.1, substeps=2`で追加測定。
+2D/3D CSVは63,778,525 / 81,751,408 bytes。通常条件のindex構築は735/816 ms、
+初回frameは10.5/5.2 ms、20点scrub p95は4.2/4.3 ms、heap増加は約1.5/1.4 MB。
+両方ともframe 1199まで表示し、最大rAF間隔は16.8 ms。
+
+低速ストレージ相当の遅延試験ではWorkerの各stream chunk間に4 ms、各frame sliceに40 msを
+実験用に加えた（実機ストレージ測定ではない）。index構築は847/954 ms、初回frameは52/43 ms。
+20点scrub p95は44.1/44.4 ms（最大44.5/44.9 ms）。3-frame prefetch/cacheが暖まった状態での
+24 FPS再生はframe 24まで約1.05秒、最大rAF間隔16.8 msで、指定時刻への追従を保った。
+heap snapshotのArrayBuffer backing storeは各100,800 bytesで、index 28,800 bytes
+（1200×3×8）と最大3 frame cache 72,000 bytes（3×500×6×8）の合計に一致。
+
+この試験では500 agentsでもindex・frame payloadの常駐量は小さく、主な低速I/O影響は
+cache miss時のscrub待ち（約44 ms）だった。遅延は固定値の合成で、実際のHDD/ネットワーク
+ファイルの帯域・seek競合を再現しない。4K以上のagent数、より多い同時scrub要求、実機低速媒体は
+未検証。ベンチCSVは削除しcommitに含めない。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
