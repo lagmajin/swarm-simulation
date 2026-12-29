@@ -6,6 +6,8 @@ XYは2D制作、XZ/YZは3Dシーン内の平面配置に使える。
 ```powershell
 julia scripts/bake_motion_swarm.jl results/motion/demo.csv n=300 frames=120 fps=24 substeps=2 seed=17 plane=xz scale=0.1 offset=0
 julia scripts/bake_motion_swarm.jl results/motion/demo3d.csv dimension=3 n=300 frames=120 fps=24 seed=23 depth=80 scale=0.1
+julia scripts/bake_motion_swarm.jl results/motion/long.csv frames=24000 chunk_frames=120 resume=true seed=17
+# 処理が中断した場合は同じコマンドを再実行し、最後のcheckpointから続行する
 julia tests/test_motion_bake.jl
 julia tests/test_bake_motion_cli.jl
 ```
@@ -21,6 +23,16 @@ julia tests/test_bake_motion_cli.jl
 frameは0始まり、idは1始まり。方向ベクトルは単位長。
 初期状態も1フレームとして含み、120 frames/24 FPSなら最終時刻は119/24秒。
 方向をインスタンスの向きに使う際は、取り込み先の前方軸に合わせる。
+
+CLIは`chunk_frames`（既定120 frame）ごとに`<output>.partial`へ出力し、
+`<output>.checkpoint`へsim状態・次frame・設定fingerprint・chunk hashを保存する。
+`resume=true`で同じ出力先・同じ設定を指定すると、checkpoint以降を再開する。
+checkpointより後ろのpartial末尾は切り捨て、checkpoint済みchunkの内容・設定・frame範囲が
+合わなければ拒否する。完了時のみpartialを最終CSV名へ移す。ディスク容量を空ける場合は
+partialとcheckpointを一緒に退避し、片方だけを残さないこと。
+checkpointはJulia `Serialization`形式で、信頼できるローカルファイルだけを読み込むこと。
+Julia/コード版をまたぐ互換性は保証しない。OSクラッシュや電源断に対するfsync保証もなく、
+同じ出力先への並行実行もサポートしない。CLI以外のAPIはインメモリ状態の分割のみをサポートする。
 
 Julia APIでは `state`, `frame_start`, `include_header`, `advance_after_last`,
 `return_state` を使って同一プロセス内の分割ベイクを連結できる。先行chunkは

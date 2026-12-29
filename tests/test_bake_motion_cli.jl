@@ -66,3 +66,59 @@ include(joinpath(@__DIR__,"..","scripts","bake_motion_swarm.jl"))
             "waypoints=10,20;30,40","waypoints_file=$route2d"])
     end
 end
+
+@testset "Persistent CLI checkpoint and resume" begin
+    mktempdir() do directory
+        for dimension in (2,3)
+            suffix=string(dimension)
+            baseline=joinpath(directory,"baseline$suffix.csv")
+            resumed=joinpath(directory,"resumed$suffix.csv")
+            common=["dimension=$dimension","n=5","frames=8","chunk_frames=3",
+                    "seed=913","noise=0.4","substeps=2",
+                    "waypoint_turn_rate=2","waypoint_loop=true",
+                    "waypoint_dwells=0.2;0.1"]
+            route=dimension==2 ? "waypoints=25,25;75,75" :
+                                 "waypoints=25,25,25;75,75,75"
+            push!(common,route)
+            dimension==2 && filter!(arg->arg!="dimension=2",common)
+            main([baseline,common...])
+
+            waypoint_values=dimension==2 ? [(25.0,25.0),(75.0,75.0)] :
+                                           [(25.0,25.0,25.0),(75.0,75.0,75.0)]
+            options=Dict{Symbol,Any}(:n=>5,:seed=>913,:noise=>0.4,:substeps=>2,
+                :waypoints=>waypoint_values,:waypoint_turn_rate=>2.0,
+                :waypoint_loop=>true,:waypoint_dwells=>[0.2,0.1])
+            @test !run_resumable_bake(resumed,options,dimension,8,3;stop_after_chunks=1)
+            @test isfile(resumed*".partial")
+            @test isfile(resumed*".checkpoint")
+            open(resumed*".partial","a") do io
+                write(io,"torn-write-that-must-be-truncated")
+            end
+            wrong=["dimension=$dimension","n=5","frames=8","chunk_frames=3",
+                   "seed=914","noise=0.4","substeps=2",
+                   "waypoint_turn_rate=2","waypoint_loop=true",
+                   "waypoint_dwells=0.2;0.1",route,"resume=true"]
+            dimension==2 && filter!(arg->arg!="dimension=2",wrong)
+            @test_throws ErrorException main([resumed,wrong...])
+
+            correct=["dimension=$dimension","n=5","frames=8","chunk_frames=3",
+                     "seed=913","noise=0.4","substeps=2",
+                     "waypoint_turn_rate=2","waypoint_loop=true",
+                     "waypoint_dwells=0.2;0.1",route,"resume=true"]
+            dimension==2 && filter!(arg->arg!="dimension=2",correct)
+            main([resumed,correct...])
+            @test read(resumed)==read(baseline)
+            @test !isfile(resumed*".partial")
+            @test !isfile(resumed*".checkpoint")
+        end
+
+        corrupted=joinpath(directory,"corrupted.csv")
+        options=Dict{Symbol,Any}(:n=>3,:seed=>21,:noise=>0.2)
+        @test !run_resumable_bake(corrupted,options,2,6,2;stop_after_chunks=1)
+        open(corrupted*".partial","r+") do io
+            write(io,UInt8('X'))
+        end
+        @test_throws ErrorException run_resumable_bake(
+            corrupted,options,2,6,2;resume=true)
+    end
+end
