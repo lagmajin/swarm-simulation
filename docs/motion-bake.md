@@ -274,3 +274,10 @@ PowerShell実行: `$env:SWARM_EASING_MINUTES='60'; julia tests/test_waypoint_eas
 全24比較で速度範囲6–16、最大step速度ジャンプ10.0→0.151。
 テスト10,368,172件成功（実行時間35分56秒）。各2D/3D CSV（5,184,000行）で全数値有限・方向単位長を確認。
 PowerShell実行: `$env:SWARM_EASING_MINUTES='120'; julia tests/test_waypoint_easing_long.jl`
+
+同日、検証尺を240分（432000 frames）へ延長し、seed 3203を追加して2D/3D各13 seedで比較。
+到達数は2D baseline 90053–90075回に対しeasing 89829–98125回、
+3D baseline 71292–71310回に対しeasing 74988–75818回。
+全26比較で速度範囲6–16、最大step速度ジャンプ10.0→0.151。
+テスト20,736,186件成功（実行時間90分03秒）。各2D/3D CSV（10,368,000行）で全数値有限・方向単位長を確認。
+PowerShell実行: `$env:SWARM_EASING_MINUTES='240'; julia tests/test_waypoint_easing_long.jl`
