@@ -37,39 +37,41 @@ Julia/コード版をまたぐ互換性は保証しない。OSクラッシュや
 
 ## CSVプレビューの大容量データ
 
-プレビューはCSVファイルをWeb Worker内で読み込み・検証し、frameごとの位置と方向を
-`Float64Array`へ詰めて保持する。Canvas描画はそのpackedデータを読む。これにより
-全行の文字列分割と、粒子ごとの9数値配列をメインスレッド上へ保持しない。
-Workerを中止して別ファイルへ切り替えるときは前のworkerをterminateする。
+プレビューはWorker内で`File.stream()`を走査し、全frameの時刻・byte offset・byte lengthだけを
+3列の`Float64Array` indexに記録する。粒子データは全行保持せず、scrub/playbackで選択frameの
+`File.slice()`だけ読み込んでpacked `Float64Array`にする。直近3 frameをprefetch/cacheする。
+WorkerはID整合性と全frame boundsをstreaming scan時に検証する。メインスレッドでは
+ファイル全体の文字列分割も粒子ごとの9数値配列保持もしない。
+別ファイル選択時は前のworkerをterminateする。
 
 Chromiumで`n=40, frames=800`（各32,000 point rows）の2D/3D bake CSVを測定した。
 2Dは3,373,002 bytes、3Dは4,320,578 bytes。旧パーサー（commit `9769cc5`）の
 2D heap snapshotではCSV外部文字列約3.37 MB、point配列要素約2.71 MB、配列wrapper約0.52 MBが
-増加した。packed版では800個のFloat64Array backing storeが合計1,536,000 bytes
-（800×40×6×8）で、2D retained heap増加は約1.82 MB。
+増加した。中間のpacked全frame版（commit `74d63fc`）では800個のFloat64Array backing storeが
+合計1,536,000 bytes（800×40×6×8）、retained heap増加は約1.82 MBだった。
 
 3D測定では旧パーサーの同期parseが約58.6 ms、最大requestAnimationFrame間隔が約50 ms。
-Worker版ではparseをメインスレッド外へ移し、最大間隔は約16.7 ms。3D retained heap増加は
+中間packed版ではparseをメインスレッド外へ移し、最大間隔は約16.7 ms。3D retained heap増加は
 約1.77 MB。これらはこのChromium環境・単一runの観測値であり、性能保証ではない。
 検証コマンド: `julia scripts/bake_motion_swarm.jl docs/preview-bench-2d.csv n=40 frames=800 fps=24 seed=51 noise=0.2 chunk_frames=100`
 および dimension=3 の同等設定。ベンチCSVはコミット対象に含めない。
-両CSVでframe 799へのscrubとCanvas更新を確認し、別途Worker経由の小さな正常CSV・
-重複ID CSVも検証（正常データはpacked Float64Array、重複はエラー）。
+両CSVでframe 799へのscrubとCanvas更新を確認し、別途Worker経由のCRLF正常CSV・
+重複ID CSVも検証（slice値一致、正常frameはpacked Float64Array、重複はエラー）。
 
 さらに大きな`n=100, frames=2000`（各200,000 point rows）でも測定。2D CSVは
-20,942,339 bytes、3Dは27,164,120 bytes。workspace内CSVをfetchしてWorkerへ渡し、
-2D/3Dともloadから初期drawまで223/233 ms、最大requestAnimationFrame間隔16.8 ms。
-20点のframe scrubでp95は0.7/0.8 ms、最大2.8/2.3 ms。
-`performance.memory`増加は2D約10.77 MB、3D約10.22 MBで、packed座標本体9.60 MB
-（2000×100×6×8）と整合した。両方ともframe 1999まで表示し、コンソールエラーなし。
+20,942,339 bytes、3Dは27,164,120 bytes。workspace内CSVをstream scanし、2D/3Dのindex構築は
+368/439 ms、初回frame slice読込は13/3 ms。`performance.memory`増加は1.0/1.0 MB未満。
+3D heap snapshotのJSArrayBufferDataは計62,400 bytes（index 48,000 + 3 cached frames 14,400）。
+20点scrubのp95は1.8/4.5 ms、最大9.7/6.7 ms。24 FPS playbackでframe 24まで約1.02秒、
+最大requestAnimationFrame間隔16.8 ms。両方ともframe 1999まで表示し、コンソールエラーなし。
 
-この規模では問題を観測しなかったが、全CSV文字列の読み込みと全frameのpacked配列保持は
-依然としてO(rows)。たとえば240分・24 FPS・100 agentsならpacked位置/方向だけで約1.66 GB、
-加えてCSV文字列・frame metadata・ブラウザ overheadが必要になる。次の限界対策候補は
-Worker内のstreaming scanとframe byte-offset index、選択中frameだけのslice読込であり、
-任意scrub時のI/O待ちと再生prefetchを別途測る必要がある。
+この規模では問題を観測しなかった。残る制約はCSV全体の再走査時間、frame数に比例するindex
+（24 bytes/frame）、選択frame sliceのI/Oとprefetch遅延。240分・24 FPSならindexは約8.29 MB
+（345,600×24 bytes）となり、全point payloadを保持する旧版より大幅に抑えられる。
+scrub測定は20個の均等に離れたframeを逐次読込した単一runで、ランダム連続操作や低速ストレージ、
+より大きいagents数の限界は未検証。
 追加測定コマンド: `julia scripts/bake_motion_swarm.jl docs/preview-bench-long-2d.csv n=100 frames=2000 fps=24 seed=77 noise=0.1 chunk_frames=200`
-および`dimension=3`の同等設定。これらの大容量ベンチCSVは保持・commitしない。
+および`dimension=3`の同等設定。ベンチCSVは削除しcommitに含めない。
 
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
