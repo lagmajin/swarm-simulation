@@ -64,7 +64,7 @@ function main(args=ARGS)
                :flow_x,:flow_y,:flow_z,:flow_turn_rate,:flow_radius,
                :obstacle_x,:obstacle_y,:obstacle_z,:obstacle_radius,
                :obstacle_margin,:obstacle_turn_rate,
-               :waypoint_turn_rate,:waypoint_radius)
+               :waypoint_turn_rate,:waypoint_radius,:waypoint_transition_distance)
     for arg in args[2:end]
         parts=split(arg,'=';limit=2)
         length(parts)==2 || error("expected name=value: $arg")
@@ -80,6 +80,8 @@ function main(args=ARGS)
             parse.(Float64,split(parts[2],';'))
         elseif key==:waypoint_dwells
             parse.(Float64,split(parts[2],';'))
+        elseif key==:waypoint_easing
+            Symbol(parts[2])
         elseif key==:waypoint_loop
             parts[2]=="true" ? true : parts[2]=="false" ? false :
                 error("waypoint_loop must be true or false")

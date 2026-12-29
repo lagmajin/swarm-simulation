@@ -63,6 +63,11 @@ turn_rateは各stepで群れの整列・ノイズ後に加える補正の上限�
 到達半径は `waypoint_radius` で全点共通にするか、`waypoint_radii="2;5;3"` のように点ごとに指定できる。
 区間速度は `waypoint_speeds="3;7;4"` で指定でき、各値はその点へ向かう区間のsimulation単位/秒。
 指定がなければ全区間で `speed` を使い、速度は `waypoint_turn_rate>0` のとき正の有限値を点数分指定する。
+角と速度の切り替えは、既定では従来どおり即時です。`waypoint_transition_distance=12`
+を指定すると、各点の到達半径の外側12 simulation単位から次区間へ向けて方向と速度を補間します。
+`waypoint_easing=linear|smoothstep|smootherstep` で補間カーブを選べ、既定は `smoothstep`。
+次の点へ向かう方向と速度へ到達半径の境界でほぼ一致させ、点を通過した後の切り替えを抑えます。
+非ループ経路の最終点では次区間がないため補間しません。距離0では補間なしです。
 滞留時間は `waypoint_dwells="0.5;0;1"` で点ごとに秒指定できる。0は待機なし。
 滞留中は位置を保持し、待機時間はsimulation step単位に切り上げられる。ループ時は同じ点への
 再到達で再び待機し、非ループ終点に正の滞留があれば待機後その位置を保持する。
@@ -222,3 +227,8 @@ motion-bakeテスト119件、CLIテスト14件成功。
 高速stepが半径を横切る場合の到達位置スナップ、ループ再到達時の再待機、
 非ループ終点での停止保持を検証。CSVの `dwell` 列と不正値拒否も確認。
 motion-bakeテスト146件、CLIテスト18件成功。
+
+2026-12-29: waypoint transition easingを2D/3Dで検証。到達半径の外側で
+次区間の方向と速度へ補間し、linear/smoothstep/smootherstepの検証と
+既定無効時の既存挙動を確認。2DインラインCLIと3D route CSV CLIでも成功。
+motion-bakeテスト162件、CLIテスト18件成功。

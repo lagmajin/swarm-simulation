@@ -100,6 +100,17 @@ function _advance_waypoint!(sim::VicsekSim,particle,index,count,loop,dwell)
     end
 end
 
+_waypoint_ease(progress,style) = style===:linear ? progress :
+    style===:smoothstep ? progress^2*(3-2progress) :
+    progress^3*(progress*(6progress-15)+10)
+
+function _blend_waypoint_direction(incoming,outgoing,progress)
+    start_angle=atan(incoming[2],incoming[1])
+    turn=wrap_delta(atan(outgoing[2],outgoing[1])-start_angle,2π)
+    angle=start_angle+progress*turn
+    return [cos(angle),sin(angle)]
+end
+
 function cell_axis_count(length, radius, max_cells)
     ratio = length / radius
     !isfinite(ratio) || ratio >= max_cells ? max_cells : max(1, floor(Int, ratio))
@@ -112,7 +123,8 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing,
                waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
                waypoint_loop=false, waypoint_radii=nothing, waypoint_speeds=nothing,
-               waypoint_dwells=nothing)
+               waypoint_dwells=nothing, waypoint_transition_distance=0.0,
+               waypoint_easing=:smoothstep)
     p = sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -160,6 +172,13 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
             all(t->t isa Real && !(t isa Bool) && isfinite(t) && t>=0,waypoint_dwells) ||
             throw(ArgumentError("waypoint_dwells requires active waypoint steering and one finite non-negative dwell per waypoint"))
     end
+    (waypoint_transition_distance isa Real && !(waypoint_transition_distance isa Bool) &&
+     isfinite(waypoint_transition_distance) && waypoint_transition_distance>=0) ||
+        throw(ArgumentError("waypoint_transition_distance must be finite and non-negative"))
+    waypoint_easing in (:linear,:smoothstep,:smootherstep) ||
+        throw(ArgumentError("waypoint_easing must be :linear, :smoothstep, or :smootherstep"))
+    waypoint_transition_distance>0 && (waypoints===nothing || waypoint_turn_rate<=0) &&
+        throw(ArgumentError("positive waypoint_transition_distance requires active waypoint steering"))
     waypoint_loop isa Bool ||
         throw(ArgumentError("waypoint_loop must be true or false"))
     isfinite(flow_turn_rate) && flow_turn_rate>=0 ||
@@ -209,6 +228,8 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
     end
 
     new_angles = similar(ang)
+    waypoint_step_speeds=waypoint_speeds===nothing ? fill(p.speed,p.n) :
+        [waypoint_speeds[sim.waypoint_index[i]] for i in 1:p.n]
     for i in 1:p.n
         xi, yi = pos[i, 1], pos[i, 2]
         s = c = 0.0
@@ -248,11 +269,35 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                 dwell=waypoint_dwells===nothing ? 0.0 : waypoint_dwells[index]
                 _advance_waypoint!(sim,i,index,length(waypoints),waypoint_loop,dwell)
             end
+            waypoint_speeds===nothing ||
+                (waypoint_step_speeds[i]=waypoint_speeds[sim.waypoint_index[i]])
             if sim.waypoint_dwell_remaining[i]<=0 && !sim.waypoint_finished[i]
-                point=waypoints[sim.waypoint_index[i]]
+                index=sim.waypoint_index[i]
+                point=waypoints[index]
                 dx=wrap_delta(point[1]-xi,p.width); dy=wrap_delta(point[2]-yi,p.height)
-                if hypot(dx,dy)>eps(Float64)
-                    desired=atan(dy,dx)
+                distance=hypot(dx,dy)
+                desired_delta=distance>eps(Float64) ? [dx/distance,dy/distance] : [0.0,0.0]
+                next_index=index<length(waypoints) ? index+1 :
+                    (waypoint_loop ? 1 : index)
+                if waypoint_transition_distance>0 && next_index!=index
+                    next=waypoints[next_index]
+                    outgoing=[wrap_delta(next[1]-point[1],p.width),
+                              wrap_delta(next[2]-point[2],p.height)]
+                    outgoing_length=hypot(outgoing...)
+                    if outgoing_length>eps(Float64)
+                        radius=waypoint_radii===nothing ? waypoint_radius : waypoint_radii[index]
+                        progress=clamp((radius+waypoint_transition_distance-distance)/
+                                       waypoint_transition_distance,0.0,1.0)
+                        progress=_waypoint_ease(progress,waypoint_easing)
+                        next_speed=waypoint_speeds===nothing ? p.speed : waypoint_speeds[next_index]
+                        current_speed=waypoint_speeds===nothing ? p.speed : waypoint_speeds[index]
+                        waypoint_step_speeds[i]=(1-progress)*current_speed+progress*next_speed
+                        desired_delta=_blend_waypoint_direction(
+                            desired_delta,outgoing./outgoing_length,progress)
+                    end
+                end
+                if distance>eps(Float64)
+                    desired=atan(desired_delta[2],desired_delta[1])
                     correction=wrap_delta(desired-new_angles[i],2π)
                     limit=waypoint_turn_rate*p.dt
                     new_angles[i]+=clamp(correction,-limit,limit)
@@ -303,7 +348,7 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
             continue
         end
         sim.waypoint_finished[i] && continue
-        agent_speed=waypoint_speeds===nothing ? p.speed : waypoint_speeds[sim.waypoint_index[i]]
+        agent_speed=waypoint_step_speeds[i]
         vx = agent_speed * cos(new_angles[i]); vy = agent_speed * sin(new_angles[i])
         hold_for_dwell=false
         if waypoints!==nothing && waypoint_turn_rate>0

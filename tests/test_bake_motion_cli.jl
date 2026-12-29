@@ -29,7 +29,8 @@ include(joinpath(@__DIR__,"..","scripts","bake_motion_swarm.jl"))
         main([inline_radii,"n=1","frames=2","seed=11","noise=0",
               "waypoints=20,25;70,60","waypoint_radii=2;8","waypoint_speeds=3;7",
               "waypoint_dwells=0.2;0",
-              "waypoint_turn_rate=2"])
+              "waypoint_turn_rate=2","waypoint_transition_distance=5",
+              "waypoint_easing=smootherstep"])
         @test length(readlines(inline_radii))==3
         @test_throws ErrorException main([
             joinpath(directory,"radius_conflict.csv"),"n=1","frames=2","seed=11",
@@ -44,7 +45,8 @@ include(joinpath(@__DIR__,"..","scripts","bake_motion_swarm.jl"))
         @test read_waypoints_file(route3d,3).dwells==[0.2,0.0]
         output3d=joinpath(directory,"bake3d.csv")
         main([output3d,"dimension=3","n=1","frames=2","seed=11","noise=0",
-              "waypoints_file=$route3d","waypoint_turn_rate=2"])
+              "waypoints_file=$route3d","waypoint_turn_rate=2",
+              "waypoint_transition_distance=5","waypoint_easing=smoothstep"])
         @test length(readlines(output3d))==3
         @test_throws ErrorException main([
             joinpath(directory,"speed_conflict.csv"),"dimension=3","n=1",

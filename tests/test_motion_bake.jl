@@ -73,6 +73,14 @@ end
     waypoint_dwells_kw=(waypoints=[(50.0,50.0),(60.0,50.0)],
                         waypoint_turn_rate=2.0,waypoint_dwells=[0.2,0.0])
     @test render(;seed=17,waypoint_dwells_kw...)==render(;seed=17,waypoint_dwells_kw...)
+    waypoint_transition_kw=(waypoints=[(50.0,50.0),(60.0,50.0)],
+        waypoint_turn_rate=2.0,waypoint_speeds=[3.0,7.0],
+        waypoint_transition_distance=10.0,waypoint_easing=:smootherstep)
+    @test render(;seed=17,waypoint_transition_kw...)==
+          render(;seed=17,waypoint_transition_kw...)
+    @test MotionBake.VicsekModel._waypoint_ease(0.25,:linear)==0.25
+    @test MotionBake.VicsekModel._waypoint_ease(0.25,:smoothstep)≈0.15625
+    @test MotionBake.VicsekModel._waypoint_ease(0.25,:smootherstep)≈0.103515625
     @test_throws ArgumentError render(waypoint_turn_rate=1.0)
     @test_throws ArgumentError render(;waypoint_kw...,waypoint_radius=0.0)
     @test_throws ArgumentError render(;waypoint_kw...,waypoint_loop=1)
@@ -86,6 +94,10 @@ end
     @test_throws ArgumentError render(;waypoint_dwells_kw...,waypoint_dwells=[0.2])
     @test_throws ArgumentError render(;waypoint_dwells_kw...,waypoint_dwells=[0.2,-0.1])
     @test_throws ArgumentError render(waypoint_dwells=[0.2,0.0])
+    @test_throws ArgumentError render(;waypoint_transition_kw...,
+        waypoint_transition_distance=-1.0)
+    @test_throws ArgumentError render(;waypoint_transition_kw...,waypoint_easing=:cubic)
+    @test_throws ArgumentError render(waypoint_transition_distance=1.0)
 end
 
 @testset "True 3D point bake" begin
@@ -263,6 +275,22 @@ end
     @test crossing_dwell.waypoint_index[1]==2
     @test crossing_dwell.positions[1,:]≈[49.0,50.0,50.0]
     @test crossing_dwell.waypoint_dwell_remaining[1]≈0.14
+
+    eased3d=model.Vicsek3DSim(model.Vicsek3DParams(n=1,width=100.0,height=100.0,
+        depth=100.0,noise=0.0,speed=2.0,dt=0.1,radius=1.0);seed=15)
+    eased3d.positions[1,:]=[49.0,50.0,50.0]
+    eased3d.directions[1,:]=[1.0,0.0,0.0]
+    smooth_progress=0.55^2*(3-2*0.55)
+    speed3d=2.0+(6.0-2.0)*smooth_progress
+    heading3d=[cos(0.5π*smooth_progress),sin(0.5π*smooth_progress),0.0]
+    model.step!(eased3d;waypoints=[(50.0,50.0,50.0),(50.0,60.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=0.1,waypoint_speeds=[2.0,6.0],
+        waypoint_transition_distance=2.0,waypoint_easing=:smoothstep)
+    @test eased3d.directions[1,:]≈heading3d
+    @test eased3d.positions[1,:]≈[49.0,50.0,50.0].+0.1speed3d.*heading3d
+    opposite3d=model._blend_waypoint_direction([1.0,0.0,0.0],[-1.0,0.0,0.0],0.5)
+    @test all(isfinite,opposite3d)
+    @test hypot(opposite3d...)≈1.0
 end
 
 @testset "Target steering geometry" begin
@@ -384,6 +412,34 @@ end
     model.step!(profile;waypoints=route,waypoint_turn_rate=100.0,
         waypoint_radius=1.0,waypoint_speeds=[3.0,7.0])
     @test profile.positions[1,:]≈[60.7,20.0]
+
+    eased=model.VicsekSim(model.VicsekParams(n=1,width=100.0,height=100.0,
+        noise=0.0,speed=2.0,dt=0.1,radius=1.0);seed=16)
+    eased.positions[1,:]=[49.0,50.0]
+    eased.angles[1]=0.0
+    linear_progress=0.55
+    smooth_progress_2d=linear_progress^2*(3-2linear_progress)
+    speed_linear=2.0+(6.0-2.0)*linear_progress
+    heading_linear=[cos(0.5π*linear_progress),-sin(0.5π*linear_progress)]
+    model.step!(eased;waypoints=[(50.0,50.0),(50.0,40.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=0.1,waypoint_speeds=[2.0,6.0],
+        waypoint_transition_distance=2.0,waypoint_easing=:linear)
+    @test [cos(eased.angles[1]),sin(eased.angles[1])]≈heading_linear
+    @test eased.positions[1,:]≈[49.0,50.0].+0.1speed_linear.*heading_linear
+
+    eased_smooth=model.VicsekSim(model.VicsekParams(n=1,width=100.0,height=100.0,
+        noise=0.0,speed=2.0,dt=0.1,radius=1.0);seed=17)
+    eased_smooth.positions[1,:]=[49.0,50.0]
+    eased_smooth.angles[1]=0.0
+    model.step!(eased_smooth;waypoints=[(50.0,50.0),(50.0,40.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=0.1,waypoint_speeds=[2.0,6.0],
+        waypoint_transition_distance=2.0,waypoint_easing=:smoothstep)
+    @test [cos(eased_smooth.angles[1]),sin(eased_smooth.angles[1])]≈
+          [cos(0.5π*smooth_progress_2d),-sin(0.5π*smooth_progress_2d)]
+    @test eased_smooth.positions[1,1]≈49.0+0.1*(2.0+4.0*smooth_progress_2d)*
+          cos(eased_smooth.angles[1])
+    opposite2d=model._blend_waypoint_direction([1.0,0.0],[-1.0,0.0],0.5)
+    @test opposite2d≈[0.0,-1.0] atol=1e-12
 
     dwell=model.VicsekSim(model.VicsekParams(n=1,width=100.0,height=100.0,
         noise=0.0,speed=2.0,dt=0.1,radius=1.0);seed=10)
