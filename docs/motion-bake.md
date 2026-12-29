@@ -111,6 +111,23 @@ index 2,880 bytes（120×3×8）と3 frame cache 589,824 bytes
 未検証。今回の同時要求はframe読込の並列呼出し試験で、実際のポインタ入力イベントや
 低速媒体との組合せではない。ベンチCSVは削除しcommitに含めない。
 
+### 4K agents・長尺CSV
+
+`n=4096, fps=24, seed=109, noise=0.1`で、2Dは1,200 frames（50秒）、3Dは900 frames
+（37.5秒）のCSVをプレビュー測定した。2Dは526,055,415 bytes、3Dは505,041,014 bytes。
+2D/3Dのstream scanは4.70/3.89秒、初回frameは16.7/12.7 ms。20点scrub p95は
+13.9/14.5 ms（最大14.8/14.9 ms）。再生はframe 24まで1.008/1.013秒で、2Dの最大rAF間隔は
+16.8 ms。どちらも選択frameを4,096 pointsとして表示し、ブラウザconsole errorなし。
+
+`performance.memory`のheap増加は再測定で約6.1/4.3 MB。heap snapshotのArrayBuffer backing storeは
+2D 618,624 bytes（1,200×3×8のindex 28,800 + 3-frame cache 589,824）、
+3D 611,424 bytes（900×3×8のindex 21,600 + 同cache 589,824）で計算と一致。
+3Dの1,200-frame版（674,687,152 bytes）はbrowser workspace fetchが失敗し、preview測定できなかった。
+そこで3Dは900 framesに短縮して計測できた値を記載した。これはプレビューアプリのCSV parse失敗ではなく、
+ブラウザへのworkspaceファイル受け渡し時点の失敗。実際の許容上限は特定できていない。
+この検証では長尺4Kでもframe sliceは軽く、scan時間とworkspaceから大容量ファイルを渡す経路が
+先に制約となった。ベンチCSVは削除しcommitに含めない。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
