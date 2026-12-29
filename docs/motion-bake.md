@@ -56,6 +56,21 @@ Worker版ではparseをメインスレッド外へ移し、最大間隔は約16.
 両CSVでframe 799へのscrubとCanvas更新を確認し、別途Worker経由の小さな正常CSV・
 重複ID CSVも検証（正常データはpacked Float64Array、重複はエラー）。
 
+さらに大きな`n=100, frames=2000`（各200,000 point rows）でも測定。2D CSVは
+20,942,339 bytes、3Dは27,164,120 bytes。workspace内CSVをfetchしてWorkerへ渡し、
+2D/3Dともloadから初期drawまで223/233 ms、最大requestAnimationFrame間隔16.8 ms。
+20点のframe scrubでp95は0.7/0.8 ms、最大2.8/2.3 ms。
+`performance.memory`増加は2D約10.77 MB、3D約10.22 MBで、packed座標本体9.60 MB
+（2000×100×6×8）と整合した。両方ともframe 1999まで表示し、コンソールエラーなし。
+
+この規模では問題を観測しなかったが、全CSV文字列の読み込みと全frameのpacked配列保持は
+依然としてO(rows)。たとえば240分・24 FPS・100 agentsならpacked位置/方向だけで約1.66 GB、
+加えてCSV文字列・frame metadata・ブラウザ overheadが必要になる。次の限界対策候補は
+Worker内のstreaming scanとframe byte-offset index、選択中frameだけのslice読込であり、
+任意scrub時のI/O待ちと再生prefetchを別途測る必要がある。
+追加測定コマンド: `julia scripts/bake_motion_swarm.jl docs/preview-bench-long-2d.csv n=100 frames=2000 fps=24 seed=77 noise=0.1 chunk_frames=200`
+および`dimension=3`の同等設定。これらの大容量ベンチCSVは保持・commitしない。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
