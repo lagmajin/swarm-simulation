@@ -367,6 +367,22 @@ stale indexやrequestの残留を観測しなかった。headless Edgeの`perfor
 これは検証した3種類の入力形式エラーに限り、任意のI/O障害やGoogle Chrome固有挙動は含まない。
 test CSVとprofileは削除した。
 
+### Background tabからのscrub / playback復帰
+
+3つの新規Edge profileで4K 3D・120-frame CSV（66,751,957 bytes、4096 agents）をloadし、
+各sessionでscrub中とplayback中に別tabへ切替えて1.8秒background化、その後preview tabへ復帰。
+scrub phaseはreverse 1秒・Worker frame delay 1.2秒。backgroundへ移る直前はpending 1、queued target
+115/115/117、draining true。hidden中もpendingは1の上限内。復帰後scrub target 0へ到達し、
+drainは16.6 / 1,989.1 / 2,429.3 ms。background中のrAF throttlingでinput phaseが1.84–1.86秒に延びた。
+
+続くforward playbackはrunning=true・frame 0でbackgroundへ移し、visible復帰後は全sessionでframe 119まで完走。
+playback durationは4,966.6–4,983.9 ms、background suspendを含む最大rAF gapは1,816.4–1,832.7 ms。
+resume後pending peak 1、最終pending/request map 0、queue null、draining/running false、
+Worker alive、cache 3 frames / 589,824 bytes。3 profileともvisibility eventはvisible→hidden→visibleを記録し、
+CDP exception / console errorなし。`performance.memory.usedJSHeapSize`は10,000,000 bytes固定で、
+このworkloadではheap trend比較に使えない。これはheadless Edgeのbackground tab切替であり、
+OS suspend・browser crash・Google Chrome固有挙動を示さない。CSVとprofileは試験後に削除した。
+
 ### 3つの独立profileでのmulti-session再現
 
 さらに新規user-data-dirのEdge processを3つ順番に起動し、各processで実ファイルinputから同一の
