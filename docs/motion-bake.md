@@ -398,6 +398,20 @@ backingStorageSizeは全profile 616,915 bytesに戻った。`performance.memory`
 CDP exception / console errorなし。profileとCSVは試験後に削除した。このheadless Edge workloadは
 viewport・plane変更中の描画復帰を検証し、GPU pressureやChrome固有挙動は対象外。
 
+### 全frame random-accessによるcache churn
+
+新規Edge profileを3つ作成し、4K 3D・120-frame CSV（66,891,199 bytes、4096 agents）をload。
+seed 374/375/376で生成した異なる決定論的順列により全120 frameを1回ずつscrubし、同じ順序を逆走、
+その後frame 0/29/59/89/119を再訪した。各sessionのforward/reverse sweepは2.44–2.51秒。
+
+全sessionでcache peakは3 frames / 589,824 bytes、pending requestとframe request mapのpeakは各1。
+5 anchor frameのFloat64 payload hashは初回と再訪で全て一致し、cache eviction後も再読込内容が安定。
+続くforward playbackは4,965.4–4,967.5 msでframe 119まで完走。終了時pending/request map 0、queue null、
+draining/running false、Worker alive、cache上限3 frames。CDP明示GC後usedSize 675,988–676,116 bytes、
+backingStorageSizeは全profile 616,881 bytes。CDP exception / console errorなし。
+headless Edgeの`performance.memory`は固定値のためこの測定では採用せず、Chrome固有挙動や長期上限は保証しない。
+試験CSVとprofileは削除した。
+
 ### 3つの独立profileでのmulti-session再現
 
 さらに新規user-data-dirのEdge processを3つ順番に起動し、各processで実ファイルinputから同一の
