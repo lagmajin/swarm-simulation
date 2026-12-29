@@ -243,6 +243,21 @@ queue null、draining false、drain promiseなし。scrub後の通常再生は4.
 最大rAF 16.8 ms、pending peak 1。最終cacheは3 frames / 589,824 bytes、console errorなし。
 1.2秒遅延は合成stress条件で、実媒体の遅延値ではない。stress CSVは測定後に削除した。
 
+### ローカル媒体でのscrub / 全長再生サイクル
+
+合成dispatch遅延を使わず、作業領域のX:上に生成した4K 3D・120-frame CSV
+（66,997,182 bytes）で、1秒のreverse scrub（requestAnimationFrameごと、約60 Hz）と全長再生を
+3回交互に実施。scrubは各回61 input、1,018–1,026 ms、pending peak 1。続く再生は
+4,982 / 4,983 / 4,983 msで全てframe 119まで完走し、pending peak 1、最大rAF 16.8 ms。
+各回終了時にpending 0、queue null、draining false、cache 3 frames / 589,824 bytes。
+さらに最後のscrub単独確認では62 input、1,017 msで指定frame 0を表示し、pending 0。
+
+ページの`performance.memory.usedJSHeapSize`はサイクル後7,090,640 bytes、追加scrub後
+6,161,043 bytes。heap snapshotのArrayBuffer backing storeは592,704 bytes
+（index 2,880 + cache 589,824）で、cache外の増加は観測しなかった。これらのheap値は
+GC時点で変動する単一sessionの観測であり、長時間運用の漏れなしを証明するものではない。
+console errorなし。CSVは試験後に削除。測定はX:のworkspace媒体に限り、他の物理媒体の性能は示さない。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
