@@ -3,7 +3,7 @@ using Statistics
 include(joinpath(@__DIR__,"..","julia","motion_bake.jl"))
 using .MotionBake
 
-const LONG_FRAMES=1200
+const LONG_FRAMES=3600
 const LONG_FPS=30.0
 const LONG_SUBSTEPS=2
 const LONG_COUNT=24
@@ -77,7 +77,7 @@ function check_long_bake(dimension,seed)
 end
 
 @testset "Long multi-seed waypoint transition easing" begin
-    for dimension in (2,3), seed in (7,19,41)
+    for dimension in (2,3), seed in (7,19,41,73,101,203)
         legacy=long_step_metrics(dimension,seed,0.0)
         eased=long_step_metrics(dimension,seed,20.0)
         @test legacy.finite && eased.finite
