@@ -181,9 +181,11 @@ cacheも589,824 bytes（3 frames）で一定。`performance.memory`のround end�
 同じ専用test directoryでの小さなwrite/read probeもWindowsから「There is not enough space on the disk」
 で失敗したため、Drive mountをread/write可能なbenchmark媒体とは確認できなかった。
 これは保存容量表示と書込API結果が一致しない状態で、Google Driveのremote容量・同期状態・file-system
-制約のどれかはこの環境から判別できない。途中ファイルとtest directoryは削除し、CSV uploadや
-scrub/playback測定は行っていない。使用可能な別媒体としてはユーザー側でG:の書込可能状態を
-回復するか、別の低速媒体を接続する必要がある。
+制約のどれかはこの環境から判別できない。追加でmount直下の4 directory entryに小さな一時dir/write
+probeを試したが、1箇所は同じdisk-full、2箇所はdirectory create時に`Incorrect function`、
+残り1箇所はmount上で作成不可。probe用dir・partialは削除した。CSV uploadやscrub/playback測定は
+行っていない。使用可能な別媒体としてはユーザー側でG:の書込可能状態を回復するか、別の低速媒体を
+接続する必要がある。
 
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
