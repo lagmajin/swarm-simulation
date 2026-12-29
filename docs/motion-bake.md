@@ -310,6 +310,15 @@ delayありplaybackのpending peakは2（通常frame request + prefetch）を返
 delayなしreverse 1-cycleでもframe 0→全長再生frame 11、pending peak 1、console errorなし。
 `node --check docs/preview-benchmark.js`と`git diff --check`は成功。smoke CSVは削除済み。
 
+同じrunnerを4K 3D・120-frame CSV（66,889,706 bytes、4096 agents、seed 241）で遅延注入なし、
+3 cycles、1秒 scrub、reverse/forward/pingpongで実行。各回61 input、input phase 1,016.4 / 1,016.5 /
+1,016.8 ms、drain 0 ms。scrub frameは0/119/0に到達し、pending peakは全回1、queue peakは全回0。
+各playbackは4,982.9 / 4,981.5 / 4,983.6 msでframe 119に到達、playback pending peak 1。
+最大rAF gapは16.8 / 32.7 / 16.8 ms。heap-used sampleは1,903,224–48,497,690 bytesと上下し、
+単調増加ではなかった。最終pending/request map 0、queue null、draining false、worker alive。
+heap snapshotのArrayBuffer backing storeは592,704 bytes（index 2,880 + 3-frame cache 589,824）で、
+console errorなし。これは3-cycle単一sessionで、GC timingを含むheap-used値だけから長期漏れは判定しない。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
