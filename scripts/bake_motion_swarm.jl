@@ -10,15 +10,20 @@ function read_waypoints_file(path,dimension)
     expected=dimension==2 ? ["x","y"] : ["x","y","z"]
     isempty(lines) && error("waypoints file is empty: $path")
     header=lowercase.(strip.(split(lines[1],',')))
-    has_radii=header==[expected;"radius"]
-    (header==expected || has_radii) ||
-        error("waypoints file header must be $(join(expected,',')) with optional radius: $path")
+    radius_header=[expected;"radius"]
+    speed_header=[expected;"speed"]
+    combined_header=[expected;"radius";"speed"]
+    has_radii=header==radius_header || header==combined_header
+    has_speeds=header==speed_header || header==combined_header
+    (header==expected || has_radii || has_speeds) ||
+        error("waypoints file header must be $(join(expected,',')) with optional radius and speed: $path")
     length(lines)>1 || error("waypoints file contains no points: $path")
     points=Tuple{Vararg{Float64}}[]
     radii=Float64[]
+    speeds=Float64[]
     for (line_number,line) in enumerate(lines[2:end])
         fields=strip.(split(line,','))
-        expected_columns=dimension+(has_radii ? 1 : 0)
+        expected_columns=dimension+(has_radii ? 1 : 0)+(has_speeds ? 1 : 0)
         length(fields)==expected_columns ||
             error("waypoints file line $(line_number+1) must contain $expected_columns values")
         values=parse.(Float64,fields)
@@ -27,13 +32,20 @@ function read_waypoints_file(path,dimension)
             error("waypoints file line $(line_number+1) contains a non-finite coordinate")
         push!(points,Tuple(point))
         if has_radii
-            radius=values[end]
+            radius=values[dimension+1]
             isfinite(radius) && radius>0 ||
                 error("waypoints file line $(line_number+1) radius must be finite and positive")
             push!(radii,radius)
         end
+        if has_speeds
+            speed=values[end]
+            isfinite(speed) && speed>0 ||
+                error("waypoints file line $(line_number+1) speed must be finite and positive")
+            push!(speeds,speed)
+        end
     end
-    return (waypoints=points,radii=has_radii ? radii : nothing)
+    return (waypoints=points,radii=has_radii ? radii : nothing,
+            speeds=has_speeds ? speeds : nothing)
 end
 
 function main(args=ARGS)
@@ -58,6 +70,8 @@ function main(args=ARGS)
         elseif key==:waypoints_file
             parts[2]
         elseif key==:waypoint_radii
+            parse.(Float64,split(parts[2],';'))
+        elseif key==:waypoint_speeds
             parse.(Float64,split(parts[2],';'))
         elseif key==:waypoint_loop
             parts[2]=="true" ? true : parts[2]=="false" ? false :
@@ -111,6 +125,11 @@ function main(args=ARGS)
                 haskey(options,:waypoint_radii) &&
                     error("route CSV radius column conflicts with waypoint_radii")
                 options[:waypoint_radii]=route.radii
+            end
+            if route.speeds!==nothing
+                haskey(options,:waypoint_speeds) &&
+                    error("route CSV speed column conflicts with waypoint_speeds")
+                options[:waypoint_speeds]=route.speeds
             end
         end
         dimension==3 ? bake3d(io;options...) : bake(io;options...)

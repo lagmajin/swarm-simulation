@@ -66,12 +66,20 @@ end
     waypoint_radii_kw=(waypoints=[(50.0,50.0),(60.0,50.0)],
                        waypoint_turn_rate=2.0,waypoint_radii=[6.0,2.0])
     @test render(;seed=17,waypoint_radii_kw...)==render(;seed=17,waypoint_radii_kw...)
+    waypoint_speeds_kw=(waypoints=[(50.0,50.0),(60.0,50.0)],
+                        waypoint_turn_rate=2.0,waypoint_speeds=[3.0,7.0])
+    @test render(;seed=17,waypoint_speeds_kw...)==render(;seed=17,waypoint_speeds_kw...)
+    @test render(;seed=17,waypoint_speeds_kw...)!=render(seed=17)
     @test_throws ArgumentError render(waypoint_turn_rate=1.0)
     @test_throws ArgumentError render(;waypoint_kw...,waypoint_radius=0.0)
     @test_throws ArgumentError render(;waypoint_kw...,waypoint_loop=1)
     @test_throws ArgumentError render(;waypoint_radii_kw...,waypoint_radii=[6.0])
     @test_throws ArgumentError render(;waypoint_radii_kw...,waypoint_radii=[6.0,0.0])
     @test_throws ArgumentError render(;waypoint_radii_kw...,waypoint_radii=2.0)
+    @test_throws ArgumentError render(;waypoint_speeds_kw...,waypoint_speeds=[3.0])
+    @test_throws ArgumentError render(;waypoint_speeds_kw...,waypoint_speeds=[3.0,0.0])
+    @test_throws ArgumentError render(;waypoint_speeds_kw...,waypoint_speeds=(3.0,true))
+    @test_throws ArgumentError render(waypoint_speeds=[3.0,7.0])
 end
 
 @testset "True 3D point bake" begin
@@ -196,6 +204,21 @@ end
     model.step!(crossing;waypoints=[(2.0,50.0,50.0),(40.0,50.0,50.0)],
         waypoint_turn_rate=100.0,waypoint_radius=1.0)
     @test crossing.waypoint_index[1]==2
+
+    profile=model.Vicsek3DSim(model.Vicsek3DParams(n=1,width=100.0,height=100.0,
+        depth=100.0,noise=0.0,speed=2.0,dt=0.1,radius=1.0);seed=7)
+    profile.positions[1,:]=[20.0,50.0,50.0]
+    profile.directions[1,:]=[1.0,0.0,0.0]
+    route=[(40.0,50.0,50.0),(80.0,50.0,50.0)]
+    model.step!(profile;waypoints=route,waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_speeds=[3.0,7.0])
+    @test profile.positions[1,:]≈[20.3,50.0,50.0]
+    profile.positions[1,:]=[60.0,50.0,50.0]
+    profile.directions[1,:]=[1.0,0.0,0.0]
+    profile.waypoint_index[1]=2
+    model.step!(profile;waypoints=route,waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_speeds=[3.0,7.0])
+    @test profile.positions[1,:]≈[60.7,50.0,50.0]
 end
 
 @testset "Target steering geometry" begin
@@ -302,4 +325,19 @@ end
     model.step!(crossing;waypoints=[(2.0,50.0),(40.0,50.0)],
         waypoint_turn_rate=100.0,waypoint_radius=1.0)
     @test crossing.waypoint_index[1]==2
+
+    profile=model.VicsekSim(model.VicsekParams(n=1,width=100.0,height=100.0,
+        noise=0.0,speed=2.0,dt=0.1,radius=1.0);seed=6)
+    profile.positions[1,:]=[20.0,20.0]
+    profile.angles[1]=0.0
+    route=[(40.0,20.0),(80.0,20.0)]
+    model.step!(profile;waypoints=route,waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_speeds=[3.0,7.0])
+    @test profile.positions[1,:]≈[20.3,20.0]
+    profile.positions[1,:]=[60.0,20.0]
+    profile.angles[1]=0.0
+    profile.waypoint_index[1]=2
+    model.step!(profile;waypoints=route,waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_speeds=[3.0,7.0])
+    @test profile.positions[1,:]≈[60.7,20.0]
 end

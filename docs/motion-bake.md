@@ -61,10 +61,15 @@ turn_rateは各stepで群れの整列・ノイズ後に加える補正の上限�
 ベイク中の各粒子の経路インデックスは独立して進む。制御順はターゲットの後、flow・障害物・
 領域の前。ターゲット等と重ねた場合は、後段の制御も方向を補正する。
 到達半径は `waypoint_radius` で全点共通にするか、`waypoint_radii="2;5;3"` のように点ごとに指定できる。
+区間速度は `waypoint_speeds="3;7;4"` で指定でき、各値はその点へ向かう区間のsimulation単位/秒。
+指定がなければ全区間で `speed` を使い、速度は `waypoint_turn_rate>0` のとき正の有限値を点数分指定する。
 長い経路は `waypoints_file=route.csv` で読み込める。CSVは `x,y` / `x,y,radius` または
-`x,y,z` / `x,y,z,radius` ヘッダー必須で、1行につき1点。半径列がある場合は各点の半径を使う。
+`x,y,speed` / `x,y,radius,speed`、3Dでは `x,y,z` / `x,y,z,radius` /
+`x,y,z,speed` / `x,y,z,radius,speed` ヘッダー必須で、1行につき1点。
+半径列・速度列があれば各点/区間の値として使う。
 空行と `#` から始まるコメント行は無視する。`dimension=3` では3Dヘッダーが必須。
-ファイル指定とインライン `waypoints` は同時に使えず、半径列と `waypoint_radii` も同時に使えない。
+ファイル指定とインライン `waypoints` は同時に使えず、ファイルの半径/速度列と
+`waypoint_radii` / `waypoint_speeds` もそれぞれ同時に使えない。
 
 speedはsimulation単位/秒、width/height/radiusはsimulation単位。
 scaleは出力座標の倍率、offsetは平面に垂直な軸の出力座標。
@@ -205,3 +210,8 @@ loop=true）と対応する2Dベイクを確認。
 2026-12-29: waypointごとの到達半径をAPI/CLIとCSV radius列で確認。
 2D/3Dの直接制御、route CSVの radius列、インライン `waypoint_radii` 指定が通り、
 半径数の不一致・非正値・CSV列の競合を拒否。motion-bakeテスト109件、CLIテスト11件成功。
+
+2026-12-29: waypoint速度プロファイルを2D/3Dの直接stepで確認。profile `[3,7]` の
+区間移動量が `dt=0.1` でそれぞれ0.3/0.7になり、既定速度2.0を上書きする。
+インライン指定と2D複合radius/speed列、3D speed列からのベイクも成功。
+motion-bakeテスト119件、CLIテスト14件成功。

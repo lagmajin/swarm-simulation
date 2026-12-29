@@ -84,7 +84,7 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
                obstacle=nothing, obstacle_radius=nothing, obstacle_margin=0.0,
                obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing,
                waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
-               waypoint_loop=false, waypoint_radii=nothing)
+               waypoint_loop=false, waypoint_radii=nothing, waypoint_speeds=nothing)
     p = sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -115,6 +115,14 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
         waypoints!==nothing && length(waypoint_radii)==length(waypoints) &&
             all(r->r isa Real && isfinite(r) && r>0,waypoint_radii) ||
             throw(ArgumentError("waypoint_radii must contain one finite positive radius per waypoint"))
+    end
+    if waypoint_speeds!==nothing
+        (waypoint_speeds isa AbstractVector || waypoint_speeds isa Tuple) ||
+            throw(ArgumentError("waypoint_speeds must be a vector or tuple"))
+        waypoints!==nothing && waypoint_turn_rate>0 &&
+            length(waypoint_speeds)==length(waypoints) &&
+            all(v->v isa Real && !(v isa Bool) && isfinite(v) && v>0,waypoint_speeds) ||
+            throw(ArgumentError("waypoint_speeds requires active waypoint steering and one finite positive speed per waypoint"))
     end
     waypoint_loop isa Bool ||
         throw(ArgumentError("waypoint_loop must be true or false"))
@@ -251,7 +259,8 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
     end
     sim.angles = new_angles
     for i in 1:p.n
-        vx = p.speed * cos(new_angles[i]); vy = p.speed * sin(new_angles[i])
+        agent_speed=waypoint_speeds===nothing ? p.speed : waypoint_speeds[sim.waypoint_index[i]]
+        vx = agent_speed * cos(new_angles[i]); vy = agent_speed * sin(new_angles[i])
         if waypoints!==nothing && waypoint_turn_rate>0
             index=sim.waypoint_index[i]
             point=waypoints[index]

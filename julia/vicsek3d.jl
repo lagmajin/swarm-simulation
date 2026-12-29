@@ -109,7 +109,7 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                obstacle=nothing, obstacle_radius=nothing, obstacle_margin=0.0,
                obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing,
                waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
-               waypoint_loop=false, waypoint_radii=nothing)
+               waypoint_loop=false, waypoint_radii=nothing, waypoint_speeds=nothing)
     p=sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -140,6 +140,14 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
         waypoints!==nothing && length(waypoint_radii)==length(waypoints) &&
             all(r->r isa Real && isfinite(r) && r>0,waypoint_radii) ||
             throw(ArgumentError("waypoint_radii must contain one finite positive radius per waypoint"))
+    end
+    if waypoint_speeds!==nothing
+        (waypoint_speeds isa AbstractVector || waypoint_speeds isa Tuple) ||
+            throw(ArgumentError("waypoint_speeds must be a vector or tuple"))
+        waypoints!==nothing && waypoint_turn_rate>0 &&
+            length(waypoint_speeds)==length(waypoints) &&
+            all(v->v isa Real && !(v isa Bool) && isfinite(v) && v>0,waypoint_speeds) ||
+            throw(ArgumentError("waypoint_speeds requires active waypoint steering and one finite positive speed per waypoint"))
     end
     waypoint_loop isa Bool ||
         throw(ArgumentError("waypoint_loop must be true or false"))
@@ -283,6 +291,7 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
     sim.directions=new_directions
     dims=[p.width,p.height,p.depth]
     for i in 1:p.n
+        agent_speed=waypoint_speeds===nothing ? p.speed : waypoint_speeds[sim.waypoint_index[i]]
         if waypoints!==nothing && waypoint_turn_rate>0
             index=sim.waypoint_index[i]
             point=waypoints[index]
@@ -290,14 +299,14 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
             delta=[wrap_delta(point[1]-pos[i,1],p.width),
                    wrap_delta(point[2]-pos[i,2],p.height),
                    wrap_delta(point[3]-pos[i,3],p.depth)]
-            displacement=p.speed*p.dt.*new_directions[i,:]
+            displacement=agent_speed*p.dt.*new_directions[i,:]
             if _segment_hits_periodic_ball(delta,displacement,dims,arrival_radius)
                 sim.waypoint_index[i]=index<length(waypoints) ? index+1 :
                     (waypoint_loop ? 1 : index)
             end
         end
         for axis in 1:3
-            pos[i,axis]=mod(pos[i,axis]+p.speed*new_directions[i,axis]*p.dt,dims[axis])
+            pos[i,axis]=mod(pos[i,axis]+agent_speed*new_directions[i,axis]*p.dt,dims[axis])
             if region!==nothing
                 pos[i,axis]=clamp(pos[i,axis],region[axis][1],region[axis][2])
             end

@@ -22,7 +22,7 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
               obstacle_margin=0.0, obstacle_turn_rate=0.0,
               obstacles=nothing, obstacle_radii=nothing,
               waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
-              waypoint_loop=false, waypoint_radii=nothing)
+              waypoint_loop=false, waypoint_radii=nothing, waypoint_speeds=nothing)
     for (name,value) in (("frames",frames),("substeps",substeps))
         value isa Integer && !(value isa Bool) && value>0 ||
             throw(ArgumentError("$name must be a positive integer"))
@@ -94,7 +94,7 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
                       obstacle,obstacle_radius,obstacle_margin,obstacle_turn_rate,
                       obstacles,obstacle_radii,
                       waypoints,waypoint_turn_rate,waypoint_radius,waypoint_loop,
-                      waypoint_radii)
+                      waypoint_radii,waypoint_speeds)
             end
         end
     end
@@ -116,7 +116,7 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
                 obstacle_radius=nothing, obstacle_margin=0.0, obstacle_turn_rate=0.0,
                 obstacles=nothing, obstacle_radii=nothing,
                 waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
-                waypoint_loop=false, waypoint_radii=nothing)
+                waypoint_loop=false, waypoint_radii=nothing, waypoint_speeds=nothing)
     for (name,value) in (("frames",frames),("substeps",substeps))
         value isa Integer && !(value isa Bool) && value>0 ||
             throw(ArgumentError("$name must be a positive integer"))
@@ -183,7 +183,7 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
                               obstacle,obstacle_radius,obstacle_margin,obstacle_turn_rate,
                               obstacles,obstacle_radii,
                               waypoints,waypoint_turn_rate,waypoint_radius,waypoint_loop,
-                              waypoint_radii)
+                              waypoint_radii,waypoint_speeds)
             end
         end
     end
