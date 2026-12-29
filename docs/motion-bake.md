@@ -424,6 +424,20 @@ cache 3 frames / 589,824 bytes。CDP exception / console errorなし。
 これは遅延Worker応答中にPlayを開始するscrub/playback境界のheadless Edge試験であり、
 Chrome固有挙動や実機のI/O遅延は対象外。CSVとprofileは試験後に削除した。
 
+### 2D bakeのzero-extent projection
+
+3つの新規Edge profileで2D 4K bake（4096 agents / 120 frames / 51,846,503 bytes）をload。
+CSV indexのz boundsは各sessionで[0, 0]。XY / XZ / YZの各planeを選び直してcanvasをrenderし、
+各projectionでalpha付きpixelを検出。zero-extent軸を含むXZ/YZでも描画は非空で、finite boundsを維持した。
+XYの可視pixel数はframe 0で72,475、frame 119で46,783。XZ/YZはそれぞれ3,327–3,331 / 3,323–3,330。
+
+再生中に3 projectionを計30回切替えても3 session全てframe 119まで完走（4,977.5–4,982.3 ms）、
+pending peak 1。終了時pending/request map 0、queue null、draining/running false、Worker alive、
+cache 3 frames / 589,824 bytes。CDP exception / console errorなし。
+pixel countはcanvasに何らかの描画があることの検査で、見た目の品質やGPU経路の証明ではない。
+これはheadless Edgeでの2D degenerate-axis preview検証であり、Chrome固有挙動は対象外。
+profileとCSVは試験後に削除した。
+
 ### 全frame random-accessによるcache churn
 
 新規Edge profileを3つ作成し、4K 3D・120-frame CSV（66,891,199 bytes、4096 agents）をload。
