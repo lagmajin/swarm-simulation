@@ -412,6 +412,18 @@ CDP exception / console errorなし。これはheadless Edgeのdevice metrics em
 実モニター切替時のOS compositor / GPUメモリ挙動やChrome固有動作を保証しない。
 profileとCSVは試験後に削除した。
 
+### Scrub drain待ち中のplayback開始
+
+3つの新規Edge profileで4K 3D・120-frame CSV（66,868,924 bytes、4096 agents）をloadし、
+frame Worker responseを120 ms遅延。frame 0からtarget 80へscrubし、pending 1・draining trueの間にPlayを押した。
+3 sessionともscrub中にrunningへ先行遷移せず、scrub drain完了後にframe 80・pending 0・queue nullで再生開始。
+
+再生は1,831.5–1,867.0 msでframe 119まで完走。表示requestとprefetchを含むpending peak 2、
+最大rAF gap 16.8 ms。終了時pending/request map 0、queue null、draining/running false、Worker alive、
+cache 3 frames / 589,824 bytes。CDP exception / console errorなし。
+これは遅延Worker応答中にPlayを開始するscrub/playback境界のheadless Edge試験であり、
+Chrome固有挙動や実機のI/O遅延は対象外。CSVとprofileは試験後に削除した。
+
 ### 全frame random-accessによるcache churn
 
 新規Edge profileを3つ作成し、4K 3D・120-frame CSV（66,891,199 bytes、4096 agents）をload。
