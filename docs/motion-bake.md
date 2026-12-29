@@ -334,6 +334,22 @@ queue null、draining false、Worker alive。console errorなし。CSV file sele
 再開にはCSVを再選択（この検証では同じCSVを再fetch）する。これは同一Chrome tab内のページ再生成で、
 browser process crash/restart recoveryを検証したものではない。
 
+### 別ブラウザーprofileでのrunner再実行
+
+Google Chrome実行ファイルは環境に見つからなかったため、既存Edgeとは別のuser-data-dirを持つ
+headless Microsoft Edge 159.0.4402.78（拡張無効）をremote debugging経由で起動し、別sessionとして検証。
+CDP file inputで4K 3D・120-frame CSV（66,850,369 bytes、seed 281）をロードし、
+runnerを3 cycles、500 ms scrub、reverse/forward/pingpong、Worker delay 0で実行。
+各回31 input、scrub target 0/119/0、pending peak 1、queue peak 1/0/0、drain 16.8/0/0 ms。
+playbackは4,983.7 / 4,965.3 / 4,983.5 msで全てframe 119、playback pending peak 1、
+ArrayBuffer cacheは3 frames / 589,824 bytes。最終pending/request map 0、queue null、draining false、
+Worker alive、CDP exception/console errorなし。
+
+このheadless Edge環境の`performance.memory.usedJSHeapSize`は全sampleで10,000,000 bytesに固定され、
+heap trendの判別に使えなかった。従ってseparate-profile runではrequest/cache stateを比較対象とし、
+heap値を精密なメモリ比較として扱わない。Chrome未導入のためEdge Chromiumを代替使用した結果であり、
+Google Chrome固有の挙動を確認したものではない。profile、server、CSVは試験後に破棄した。
+
 長めのrunner sessionとして、別の4K 3D・120-frame CSV（66,819,130 bytes、seed 257）を同じChrome
 tab / Workerに読み込み、4-cycle runner callを2回連続実行（合計8 cycles、500 ms scrub、遅延注入なし）。
 各回31 input、input phase 506.2–517.6 ms。patternはreverse/forward/pingpong/reverseを2周し、
