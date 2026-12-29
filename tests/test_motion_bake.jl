@@ -63,9 +63,15 @@ end
                  waypoint_radius=6.0,waypoint_loop=true)
     @test render(;seed=17,waypoint_kw...)==render(;seed=17,waypoint_kw...)
     @test render(;seed=17,waypoint_kw...)!=render(seed=17)
+    waypoint_radii_kw=(waypoints=[(50.0,50.0),(60.0,50.0)],
+                       waypoint_turn_rate=2.0,waypoint_radii=[6.0,2.0])
+    @test render(;seed=17,waypoint_radii_kw...)==render(;seed=17,waypoint_radii_kw...)
     @test_throws ArgumentError render(waypoint_turn_rate=1.0)
     @test_throws ArgumentError render(;waypoint_kw...,waypoint_radius=0.0)
     @test_throws ArgumentError render(;waypoint_kw...,waypoint_loop=1)
+    @test_throws ArgumentError render(;waypoint_radii_kw...,waypoint_radii=[6.0])
+    @test_throws ArgumentError render(;waypoint_radii_kw...,waypoint_radii=[6.0,0.0])
+    @test_throws ArgumentError render(;waypoint_radii_kw...,waypoint_radii=2.0)
 end
 
 @testset "True 3D point bake" begin
@@ -156,6 +162,12 @@ end
         waypoint_turn_rate=100.0,waypoint_radius=6.0)
     @test steer.waypoint_index[1]==2
     @test steer.directions[1,:]≈[1.0,0.0,0.0] atol=1e-12
+    steer.positions[1,:]=[50.0,50.0,50.0]
+    steer.directions[1,:]=[0.0,0.0,1.0]
+    steer.waypoint_index[1]=1
+    model.step!(steer;waypoints=[(50.0,50.0,55.0),(60.0,50.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0,waypoint_radii=[6.0,1.0])
+    @test steer.waypoint_index[1]==2
     steer.positions[1,:]=[60.0,50.0,50.0]
     steer.directions[1,:]=[1.0,0.0,0.0]
     steer.waypoint_index[1]=2
@@ -255,6 +267,12 @@ end
         waypoint_radius=6.0)
     @test sim.waypoint_index[1]==2
     @test sim.angles[1]≈0.0 atol=1e-12
+    sim.positions[1,:]=[50.0,50.0]
+    sim.angles[1]=π/2
+    sim.waypoint_index[1]=1
+    model.step!(sim;waypoints=[(50.0,55.0),(60.0,50.0)],waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_radii=[6.0,1.0])
+    @test sim.waypoint_index[1]==2
     sim.positions[1,:]=[60.0,50.0]
     sim.angles[1]=0.0
     sim.waypoint_index[1]=2

@@ -109,7 +109,7 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                obstacle=nothing, obstacle_radius=nothing, obstacle_margin=0.0,
                obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing,
                waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
-               waypoint_loop=false)
+               waypoint_loop=false, waypoint_radii=nothing)
     p=sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -134,6 +134,13 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
         throw(ArgumentError("positive waypoint_turn_rate requires waypoints"))
     (waypoint_radius isa Real && isfinite(waypoint_radius) && waypoint_radius>0) ||
         throw(ArgumentError("waypoint_radius must be finite and positive"))
+    if waypoint_radii!==nothing
+        (waypoint_radii isa AbstractVector || waypoint_radii isa Tuple) ||
+            throw(ArgumentError("waypoint_radii must be a vector or tuple"))
+        waypoints!==nothing && length(waypoint_radii)==length(waypoints) &&
+            all(r->r isa Real && isfinite(r) && r>0,waypoint_radii) ||
+            throw(ArgumentError("waypoint_radii must contain one finite positive radius per waypoint"))
+    end
     waypoint_loop isa Bool ||
         throw(ArgumentError("waypoint_loop must be true or false"))
     isfinite(flow_turn_rate) && flow_turn_rate>=0 ||
@@ -232,9 +239,10 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
         if waypoints!==nothing && waypoint_turn_rate>0
             index=sim.waypoint_index[i]
             point=waypoints[index]
+            arrival_radius=waypoint_radii===nothing ? waypoint_radius : waypoint_radii[index]
             delta=[wrap_delta(point[1]-xi,p.width),wrap_delta(point[2]-yi,p.height),
                    wrap_delta(point[3]-zi,p.depth)]
-            if hypot(delta...)<=waypoint_radius
+            if hypot(delta...)<=arrival_radius
                 index=index<length(waypoints) ? index+1 : (waypoint_loop ? 1 : index)
                 sim.waypoint_index[i]=index
                 point=waypoints[index]
@@ -278,11 +286,12 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
         if waypoints!==nothing && waypoint_turn_rate>0
             index=sim.waypoint_index[i]
             point=waypoints[index]
+            arrival_radius=waypoint_radii===nothing ? waypoint_radius : waypoint_radii[index]
             delta=[wrap_delta(point[1]-pos[i,1],p.width),
                    wrap_delta(point[2]-pos[i,2],p.height),
                    wrap_delta(point[3]-pos[i,3],p.depth)]
             displacement=p.speed*p.dt.*new_directions[i,:]
-            if _segment_hits_periodic_ball(delta,displacement,dims,waypoint_radius)
+            if _segment_hits_periodic_ball(delta,displacement,dims,arrival_radius)
                 sim.waypoint_index[i]=index<length(waypoints) ? index+1 :
                     (waypoint_loop ? 1 : index)
             end
