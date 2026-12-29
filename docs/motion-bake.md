@@ -383,6 +383,21 @@ CDP exception / console errorなし。`performance.memory.usedJSHeapSize`は10,0
 このworkloadではheap trend比較に使えない。これはheadless Edgeのbackground tab切替であり、
 OS suspend・browser crash・Google Chrome固有挙動を示さない。CSVとprofileは試験後に削除した。
 
+### Viewport / projection churn中の4K playback
+
+3つの新規Edge profileで4K 3D・120-frame CSV（66,917,768 bytes）をloadし、2-cycle runner
+(reverse / forward、500 ms scrub、delay 0)の進行中にviewportを640×480から3840×2160まで6サイズで
+往復変更。各sessionで96回のresize eventとXY/XZ/YZ plane changeを交互に発生させ、
+最大canvas backing areaは5,745,600 pixels（DPR 1）。
+
+全6 playbackはframe 119まで完走、scrub targetは0/119。scrub pending peakとplayback pending peakは
+各cycle 1、queue peak 0–1、drain 0–46.9 ms。playback時間4,965.3–4,992.4 ms、最大rAF gap
+16.8–32.7 ms。終了時pending/request map 0、queue null、draining/running false、Worker alive、
+cache 3 frames / 589,824 bytes。CDP explicit GC後usedSize 678,936–679,808 bytes、
+backingStorageSizeは全profile 616,915 bytesに戻った。`performance.memory`は10,000,000 bytes固定。
+CDP exception / console errorなし。profileとCSVは試験後に削除した。このheadless Edge workloadは
+viewport・plane変更中の描画復帰を検証し、GPU pressureやChrome固有挙動は対象外。
+
 ### 3つの独立profileでのmulti-session再現
 
 さらに新規user-data-dirのEdge processを3つ順番に起動し、各processで実ファイルinputから同一の
