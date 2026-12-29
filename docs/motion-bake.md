@@ -159,6 +159,21 @@ response p50/p95/maxは11.1/16.5/30.7 ms。3-frame cacheは589,824 bytesを維�
 実測で、デバイス・Windows・Chromeの他負荷や個体差を含む単一run。browserにtest用HTMLを
 localhostで表示した際のfavicon 404が2件あったが、preview Worker errorはなく、最終frameまで完走。
 
+### 実SATA SSD・連続3ラウンド
+
+同じSATA上のCSVを再利用し、各ラウンドで3秒/180 inputの連続scrub後にframe 0から1199まで
+約50秒再生するテストを3回連続実行（計約150秒再生、9秒scrub）。3回とも最終frame
+（49.958秒）まで到達、pending request 0。各再生時間は49.984/49.985/49.985秒、
+最大rAF間隔は各16.8 ms。scrubはprefetch込み348/348/357 requestsで、p95は
+14.8/14.5/13.2 ms、最大は30.5/31.9/34.7 ms。
+
+各ラウンド後のheap snapshotでArrayBuffer backing storeは毎回618,624 bytes、
+cacheも589,824 bytes（3 frames）で一定。`performance.memory`のround end値は
+6.63/9.45/3.35 MBと上下し、単調増加は観測しなかった。V: PhysicalDisk counterを約180秒
+採取し、active 128 samplesの平均read帯域27.81 MB/s、peak 126.2 MB/s、平均read latency
+2.001 ms、平均36.39 reads/s。preview Worker errorなし。test用localhost pageのfavicon 404は1件。
+これは同一CSV・同一SSD・単一sessionの3反復で、長期間の製品運用やHDDの結果を保証しない。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
