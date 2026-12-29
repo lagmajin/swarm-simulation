@@ -204,6 +204,24 @@ drain 640 ms、frame 119表示、pending 0。通常playbackは4.987秒でframe 1
 これで長時間scrub時の未処理request蓄積を防ぐが、単一の極端に遅いframe read中は最新target表示も
 そのread完了まで待つ。CSV・stress delayは削除し、delay injectionは製品コードに含めない。
 
+### Scrub / play / Worker競合の確認
+
+CSV切替では4K scrub requestを700 ms遅らせている間に1-agent/3-frame CSVへ実ファイルinputを切替。
+新CSVはframe 0まで表示され、agents=1、points=`[10,20,30,1,0,0]`、pending 0、
+queued target null、draining false。遅延していた旧Worker responseの到着後も新CSV表示は変化しなかった。
+新Worker開始後に旧Workerの`onerror` handlerを遅延発火させても、新Workerはaliveで新CSV表示を維持。
+
+再生開始では4K frame 60のscrub中にtarget 90をqueueしてPlayを押す試験を実施。
+Playはin-flight scrubのsettleを待ってframe 60から開始し、1.2秒間の観測でframeは60→88、
+それより前へ巻き戻らなかった。Worker failureではframe 2のrequest中にWorkerをterminateし、
+登録済み`onerror` handlerへsynthetic failureを渡した。pending mapとrequest mapは0、
+queued target null、draining false、worker nullとなり、エラーstatusを表示。
+同じWorker failureとPlay waitの同時ケースでも、drain promiseが解決した後にPlayはworker nullを
+検出し、running falseのままだった。
+その後2-agent/4-frame CSVへ切り替えてframe 3（12 point values）まで再読込できた。
+全ケースでbrowser console errorなし。Worker failureはhandler-pathを注入した検証であり、
+自然発生するOS/browser crashの全パターンを網羅しない。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、

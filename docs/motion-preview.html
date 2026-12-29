@@ -30,6 +30,7 @@ let frameCache=new Map(), pendingFrames=new Map(), requestByFrame=new Map();
 let running=false, start=0, base=0, parseWorker=null, parseWorkerUrl=null;
 let cancelScan=null, loadGeneration=0, requestSerial=0, displayGeneration=0;
 let displayPending=false, queuedScrubFrame=null, drainingScrub=false;
+let scrubDrainPromise=null, resolveScrubDrain=null;
 const workerSource=`
 "use strict";
 let sourceFile=null,agentCount=0,idSlots=new Map();
@@ -154,9 +155,11 @@ function startIndex(inputFile){
     try{parseWorker=new Worker(parseWorkerUrl);}
     catch(error){URL.revokeObjectURL(parseWorkerUrl);parseWorkerUrl=null;reject(error);return;}
     URL.revokeObjectURL(parseWorkerUrl);parseWorkerUrl=null;
+    const worker=parseWorker;
     let settled=false;
     cancelScan=()=>{if(!settled){settled=true;reject(Error("読み込みを中止しました"));}};
-    parseWorker.onmessage=event=>{
+    worker.onmessage=event=>{
+      if(parseWorker!==worker)return;
       const message=event.data;
       if(message.type==="progress"){
         status.textContent=`CSV索引中 ${Math.floor(message.loaded/message.total*100)}%`;
@@ -177,13 +180,15 @@ function startIndex(inputFile){
         }else if(!settled){settled=true;cancelScan=null;reject(Error(message.error));}
       }
     };
-    parseWorker.onerror=event=>{
+    worker.onerror=event=>{
+      if(parseWorker!==worker)return;
       const error=Error(event.message||"CSV worker failed");
+      parseWorker=null;queuedScrubFrame=null;stop();
       if(!settled){settled=true;cancelScan=null;reject(error);}
       for(const request of pendingFrames.values())request.reject(error);
       pendingFrames.clear();requestByFrame.clear();
     };
-    parseWorker.postMessage({type:"scan",file:inputFile});
+    worker.postMessage({type:"scan",file:inputFile});
   });
 }
 function requestFrame(index){
@@ -194,8 +199,12 @@ function requestFrame(index){
   let resolve,reject;
   const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});
   pendingFrames.set(requestId,{index,resolve,reject,promise});requestByFrame.set(index,requestId);
-  parseWorker.postMessage({type:"frame",requestId,index,
-    offset:frameIndex[base+1],length:frameIndex[base+2]});
+  try{
+    parseWorker.postMessage({type:"frame",requestId,index,
+      offset:frameIndex[base+1],length:frameIndex[base+2]});
+  }catch(error){
+    pendingFrames.delete(requestId);requestByFrame.delete(index);reject(error);
+  }
   return promise;
 }
 function prefetchFrame(index){
@@ -223,6 +232,7 @@ function queueScrubFrame(index){
   queuedScrubFrame=index;
   if(drainingScrub)return;
   drainingScrub=true;
+  scrubDrainPromise=new Promise(resolve=>{resolveScrubDrain=resolve;});
   void (async()=>{
     try{
       while(frameIndex&&queuedScrubFrame!==null){
@@ -231,6 +241,9 @@ function queueScrubFrame(index){
       }
     }finally{
       drainingScrub=false;
+      const resolve=resolveScrubDrain;
+      resolveScrubDrain=null;scrubDrainPromise=null;
+      if(resolve)resolve();
       if(frameIndex&&queuedScrubFrame!==null)queueScrubFrame(queuedScrubFrame);
     }
   })();
@@ -273,7 +286,8 @@ file.onchange=async()=>{
 play.onclick=async()=>{
   if(running){stop();return;}
   queuedScrubFrame=null;
-  if(!frameIndex||!currentFrame)return;
+  if(scrubDrainPromise)await scrubDrainPromise;
+  if(!parseWorker||!frameIndex||!currentFrame)return;
   if(currentIndex===frameIndex.length/3-1)await showFrame(0);
   if(!currentFrame)return;
   base=currentFrame.time;start=performance.now();running=true;play.textContent="停止";
