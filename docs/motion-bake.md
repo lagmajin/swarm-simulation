@@ -7,6 +7,7 @@ XYは2D制作、XZ/YZは3Dシーン内の平面配置に使える。
 julia scripts/bake_motion_swarm.jl results/motion/demo.csv n=300 frames=120 fps=24 substeps=2 seed=17 plane=xz scale=0.1 offset=0
 julia scripts/bake_motion_swarm.jl results/motion/demo3d.csv dimension=3 n=300 frames=120 fps=24 seed=23 depth=80 scale=0.1
 julia tests/test_motion_bake.jl
+julia tests/test_bake_motion_cli.jl
 ```
 
 `dimension=3` では周期的な3D箱（width×height×depth）で方向ベクトルを整列させる。
@@ -59,6 +60,9 @@ turn_rateは各stepで群れの整列・ノイズ後に加える補正の上限�
 `true` では先頭へ戻る。旋回は各stepで最大 `waypoint_turn_rate*dt` で、点で停止はしない。
 ベイク中の各粒子の経路インデックスは独立して進む。制御順はターゲットの後、flow・障害物・
 領域の前。ターゲット等と重ねた場合は、後段の制御も方向を補正する。
+長い経路は `waypoints_file=route.csv` で読み込める。CSVは `x,y` または `x,y,z` ヘッダー必須、
+1行につき1点。空行と `#` から始まるコメント行は無視する。`dimension=3` では3列が必須。
+ファイル指定とインライン `waypoints` は同時に使えない。
 
 speedはsimulation単位/秒、width/height/radiusはsimulation単位。
 scaleは出力座標の倍率、offsetは平面に垂直な軸の出力座標。
@@ -191,3 +195,7 @@ loop=true）と対応する2Dベイクを確認。
 2026-12-29: 大きなstepでウェイポイント半径を飛び越えるケースを2D/3D幾何テストで確認。
 通常の到達と周期境界越し（x=98からx=2へ向かう）移動のどちらも、
 線分が半径を通過したstepで次のpoint indexへ進む。motion-bakeテスト103件成功。
+
+2026-12-29: waypoint CSVのCLI取込を2D/3Dでテスト。ヘッダー付きルートで
+ベイクが作られ、2Dでは同じseedの制御なし出力と異なること、コメント/空行の無視、
+不正な列数の拒否と一時ファイルの後始末を確認。CLIテスト7件成功。
