@@ -467,6 +467,20 @@ cache 3 frames / 442,368 bytes。CDP exception / console errorなし。
 これは独立headless Edge profileでのscan cancellation / stale completion競合試験であり、
 Chrome固有挙動や任意のI/O失敗は対象外。3 CSVとprofileは試験後に削除した。
 
+### Scan中にfile inputをclearした後のrecovery
+
+新規Edge profile 3つで4K CSV（4096 agents / 120 frames / 66,802,655 bytes）のscan開始中に
+file input valueを空にしてchange eventをdispatch。初回試験では全profileでWorker終了・indexなし・
+pending/request 0・controls disabledまで清掃された一方、statusだけが「CSV索引中…」に残るUI不整合を確認。
+`docs/motion-preview.html`を修正し、file inputが空の場合に「CSVを選択してください」を表示する。
+
+修正後に同じ競合を3 profileで再実行。clear後はgeneration 2、file count 0、Worker false、
+frame indexなし、pending/request 0、queue null、draining/running false、controls disabled、
+未選択案内表示を確認。その後同じ4K CSVを再選択するとgeneration 3で120 frames / 4096 agentsへ復帰し、
+全sessionでframe 119まで再生。終了時pending/request 0、queue null、Worker alive、
+cache 3 frames。CDP exception / console errorなし。これはheadless Edgeのclear-change eventによる検証で、
+file chooserのOS固有動作やChrome固有挙動は対象外。test CSVとprofileは削除した。
+
 ### Pending frame中のplayback stop / restart
 
 3つの新規Edge profileで4K 3D・120-frame CSV（66,942,270 bytes、4096 agents）をload。

@@ -271,7 +271,7 @@ file.onchange=async()=>{
   cancelActiveParse();stop();frameIndex=null;currentFrame=null;bounds=[];
   play.disabled=slider.disabled=true;draw();
   try{
-    if(!file.files.length)return;
+    if(!file.files.length){status.textContent="CSVを選択してください";return;}
     status.textContent="CSVを索引中…";
     const data=await startIndex(file.files[0]);
     if(generation!==loadGeneration)return;
