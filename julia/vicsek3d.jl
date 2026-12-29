@@ -68,14 +68,35 @@ function _cell_count(length,radius,max_cells)
     return !isfinite(ratio)||ratio>=max_cells ? max_cells : max(1,floor(Int,ratio))
 end
 
-function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0)
+function _steer_toward(current,desired,maximum_turn)
+    cosine=clamp(sum(current .* desired),-1.0,1.0)
+    angle=acos(cosine)
+    angle<=eps(Float64) && return current
+    angle<=maximum_turn && return desired
+    tangent=desired .- (cosine .* current)
+    tnorm=hypot(tangent...)
+    tnorm<=eps(Float64) && return current
+    tangent./=tnorm
+    return (cos(maximum_turn) .* current) .+ (sin(maximum_turn) .* tangent)
+end
+
+function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
+               region=nothing, region_turn_rate=0.0)
     p=sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
+    isfinite(region_turn_rate) && region_turn_rate>=0 ||
+        throw(ArgumentError("region_turn_rate must be finite and non-negative"))
     target===nothing || (length(target)==3 && all(isfinite,target)) ||
         throw(ArgumentError("target must contain three finite coordinates"))
     turn_rate==0 || target!==nothing ||
         throw(ArgumentError("positive turn_rate requires a target"))
+    region===nothing || (length(region)==3 && all(i->length(region[i])==2 &&
+        all(isfinite,region[i]) && 0<=region[i][1]<region[i][2]<=
+        (p.width,p.height,p.depth)[i],1:3)) ||
+        throw(ArgumentError("region must be ((xmin,xmax),(ymin,ymax),(zmin,zmax)) inside the domain"))
+    region_turn_rate==0 || region!==nothing ||
+        throw(ArgumentError("positive region_turn_rate requires a region"))
     pos,dirs=sim.positions,sim.directions
     r2=p.radius^2
     max_cells=max(1,ceil(Int,round(Int,cbrt(p.n))))
@@ -128,32 +149,22 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0)
                 vx,vy,vz=vx/norm,vy/norm,vz/norm
             end
         end
+        steer_to(point,rate)=begin
+            delta=[wrap_delta(point[1]-xi,p.width),
+                   wrap_delta(point[2]-yi,p.height),
+                   wrap_delta(point[3]-zi,p.depth)]
+            dist=hypot(delta...)
+            dist>eps(Float64) ?
+                _steer_toward([vx,vy,vz],delta./dist,rate*p.dt) : [vx,vy,vz]
+        end
         if target!==nothing && turn_rate>0
-            dx=wrap_delta(target[1]-xi,p.width)
-            dy=wrap_delta(target[2]-yi,p.height)
-            dz=wrap_delta(target[3]-zi,p.depth)
-            dist=hypot(dx,dy,dz)
-            if dist>eps(Float64)
-                desired=[dx/dist,dy/dist,dz/dist]
-                current=[vx,vy,vz]
-                cosine=clamp(sum(current .* desired),-1.0,1.0)
-                angle=acos(cosine)
-                maximum_turn=turn_rate*p.dt
-                if angle>eps(Float64)
-                    if angle<=maximum_turn
-                        vx,vy,vz=desired
-                    else
-                        tangent=desired .- (cosine .* current)
-                        tnorm=hypot(tangent...)
-                        if tnorm>eps(Float64)
-                            tangent./=tnorm
-                            rotated=(cos(maximum_turn) .* current) .+
-                                     (sin(maximum_turn) .* tangent)
-                            vx,vy,vz=rotated
-                        end
-                    end
-                end
-            end
+            vx,vy,vz=steer_to(target,turn_rate)
+        end
+        if region!==nothing && region_turn_rate>0 &&
+           !(region[1][1]<=xi<=region[1][2] && region[2][1]<=yi<=region[2][2] &&
+             region[3][1]<=zi<=region[3][2])
+            center=[(region[i][1]+region[i][2])/2 for i in 1:3]
+            vx,vy,vz=steer_to(center,region_turn_rate)
         end
         new_directions[i,:]=[vx,vy,vz]
     end
@@ -162,6 +173,9 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0)
     for i in 1:p.n
         for axis in 1:3
             pos[i,axis]=mod(pos[i,axis]+p.speed*new_directions[i,axis]*p.dt,dims[axis])
+            if region!==nothing
+                pos[i,axis]=clamp(pos[i,axis],region[axis][1],region[axis][2])
+            end
         end
     end
     sim.steps+=1

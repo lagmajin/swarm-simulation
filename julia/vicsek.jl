@@ -55,14 +55,23 @@ function cell_axis_count(length, radius, max_cells)
     !isfinite(ratio) || ratio >= max_cells ? max_cells : max(1, floor(Int, ratio))
 end
 
-function step!(sim::VicsekSim; target=nothing, turn_rate=0.0)
+function step!(sim::VicsekSim; target=nothing, turn_rate=0.0,
+               region=nothing, region_turn_rate=0.0)
     p = sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
+    isfinite(region_turn_rate) && region_turn_rate>=0 ||
+        throw(ArgumentError("region_turn_rate must be finite and non-negative"))
     target===nothing || (length(target)==2 && all(isfinite,target)) ||
         throw(ArgumentError("target must contain two finite coordinates"))
     turn_rate==0 || target!==nothing ||
         throw(ArgumentError("positive turn_rate requires a target"))
+    region===nothing || (length(region)==2 && all(i->length(region[i])==2 &&
+        all(isfinite,region[i]) && 0<=region[i][1]<region[i][2]<=
+        (p.width,p.height)[i],1:2)) ||
+        throw(ArgumentError("region must be ((xmin,xmax),(ymin,ymax)) inside the domain"))
+    region_turn_rate==0 || region!==nothing ||
+        throw(ArgumentError("positive region_turn_rate requires a region"))
     pos, ang = sim.positions, sim.angles
     r2 = p.radius^2
     max_cells = max(1, ceil(Int, sqrt(p.n)))
@@ -107,12 +116,28 @@ function step!(sim::VicsekSim; target=nothing, turn_rate=0.0)
                 new_angles[i]+=clamp(correction,-turn_rate*p.dt,turn_rate*p.dt)
             end
         end
+        if region!==nothing && region_turn_rate>0 &&
+           !(region[1][1]<=xi<=region[1][2] && region[2][1]<=yi<=region[2][2])
+            center=[(region[1][1]+region[1][2])/2,(region[2][1]+region[2][2])/2]
+            dx=wrap_delta(center[1]-xi,p.width)
+            dy=wrap_delta(center[2]-yi,p.height)
+            if hypot(dx,dy)>eps(Float64)
+                desired=atan(dy,dx)
+                correction=wrap_delta(desired-new_angles[i],2π)
+                limit=region_turn_rate*p.dt
+                new_angles[i]+=clamp(correction,-limit,limit)
+            end
+        end
     end
     sim.angles = new_angles
     for i in 1:p.n
         vx = p.speed * cos(new_angles[i]); vy = p.speed * sin(new_angles[i])
         pos[i, 1] = mod(pos[i, 1] + vx * p.dt, p.width)
         pos[i, 2] = mod(pos[i, 2] + vy * p.dt, p.height)
+        if region!==nothing
+            pos[i,1]=clamp(pos[i,1],region[1][1],region[1][2])
+            pos[i,2]=clamp(pos[i,2],region[2][1],region[2][2])
+        end
     end
     sim.steps += 1
     return sim

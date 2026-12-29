@@ -37,6 +37,16 @@ end
     @test_throws ArgumentError render(target_x=10.0)
     @test_throws ArgumentError render(turn_rate=1.0)
     @test_throws ArgumentError render(target_x=10.0,target_y=20.0,turn_rate=-1.0)
+    region_kw=(region_xmin=40.0,region_xmax=60.0,region_ymin=40.0,region_ymax=60.0,region_turn_rate=2.0)
+    @test render(;seed=17,region_kw...)==render(;seed=17,region_kw...)
+    @test render(;seed=17,region_kw...)!=render(seed=17)
+    clamped=[parse.(Float64,split(line,',')) for line in
+        split(chomp(render(seed=17,region_xmin=40.0,region_xmax=60.0,
+        region_ymin=40.0,region_ymax=60.0)),'\n')[2:end]]
+    @test all(r->r[1]<1 || (40<=r[4]<=60 && 40<=r[5]<=60),clamped)
+    @test_throws ArgumentError render(region_xmin=40.0)
+    @test_throws ArgumentError render(region_turn_rate=1.0)
+    @test_throws ArgumentError render(;region_kw...,region_xmax=140.0)
 end
 
 @testset "True 3D point bake" begin
@@ -82,6 +92,20 @@ end
     model.step!(steer;target=(1.0,50.0,50.0),turn_rate=100.0)
     @test steer.directions[1,:]≈[1.0,0.0,0.0] atol=1e-12
     @test_throws ArgumentError model.step!(steer;turn_rate=1.0)
+
+    steer.positions[1,:]=[50.0,50.0,50.0]
+    steer.directions[1,:]=[1.0,0.0,0.0]
+    model.step!(steer;region=((40.0,60.0),(40.0,60.0),(40.0,60.0)),region_turn_rate=100.0)
+    @test steer.directions[1,:]≈[1.0,0.0,0.0] atol=1e-12
+
+    steer.positions[1,:]=[50.0,40.0,50.0]
+    steer.directions[1,:]=[0.0,1.0,0.0]
+    model.step!(steer;region=((60.0,80.0),(40.0,60.0),(40.0,60.0)),region_turn_rate=100.0)
+    @test steer.directions[1,:]≈normalize!([20.0,10.0,0.0])
+    @test steer.positions[1,1]==60.0
+    @test_throws ArgumentError model.step!(steer;region_turn_rate=1.0)
+    @test_throws ArgumentError model.step!(steer;
+        region=((40.0,140.0),(40.0,60.0),(40.0,60.0)),region_turn_rate=1.0)
 end
 
 @testset "Target steering geometry" begin
@@ -98,4 +122,16 @@ end
     model.step!(sim;target=(1.0,50.0),turn_rate=20.0)
     @test sim.angles[1]≈0.0 atol=1e-12
     @test sim.positions[1,:]≈[99.2,50.0]
+
+    sim.positions[1,:]=[50.0,50.0]
+    sim.angles[1]=0.0
+    model.step!(sim;region=((40.0,60.0),(40.0,60.0)),region_turn_rate=100.0)
+    @test sim.angles[1]≈0.0 atol=1e-12
+
+    sim.positions[1,:]=[30.0,50.0]
+    sim.angles[1]=π/2
+    model.step!(sim;region=((40.0,60.0),(40.0,60.0)),region_turn_rate=1.0)
+    @test sim.angles[1]≈π/2-0.1
+    @test sim.positions[1,1]==40.0
+    @test_throws ArgumentError model.step!(sim;region_turn_rate=1.0)
 end

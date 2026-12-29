@@ -14,7 +14,9 @@ Frame zero is the initial state; time is in seconds. IDs remain stable.
 function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
               seed=0, width=100.0, height=100.0, speed=10.0,
               radius=5.0, noise=0.5, plane=:xy, scale=1.0, offset=0.0,
-              target_x=nothing, target_y=nothing, turn_rate=0.0)
+              target_x=nothing, target_y=nothing, turn_rate=0.0,
+              region_xmin=nothing, region_xmax=nothing,
+              region_ymin=nothing, region_ymax=nothing, region_turn_rate=0.0)
     for (name,value) in (("frames",frames),("substeps",substeps))
         value isa Integer && !(value isa Bool) && value>0 ||
             throw(ArgumentError("$name must be a positive integer"))
@@ -35,6 +37,18 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
             throw(ArgumentError("target_x and target_y must both be finite"))
         (target_x,target_y)
     end
+    isfinite(region_turn_rate) && region_turn_rate>=0 ||
+        throw(ArgumentError("region_turn_rate must be finite and non-negative"))
+    bounds=[region_xmin,region_xmax,region_ymin,region_ymax]
+    region=if all(isnothing,bounds)
+        region_turn_rate==0 || throw(ArgumentError("region_turn_rate requires a region"))
+        nothing
+    else
+        all(v->v isa Real && isfinite(v),bounds) ||
+            throw(ArgumentError("region_xmin, region_xmax, region_ymin and region_ymax must all be finite"))
+        ((Float64(region_xmin),Float64(region_xmax)),
+         (Float64(region_ymin),Float64(region_ymax)))
+    end
     dt=1.0/fps/substeps
     sim=VicsekSim(VicsekParams(;n,width,height,speed,radius,noise,dt);seed)
     # Normalize the existing model's initial coordinates into its periodic domain.
@@ -51,7 +65,7 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
         end
         if frame<frames-1
             for _ in 1:substeps
-                step!(sim;target,turn_rate)
+                step!(sim;target,turn_rate,region,region_turn_rate)
             end
         end
     end
@@ -63,7 +77,10 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
                 seed=0, width=100.0, height=100.0, depth=100.0, speed=10.0,
                 radius=5.0, noise=0.5, scale=1.0, offset=0.0,
                 target_x=nothing, target_y=nothing, target_z=nothing,
-                turn_rate=0.0)
+                turn_rate=0.0,
+                region_xmin=nothing, region_xmax=nothing,
+                region_ymin=nothing, region_ymax=nothing,
+                region_zmin=nothing, region_zmax=nothing, region_turn_rate=0.0)
     for (name,value) in (("frames",frames),("substeps",substeps))
         value isa Integer && !(value isa Bool) && value>0 ||
             throw(ArgumentError("$name must be a positive integer"))
@@ -81,6 +98,19 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
             throw(ArgumentError("target_x, target_y and target_z must all be finite"))
         (target_x,target_y,target_z)
     end
+    isfinite(region_turn_rate) && region_turn_rate>=0 ||
+        throw(ArgumentError("region_turn_rate must be finite and non-negative"))
+    bounds=[region_xmin,region_xmax,region_ymin,region_ymax,region_zmin,region_zmax]
+    region=if all(isnothing,bounds)
+        region_turn_rate==0 || throw(ArgumentError("region_turn_rate requires a region"))
+        nothing
+    else
+        all(v->v isa Real && isfinite(v),bounds) ||
+            throw(ArgumentError("region xmin/xmax/ymin/ymax/zmin/zmax must all be finite"))
+        ((Float64(region_xmin),Float64(region_xmax)),
+         (Float64(region_ymin),Float64(region_ymax)),
+         (Float64(region_zmin),Float64(region_zmax)))
+    end
     dt=1.0/fps/substeps
     sim=Model3D.Vicsek3DSim(Vicsek3DParams(;n,width,height,depth,speed,radius,noise,dt);seed)
     println(io,"frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z")
@@ -92,7 +122,7 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
         end
         if frame<frames-1
             for _ in 1:substeps
-                Model3D.step!(sim;target,turn_rate)
+                Model3D.step!(sim;target,turn_rate,region,region_turn_rate)
             end
         end
     end
