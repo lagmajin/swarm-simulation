@@ -36,6 +36,8 @@ mutable struct Vicsek3DSim
     positions::Matrix{Float64}  # columns are x, y, z
     directions::Matrix{Float64} # unit vectors
     waypoint_index::Vector{Int}
+    waypoint_dwell_remaining::Vector{Float64}
+    waypoint_finished::BitVector
     steps::Int
 end
 
@@ -59,12 +61,13 @@ function Vicsek3DSim(params::Vicsek3DParams=Vicsek3DParams();
     dims=[params.width,params.height,params.depth]
     positions=rand(rng,params.n,3) .* permutedims(dims)
     return Vicsek3DSim(params,rng,positions,
-                       random_unit_directions(rng,params.n),ones(Int,params.n),0)
+                       random_unit_directions(rng,params.n),ones(Int,params.n),
+                       zeros(params.n),falses(params.n),0)
 end
 
 wrap_delta(d,L)=mod(d+L/2,L)-L/2
 
-function _segment_hits_periodic_ball(delta, displacement, dims, radius)
+function _periodic_segment_hit_fraction(delta, displacement, dims, radius)
     ranges=ntuple(axis->begin
         lower=min(0.0,displacement[axis])-radius
         upper=max(0.0,displacement[axis])+radius
@@ -72,18 +75,42 @@ function _segment_hits_periodic_ball(delta, displacement, dims, radius)
         last_image=floor(Int,(upper-delta[axis])/dims[axis])
         first_image:last_image
     end,length(dims))
-    any(isempty,ranges) && return false
+    any(isempty,ranges) && return nothing
     segment_length_squared=sum(abs2,displacement)
+    best=nothing
     for image in Iterators.product(ranges...)
         target=[delta[axis]+image[axis]*dims[axis] for axis in eachindex(dims)]
+        if segment_length_squared==0
+            sum(abs2,target)<=radius^2 && return 0.0
+            continue
+        end
         projection=sum(target[axis]*displacement[axis] for axis in eachindex(dims))
-        t=segment_length_squared>0 ?
-            clamp(projection/segment_length_squared,0.0,1.0) : 0.0
-        distance_squared=sum((target[axis]-t*displacement[axis])^2
-                             for axis in eachindex(dims))
-        distance_squared<=radius^2 && return true
+        discriminant=projection^2-segment_length_squared*(sum(abs2,target)-radius^2)
+        discriminant<0 && continue
+        root=sqrt(max(0.0,discriminant))
+        entry=(projection-root)/segment_length_squared
+        exit=(projection+root)/segment_length_squared
+        if exit>=0 && entry<=1
+            hit=clamp(entry,0.0,1.0)
+            best=best===nothing ? hit : min(best,hit)
+        end
     end
-    return false
+    return best
+end
+
+function _advance_waypoint!(sim::Vicsek3DSim,particle,index,count,loop,dwell)
+    if dwell>0
+        sim.waypoint_dwell_remaining[particle]=dwell
+        if index<count
+            sim.waypoint_index[particle]=index+1
+        elseif loop
+            sim.waypoint_index[particle]=1
+        else
+            sim.waypoint_finished[particle]=true
+        end
+    else
+        sim.waypoint_index[particle]=index<count ? index+1 : (loop ? 1 : index)
+    end
 end
 
 function _cell_count(length,radius,max_cells)
@@ -109,7 +136,8 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                obstacle=nothing, obstacle_radius=nothing, obstacle_margin=0.0,
                obstacle_turn_rate=0.0, obstacles=nothing, obstacle_radii=nothing,
                waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
-               waypoint_loop=false, waypoint_radii=nothing, waypoint_speeds=nothing)
+               waypoint_loop=false, waypoint_radii=nothing, waypoint_speeds=nothing,
+               waypoint_dwells=nothing)
     p=sim.params
     isfinite(turn_rate) && turn_rate>=0 ||
         throw(ArgumentError("turn_rate must be finite and non-negative"))
@@ -148,6 +176,14 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
             length(waypoint_speeds)==length(waypoints) &&
             all(v->v isa Real && !(v isa Bool) && isfinite(v) && v>0,waypoint_speeds) ||
             throw(ArgumentError("waypoint_speeds requires active waypoint steering and one finite positive speed per waypoint"))
+    end
+    if waypoint_dwells!==nothing
+        (waypoint_dwells isa AbstractVector || waypoint_dwells isa Tuple) ||
+            throw(ArgumentError("waypoint_dwells must be a vector or tuple"))
+        waypoints!==nothing && waypoint_turn_rate>0 &&
+            length(waypoint_dwells)==length(waypoints) &&
+            all(t->t isa Real && !(t isa Bool) && isfinite(t) && t>=0,waypoint_dwells) ||
+            throw(ArgumentError("waypoint_dwells requires active waypoint steering and one finite non-negative dwell per waypoint"))
     end
     waypoint_loop isa Bool ||
         throw(ArgumentError("waypoint_loop must be true or false"))
@@ -244,18 +280,21 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
             dist>eps(Float64) ?
                 _steer_toward([vx,vy,vz],delta./dist,rate*p.dt) : [vx,vy,vz]
         end
-        if waypoints!==nothing && waypoint_turn_rate>0
+        if waypoints!==nothing && waypoint_turn_rate>0 &&
+           !sim.waypoint_finished[i] && sim.waypoint_dwell_remaining[i]<=0
             index=sim.waypoint_index[i]
             point=waypoints[index]
             arrival_radius=waypoint_radii===nothing ? waypoint_radius : waypoint_radii[index]
             delta=[wrap_delta(point[1]-xi,p.width),wrap_delta(point[2]-yi,p.height),
                    wrap_delta(point[3]-zi,p.depth)]
             if hypot(delta...)<=arrival_radius
-                index=index<length(waypoints) ? index+1 : (waypoint_loop ? 1 : index)
-                sim.waypoint_index[i]=index
-                point=waypoints[index]
+                dwell=waypoint_dwells===nothing ? 0.0 : waypoint_dwells[index]
+                _advance_waypoint!(sim,i,index,length(waypoints),waypoint_loop,dwell)
             end
-            vx,vy,vz=steer_to(point,waypoint_turn_rate)
+            if sim.waypoint_dwell_remaining[i]<=0 && !sim.waypoint_finished[i]
+                point=waypoints[sim.waypoint_index[i]]
+                vx,vy,vz=steer_to(point,waypoint_turn_rate)
+            end
         end
         if target!==nothing && turn_rate>0
             vx,vy,vz=steer_to(target,turn_rate)
@@ -291,7 +330,13 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
     sim.directions=new_directions
     dims=[p.width,p.height,p.depth]
     for i in 1:p.n
+        if sim.waypoint_dwell_remaining[i]>0
+            sim.waypoint_dwell_remaining[i]=max(0.0,sim.waypoint_dwell_remaining[i]-p.dt)
+            continue
+        end
+        sim.waypoint_finished[i] && continue
         agent_speed=waypoint_speeds===nothing ? p.speed : waypoint_speeds[sim.waypoint_index[i]]
+        hold_for_dwell=false
         if waypoints!==nothing && waypoint_turn_rate>0
             index=sim.waypoint_index[i]
             point=waypoints[index]
@@ -300,13 +345,26 @@ function step!(sim::Vicsek3DSim; target=nothing, turn_rate=0.0,
                    wrap_delta(point[2]-pos[i,2],p.height),
                    wrap_delta(point[3]-pos[i,3],p.depth)]
             displacement=agent_speed*p.dt.*new_directions[i,:]
-            if _segment_hits_periodic_ball(delta,displacement,dims,arrival_radius)
-                sim.waypoint_index[i]=index<length(waypoints) ? index+1 :
-                    (waypoint_loop ? 1 : index)
+            hit_fraction=_periodic_segment_hit_fraction(delta,displacement,dims,arrival_radius)
+            if hit_fraction!==nothing
+                dwell=waypoint_dwells===nothing ? 0.0 : waypoint_dwells[index]
+                if dwell>0
+                    _advance_waypoint!(sim,i,index,length(waypoints),waypoint_loop,dwell)
+                    sim.waypoint_dwell_remaining[i]=
+                        max(0.0,dwell-(1.0-hit_fraction)*p.dt)
+                    for axis in 1:3
+                        pos[i,axis]=mod(pos[i,axis]+displacement[axis]*hit_fraction,dims[axis])
+                    end
+                    hold_for_dwell=true
+                else
+                    _advance_waypoint!(sim,i,index,length(waypoints),waypoint_loop,dwell)
+                end
             end
         end
         for axis in 1:3
-            pos[i,axis]=mod(pos[i,axis]+agent_speed*new_directions[i,axis]*p.dt,dims[axis])
+            if !hold_for_dwell
+                pos[i,axis]=mod(pos[i,axis]+agent_speed*new_directions[i,axis]*p.dt,dims[axis])
+            end
             if region!==nothing
                 pos[i,axis]=clamp(pos[i,axis],region[axis][1],region[axis][2])
             end

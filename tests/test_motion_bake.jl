@@ -70,6 +70,9 @@ end
                         waypoint_turn_rate=2.0,waypoint_speeds=[3.0,7.0])
     @test render(;seed=17,waypoint_speeds_kw...)==render(;seed=17,waypoint_speeds_kw...)
     @test render(;seed=17,waypoint_speeds_kw...)!=render(seed=17)
+    waypoint_dwells_kw=(waypoints=[(50.0,50.0),(60.0,50.0)],
+                        waypoint_turn_rate=2.0,waypoint_dwells=[0.2,0.0])
+    @test render(;seed=17,waypoint_dwells_kw...)==render(;seed=17,waypoint_dwells_kw...)
     @test_throws ArgumentError render(waypoint_turn_rate=1.0)
     @test_throws ArgumentError render(;waypoint_kw...,waypoint_radius=0.0)
     @test_throws ArgumentError render(;waypoint_kw...,waypoint_loop=1)
@@ -80,6 +83,9 @@ end
     @test_throws ArgumentError render(;waypoint_speeds_kw...,waypoint_speeds=[3.0,0.0])
     @test_throws ArgumentError render(;waypoint_speeds_kw...,waypoint_speeds=(3.0,true))
     @test_throws ArgumentError render(waypoint_speeds=[3.0,7.0])
+    @test_throws ArgumentError render(;waypoint_dwells_kw...,waypoint_dwells=[0.2])
+    @test_throws ArgumentError render(;waypoint_dwells_kw...,waypoint_dwells=[0.2,-0.1])
+    @test_throws ArgumentError render(waypoint_dwells=[0.2,0.0])
 end
 
 @testset "True 3D point bake" begin
@@ -219,6 +225,44 @@ end
     model.step!(profile;waypoints=route,waypoint_turn_rate=100.0,
         waypoint_radius=1.0,waypoint_speeds=[3.0,7.0])
     @test profile.positions[1,:]≈[60.7,50.0,50.0]
+
+    dwell=model.Vicsek3DSim(model.Vicsek3DParams(n=1,width=100.0,height=100.0,
+        depth=100.0,noise=0.0,speed=2.0,dt=0.1,radius=1.0);seed=8)
+    dwell.positions[1,:]=[20.0,50.0,50.0]
+    dwell.directions[1,:]=[1.0,0.0,0.0]
+    dwell_route=[(20.0,50.0,50.0),(40.0,50.0,50.0)]
+    model.step!(dwell;waypoints=dwell_route,waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_dwells=[0.2,0.0])
+    @test dwell.waypoint_index[1]==2
+    @test dwell.positions[1,:]≈[20.0,50.0,50.0]
+    @test dwell.waypoint_dwell_remaining[1]≈0.1
+    model.step!(dwell;waypoints=dwell_route,waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_dwells=[0.2,0.0])
+    @test dwell.positions[1,:]≈[20.0,50.0,50.0]
+    @test dwell.waypoint_dwell_remaining[1]==0
+    model.step!(dwell;waypoints=dwell_route,waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_dwells=[0.2,0.0])
+    @test dwell.positions[1,1]≈20.2
+
+    terminal=model.Vicsek3DSim(model.Vicsek3DParams(n=1,width=100.0,height=100.0,
+        depth=100.0,noise=0.0,speed=2.0,dt=0.1,radius=1.0);seed=9)
+    terminal.positions[1,:]=[30.0,30.0,30.0]
+    for _ in 1:4
+        model.step!(terminal;waypoints=[(30.0,30.0,30.0)],
+            waypoint_turn_rate=100.0,waypoint_radius=1.0,waypoint_dwells=[0.2])
+    end
+    @test terminal.waypoint_finished[1]
+    @test terminal.positions[1,:]≈[30.0,30.0,30.0]
+
+    crossing_dwell=model.Vicsek3DSim(model.Vicsek3DParams(n=1,width=100.0,height=100.0,
+        depth=100.0,noise=0.0,speed=100.0,dt=0.1,radius=1.0);seed=13)
+    crossing_dwell.positions[1,:]=[45.0,50.0,50.0]
+    crossing_dwell.directions[1,:]=[1.0,0.0,0.0]
+    model.step!(crossing_dwell;waypoints=[(50.0,50.0,50.0),(80.0,50.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0,waypoint_dwells=[0.2,0.0])
+    @test crossing_dwell.waypoint_index[1]==2
+    @test crossing_dwell.positions[1,:]≈[49.0,50.0,50.0]
+    @test crossing_dwell.waypoint_dwell_remaining[1]≈0.14
 end
 
 @testset "Target steering geometry" begin
@@ -340,4 +384,44 @@ end
     model.step!(profile;waypoints=route,waypoint_turn_rate=100.0,
         waypoint_radius=1.0,waypoint_speeds=[3.0,7.0])
     @test profile.positions[1,:]≈[60.7,20.0]
+
+    dwell=model.VicsekSim(model.VicsekParams(n=1,width=100.0,height=100.0,
+        noise=0.0,speed=2.0,dt=0.1,radius=1.0);seed=10)
+    dwell.positions[1,:]=[20.0,20.0]
+    dwell.angles[1]=0.0
+    dwell_route=[(20.0,20.0),(40.0,20.0)]
+    model.step!(dwell;waypoints=dwell_route,waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_dwells=[0.2,0.0])
+    @test dwell.waypoint_index[1]==2
+    @test dwell.positions[1,:]≈[20.0,20.0]
+    @test dwell.waypoint_dwell_remaining[1]≈0.1
+    model.step!(dwell;waypoints=dwell_route,waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_dwells=[0.2,0.0])
+    @test dwell.positions[1,:]≈[20.0,20.0]
+    @test dwell.waypoint_dwell_remaining[1]==0
+    model.step!(dwell;waypoints=dwell_route,waypoint_turn_rate=100.0,
+        waypoint_radius=1.0,waypoint_dwells=[0.2,0.0])
+    @test dwell.positions[1,1]≈20.2
+
+    loop_dwell=model.VicsekSim(model.VicsekParams(n=1,width=100.0,height=100.0,
+        noise=0.0,speed=2.0,dt=0.1,radius=1.0);seed=14)
+    loop_dwell.positions[1,:]=[30.0,30.0]
+    loop_dwell.angles[1]=0.0
+    for _ in 1:3
+        model.step!(loop_dwell;waypoints=[(30.0,30.0)],waypoint_turn_rate=100.0,
+            waypoint_radius=1.0,waypoint_loop=true,waypoint_dwells=[0.2])
+    end
+    @test loop_dwell.waypoint_index[1]==1
+    @test loop_dwell.waypoint_dwell_remaining[1]≈0.1
+    @test loop_dwell.positions[1,:]≈[30.0,30.0]
+
+    crossing_dwell=model.VicsekSim(model.VicsekParams(n=1,width=100.0,height=100.0,
+        noise=0.0,speed=100.0,dt=0.1,radius=1.0);seed=12)
+    crossing_dwell.positions[1,:]=[45.0,50.0]
+    crossing_dwell.angles[1]=0.0
+    model.step!(crossing_dwell;waypoints=[(50.0,50.0),(80.0,50.0)],
+        waypoint_turn_rate=100.0,waypoint_radius=1.0,waypoint_dwells=[0.2,0.0])
+    @test crossing_dwell.waypoint_index[1]==2
+    @test crossing_dwell.positions[1,:]≈[49.0,50.0]
+    @test crossing_dwell.waypoint_dwell_remaining[1]≈0.14
 end

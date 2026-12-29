@@ -57,19 +57,21 @@ turn_rateは各stepで群れの整列・ノイズ後に加える補正の上限�
 （3Dでは各点を `x,y,z` で指定）。各粒子は個別に先頭の点を追い、周期境界の最短距離が
 `waypoint_radius` 以下、またはstep中の移動線分が到達半径を通ると次の点へ移る。
 `waypoint_loop=false` では最後の点を維持し、
-`true` では先頭へ戻る。旋回は各stepで最大 `waypoint_turn_rate*dt` で、点で停止はしない。
+`true` では先頭へ戻る。旋回は各stepで最大 `waypoint_turn_rate*dt`。
 ベイク中の各粒子の経路インデックスは独立して進む。制御順はターゲットの後、flow・障害物・
 領域の前。ターゲット等と重ねた場合は、後段の制御も方向を補正する。
 到達半径は `waypoint_radius` で全点共通にするか、`waypoint_radii="2;5;3"` のように点ごとに指定できる。
 区間速度は `waypoint_speeds="3;7;4"` で指定でき、各値はその点へ向かう区間のsimulation単位/秒。
 指定がなければ全区間で `speed` を使い、速度は `waypoint_turn_rate>0` のとき正の有限値を点数分指定する。
-長い経路は `waypoints_file=route.csv` で読み込める。CSVは `x,y` / `x,y,radius` または
-`x,y,speed` / `x,y,radius,speed`、3Dでは `x,y,z` / `x,y,z,radius` /
-`x,y,z,speed` / `x,y,z,radius,speed` ヘッダー必須で、1行につき1点。
-半径列・速度列があれば各点/区間の値として使う。
+滞留時間は `waypoint_dwells="0.5;0;1"` で点ごとに秒指定できる。0は待機なし。
+滞留中は位置を保持し、待機時間はsimulation step単位に切り上げられる。ループ時は同じ点への
+再到達で再び待機し、非ループ終点に正の滞留があれば待機後その位置を保持する。
+長い経路は `waypoints_file=route.csv` で読み込める。CSVは `x,y` または `x,y,z` の座標ヘッダー必須で、
+その後ろへ `radius,speed,dwell` 列をこの順に任意追加できる。1行につき1点。
+半径列・速度列・滞留列があれば各点/区間の値として使う。
 空行と `#` から始まるコメント行は無視する。`dimension=3` では3Dヘッダーが必須。
-ファイル指定とインライン `waypoints` は同時に使えず、ファイルの半径/速度列と
-`waypoint_radii` / `waypoint_speeds` もそれぞれ同時に使えない。
+ファイル指定とインライン `waypoints` は同時に使えず、CSVの追加列と
+`waypoint_radii` / `waypoint_speeds` / `waypoint_dwells` も同じ項目同士は同時に使えない。
 
 speedはsimulation単位/秒、width/height/radiusはsimulation単位。
 scaleは出力座標の倍率、offsetは平面に垂直な軸の出力座標。
@@ -215,3 +217,8 @@ loop=true）と対応する2Dベイクを確認。
 区間移動量が `dt=0.1` でそれぞれ0.3/0.7になり、既定速度2.0を上書きする。
 インライン指定と2D複合radius/speed列、3D speed列からのベイクも成功。
 motion-bakeテスト119件、CLIテスト14件成功。
+
+2026-12-29: waypoint dwellを2D/3Dで確認。到達時のstep単位カウントダウン、
+高速stepが半径を横切る場合の到達位置スナップ、ループ再到達時の再待機、
+非ループ終点での停止保持を検証。CSVの `dwell` 列と不正値拒否も確認。
+motion-bakeテスト146件、CLIテスト18件成功。

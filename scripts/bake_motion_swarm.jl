@@ -10,20 +10,20 @@ function read_waypoints_file(path,dimension)
     expected=dimension==2 ? ["x","y"] : ["x","y","z"]
     isempty(lines) && error("waypoints file is empty: $path")
     header=lowercase.(strip.(split(lines[1],',')))
-    radius_header=[expected;"radius"]
-    speed_header=[expected;"speed"]
-    combined_header=[expected;"radius";"speed"]
-    has_radii=header==radius_header || header==combined_header
-    has_speeds=header==speed_header || header==combined_header
-    (header==expected || has_radii || has_speeds) ||
-        error("waypoints file header must be $(join(expected,',')) with optional radius and speed: $path")
+    length(header)>=dimension && header[1:dimension]==expected ||
+        error("waypoints file header must begin with $(join(expected,',')): $path")
+    extras=header[length(expected)+1:end]
+    canonical=[name for name in ("radius","speed","dwell") if name in extras]
+    extras==canonical ||
+        error("waypoints file header must be $(join(expected,',')) with optional radius, speed, dwell columns in that order: $path")
     length(lines)>1 || error("waypoints file contains no points: $path")
     points=Tuple{Vararg{Float64}}[]
     radii=Float64[]
     speeds=Float64[]
+    dwells=Float64[]
     for (line_number,line) in enumerate(lines[2:end])
         fields=strip.(split(line,','))
-        expected_columns=dimension+(has_radii ? 1 : 0)+(has_speeds ? 1 : 0)
+        expected_columns=dimension+length(extras)
         length(fields)==expected_columns ||
             error("waypoints file line $(line_number+1) must contain $expected_columns values")
         values=parse.(Float64,fields)
@@ -31,21 +31,26 @@ function read_waypoints_file(path,dimension)
         all(isfinite,point) ||
             error("waypoints file line $(line_number+1) contains a non-finite coordinate")
         push!(points,Tuple(point))
-        if has_radii
-            radius=values[dimension+1]
-            isfinite(radius) && radius>0 ||
-                error("waypoints file line $(line_number+1) radius must be finite and positive")
-            push!(radii,radius)
-        end
-        if has_speeds
-            speed=values[end]
-            isfinite(speed) && speed>0 ||
-                error("waypoints file line $(line_number+1) speed must be finite and positive")
-            push!(speeds,speed)
+        for (column,name) in enumerate(extras)
+            value=values[dimension+column]
+            if name=="radius"
+                isfinite(value) && value>0 ||
+                    error("waypoints file line $(line_number+1) radius must be finite and positive")
+                push!(radii,value)
+            elseif name=="speed"
+                isfinite(value) && value>0 ||
+                    error("waypoints file line $(line_number+1) speed must be finite and positive")
+                push!(speeds,value)
+            else
+                isfinite(value) && value>=0 ||
+                    error("waypoints file line $(line_number+1) dwell must be finite and non-negative")
+                push!(dwells,value)
+            end
         end
     end
-    return (waypoints=points,radii=has_radii ? radii : nothing,
-            speeds=has_speeds ? speeds : nothing)
+    return (waypoints=points,radii="radius" in extras ? radii : nothing,
+            speeds="speed" in extras ? speeds : nothing,
+            dwells="dwell" in extras ? dwells : nothing)
 end
 
 function main(args=ARGS)
@@ -72,6 +77,8 @@ function main(args=ARGS)
         elseif key==:waypoint_radii
             parse.(Float64,split(parts[2],';'))
         elseif key==:waypoint_speeds
+            parse.(Float64,split(parts[2],';'))
+        elseif key==:waypoint_dwells
             parse.(Float64,split(parts[2],';'))
         elseif key==:waypoint_loop
             parts[2]=="true" ? true : parts[2]=="false" ? false :
@@ -130,6 +137,11 @@ function main(args=ARGS)
                 haskey(options,:waypoint_speeds) &&
                     error("route CSV speed column conflicts with waypoint_speeds")
                 options[:waypoint_speeds]=route.speeds
+            end
+            if route.dwells!==nothing
+                haskey(options,:waypoint_dwells) &&
+                    error("route CSV dwell column conflicts with waypoint_dwells")
+                options[:waypoint_dwells]=route.dwells
             end
         end
         dimension==3 ? bake3d(io;options...) : bake(io;options...)
