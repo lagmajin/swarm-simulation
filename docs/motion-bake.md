@@ -222,6 +222,14 @@ queued target null、draining false、worker nullとなり、エラーstatusを�
 全ケースでbrowser console errorなし。Worker failureはhandler-pathを注入した検証であり、
 自然発生するOS/browser crashの全パターンを網羅しない。
 
+追加の連続注入では、A CSVのscrub drain中（pending 1、drain promiseあり）にB、続けてC CSVを
+同一task内で切替。Cのframe 0（3 agents）だけが表示され、A/B Workerの遅延errorを後から発火しても
+current Worker identityはCのまま。次にCでscrub drainを開始し、pending中にC Worker failureを注入。
+pending/requestByFrameは0、queue null、drain promise解決、Worker nullとなった後、Aへ再切替して
+frame 0（2 agents）まで回復。最終的にpending/requestByFrame 0、queue null、draining false、
+drain promiseなし、current Worker alive、console errorなし。競合試験のCSV内容はページ内で生成し、
+ファイル追加なし。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
