@@ -398,6 +398,20 @@ backingStorageSizeは全profile 616,915 bytesに戻った。`performance.memory`
 CDP exception / console errorなし。profileとCSVは試験後に削除した。このheadless Edge workloadは
 viewport・plane変更中の描画復帰を検証し、GPU pressureやChrome固有挙動は対象外。
 
+### Playback中のdevice scale factor反復
+
+新規Edge profileを3つ作成し、4K 3D・120-frame CSV（66,609,586 bytes、4096 agents、12 fps）をload。
+forward playbackの実行中に1280×720 viewportを保ったままDPRを1 / 1.25 / 1.5 / 2 / 2.5 / 2 / 1.5 /
+1.25 / 1の順で8周、各profileで72回変更した。全sampleでcanvas backing width/heightは
+CSS client size × 実測DPRとの差が1 pixel以内。最大backing areaは3,906,000 pixels、
+RGBA 4 bytes/pixel換算の推定surface sizeは15,624,000 bytes（GPU使用量の実測ではない）。
+
+3 playbackは9,932.3–9,933.6 msでframe 119まで完走。pending peak 1、終了時pending/request map 0、
+queue null、draining/running false、Worker alive、cache 3 frames / 589,824 bytes。
+CDP exception / console errorなし。これはheadless Edgeのdevice metrics emulation上のcanvas sizing試験で、
+実モニター切替時のOS compositor / GPUメモリ挙動やChrome固有動作を保証しない。
+profileとCSVは試験後に削除した。
+
 ### 全frame random-accessによるcache churn
 
 新規Edge profileを3つ作成し、4K 3D・120-frame CSV（66,891,199 bytes、4096 agents）をload。
