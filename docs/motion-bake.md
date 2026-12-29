@@ -35,6 +35,27 @@ checkpointはJulia `Serialization`形式で、信頼できるローカルファ�
 Julia/コード版をまたぐ互換性は保証しない。OSクラッシュや電源断に対するfsync保証もなく、
 同じ出力先への並行実行もサポートしない。CLI以外のAPIはインメモリ状態の分割のみをサポートする。
 
+## CSVプレビューの大容量データ
+
+プレビューはCSVファイルをWeb Worker内で読み込み・検証し、frameごとの位置と方向を
+`Float64Array`へ詰めて保持する。Canvas描画はそのpackedデータを読む。これにより
+全行の文字列分割と、粒子ごとの9数値配列をメインスレッド上へ保持しない。
+Workerを中止して別ファイルへ切り替えるときは前のworkerをterminateする。
+
+Chromiumで`n=40, frames=800`（各32,000 point rows）の2D/3D bake CSVを測定した。
+2Dは3,373,002 bytes、3Dは4,320,578 bytes。旧パーサー（commit `9769cc5`）の
+2D heap snapshotではCSV外部文字列約3.37 MB、point配列要素約2.71 MB、配列wrapper約0.52 MBが
+増加した。packed版では800個のFloat64Array backing storeが合計1,536,000 bytes
+（800×40×6×8）で、2D retained heap増加は約1.82 MB。
+
+3D測定では旧パーサーの同期parseが約58.6 ms、最大requestAnimationFrame間隔が約50 ms。
+Worker版ではparseをメインスレッド外へ移し、最大間隔は約16.7 ms。3D retained heap増加は
+約1.77 MB。これらはこのChromium環境・単一runの観測値であり、性能保証ではない。
+検証コマンド: `julia scripts/bake_motion_swarm.jl docs/preview-bench-2d.csv n=40 frames=800 fps=24 seed=51 noise=0.2 chunk_frames=100`
+および dimension=3 の同等設定。ベンチCSVはコミット対象に含めない。
+両CSVでframe 799へのscrubとCanvas更新を確認し、別途Worker経由の小さな正常CSV・
+重複ID CSVも検証（正常データはpacked Float64Array、重複はエラー）。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
