@@ -427,6 +427,20 @@ cache 3 frames / 442,368 bytes。CDP exception / console errorなし。
 これは独立headless Edge profileでのscan cancellation / stale completion競合試験であり、
 Chrome固有挙動や任意のI/O失敗は対象外。3 CSVとprofileは試験後に削除した。
 
+### Pending frame中のplayback stop / restart
+
+3つの新規Edge profileで4K 3D・120-frame CSV（66,942,270 bytes、4096 agents）をload。
+frame Worker postを90 ms遅延させ、各profileでplayback start→pending frame request確認→UI stop→request settleを
+8回繰り返した。各stop時はrunning true、pending/request map各1。stop後はrunning falseを保ち、
+遅延frame responseがsettleするとpending/request map 0、queue null、draining falseへ収束した。
+8回とも次のstartへ移行でき、連続停止後に再生状態が勝手に再開することはなかった。
+
+同じ遅延条件のままforward playbackを追加実行し、全profileでframe 119まで完走（5,082.9–5,132.3 ms）。
+playback中の表示requestとprefetchを合わせたpending peakは2。最終状態はpending/request map 0、
+queue null、draining/running false、Worker alive、cache 3 frames / 589,824 bytes。
+CDP exception / console errorなし。これはheadless EdgeでWorker responseが遅い場合のUI stop/restart検証で、
+実機I/O遅延の分布やChrome固有挙動は対象外。CSVとprofileは削除した。
+
 ### 3つの独立profileでのmulti-session再現
 
 さらに新規user-data-dirのEdge processを3つ順番に起動し、各processで実ファイルinputから同一の
