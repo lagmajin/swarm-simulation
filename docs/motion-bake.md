@@ -258,6 +258,22 @@ queue null、draining false、drain promiseなし。scrub後の通常再生は4.
 GC時点で変動する単一sessionの観測であり、長時間運用の漏れなしを証明するものではない。
 console errorなし。CSVは試験後に削除。測定はX:のworkspace媒体に限り、他の物理媒体の性能は示さない。
 
+### 別物理ディスクでの比較反復
+
+Get-Partition / Get-Diskで、workspace X:はNVMe EDILOCA EN600Pro（Disk 4）、V:はSATA EDILOCA
+ES580E（Disk 2）と確認。V:上の試験専用CSV（66,996,570 bytes）をローカルHTTP range経由で
+Chromiumへ読み込み、受信に572 ms（約117 MB/s相当）。これはHTTP転送を含む単一ファイルの
+読み込み時間で、持続ディスク帯域のベンチマークではない。
+
+V:でも同じ4K 3D・120-frameデータのreverse scrub / 全長再生を3サイクル実施。各scrubは61 input、
+1,015–1,017 msでframe 0へ到達、pending peak 1。各再生は4,983 / 4,983 / 4,984 msでframe 119まで
+完走、pending peak 1、最大rAF 16.8 ms。終了時はpending 0、request map 0、queue null、
+draining false。heap-used sampleは2,477,795–8,906,368 bytesの範囲で上下し、完了時heap snapshot後は
+1,469,325 bytes。ArrayBuffer backing storeは592,704 bytes（index + 3-frame cache）でX:試験と一致。
+V:側のサイクル中にJavaScript実行エラーは発生せず（先行する別portの転送probe失敗ログは除く）。
+これはX: NVMeとV: SATAの単一Chrome sessionでの短い比較に限り、媒体一般の性能差を結論づけない。
+V:試験CSVと一時HTTP serverは試験後に削除した。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
