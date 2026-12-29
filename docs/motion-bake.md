@@ -230,6 +230,19 @@ frame 0（2 agents）まで回復。最終的にpending/requestByFrame 0、queue
 drain promiseなし、current Worker alive、console errorなし。競合試験のCSV内容はページ内で生成し、
 ファイル追加なし。
 
+### 高頻度・長遅延scrub反復
+
+4K 3D・120-frame CSV（66,668,720 bytes）で、実ブラウザのrequestAnimationFrameごとにslider
+`input`を発火する3反復を実施。各反復2.4秒（約60 Hz、144–145 input）、Workerのframe
+dispatchに試験時のみ1.2秒の遅延を注入した。forward / reverse / oscillatingの順で実行し、
+各反復の最後にendpointを指定してdrain完了を待った。
+
+各反復でpending peak=1、latest-target slot peak=1。drainはforward 1,283 msでframe 119、
+reverse 1,233 msでframe 0、oscillating 1,250 msでframe 119に到達。各回の終了時にpending 0、
+queue null、draining false、drain promiseなし。scrub後の通常再生は4.995秒でframe 119まで完走、
+最大rAF 16.8 ms、pending peak 1。最終cacheは3 frames / 589,824 bytes、console errorなし。
+1.2秒遅延は合成stress条件で、実媒体の遅延値ではない。stress CSVは測定後に削除した。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
