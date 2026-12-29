@@ -45,7 +45,8 @@ function verify_checkpoint_chunks(partial,checkpoint)
 end
 
 function run_resumable_bake(output,options,dimension,frames,chunk_frames;
-                            resume=false,stop_after_chunks=typemax(Int))
+                            resume=false,stop_after_chunks=typemax(Int),
+                            after_partial_write=nothing)
     partial=output*".partial"
     checkpoint_path=output*".checkpoint"
     fingerprint=bake_fingerprint(options,dimension,frames,chunk_frames)
@@ -122,6 +123,8 @@ function run_resumable_bake(output,options,dimension,frames,chunk_frames;
             write(io,chunk)
             flush(io)
         end
+        after_partial_write===nothing ||
+            after_partial_write(partial,start,count)
         byte_offset=filesize(partial)
         checkpoint=(version=BAKE_CHECKPOINT_VERSION,fingerprint,frames,chunk_frames,
                     next_frame=start+count,byte_offset,

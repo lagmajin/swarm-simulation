@@ -23,6 +23,32 @@ include(joinpath(@__DIR__,"..","scripts","bake_motion_swarm.jl"))
             @test read(resumed)==read(baseline)
             @test !isfile(resumed*".partial")
             @test !isfile(resumed*".checkpoint")
+
+            killed=joinpath(directory,"killed$dimension.csv")
+            marker=joinpath(directory,"child-paused$dimension.txt")
+            child=run(`$julia --startup-file=no $worker crash $killed $dimension $marker`;
+                      wait=false)
+            deadline=time()+60
+            while !isfile(marker) && !process_exited(child) && time()<deadline
+                sleep(0.05)
+            end
+            marker_seen=isfile(marker)
+            if !process_exited(child)
+                kill(child)
+            end
+            wait(child)
+            @test marker_seen
+            @test !success(child)
+            @test isfile(killed*".partial")
+            checkpoint=open(deserialize,killed*".checkpoint")
+            @test checkpoint.next_frame==0
+            @test checkpoint.byte_offset==0
+            @test filesize(killed*".partial")>0
+
+            run(`$julia --startup-file=no $worker resume $killed $dimension`)
+            @test read(killed)==read(baseline)
+            @test !isfile(killed*".partial")
+            @test !isfile(killed*".checkpoint")
         end
     end
 end
