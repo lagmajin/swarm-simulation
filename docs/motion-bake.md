@@ -412,6 +412,21 @@ backingStorageSizeは全profile 616,881 bytes。CDP exception / console errorな
 headless Edgeの`performance.memory`は固定値のためこの測定では採用せず、Chrome固有挙動や長期上限は保証しない。
 試験CSVとprofileは削除した。
 
+### CSV scan中の連続file replacement
+
+3つの新規Edge profileで、CSV索引中にA→B→Cとファイルinputを切り替える競合を検証。
+Aは4096 agents / 120 frames / 66,810,709 bytes、Bは1024 / 60 / 8,303,931 bytes、
+Cは3072 / 100 / 41,669,214 bytes。3 profileとも各change handlerが始まりframe index未確定の間に
+次のfileを選択でき、load generationは1→2→3と進行。切替時のpending/request mapは毎回0。
+
+最終Cだけが選択状態に残り、100 frames・3072 agentsとしてindex後frame 0を表示。
+1.2秒待機後もgeneration 3、Cのbyte size・indexが維持され、現行Workerはalive。古いscan結果の遅着による
+上書きは観測しなかった。続くplaybackは全sessionでframe 99まで到達（4,133.2–4,134.0 ms）、
+pending peak 1。終了時pending/request map 0、queue null、draining/running false、Worker alive、
+cache 3 frames / 442,368 bytes。CDP exception / console errorなし。
+これは独立headless Edge profileでのscan cancellation / stale completion競合試験であり、
+Chrome固有挙動や任意のI/O失敗は対象外。3 CSVとprofileは試験後に削除した。
+
 ### 3つの独立profileでのmulti-session再現
 
 さらに新規user-data-dirのEdge processを3つ順番に起動し、各processで実ファイルinputから同一の
