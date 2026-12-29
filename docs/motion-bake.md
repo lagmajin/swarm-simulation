@@ -319,6 +319,18 @@ delayなしreverse 1-cycleでもframe 0→全長再生frame 11、pending peak 1�
 heap snapshotのArrayBuffer backing storeは592,704 bytes（index 2,880 + 3-frame cache 589,824）で、
 console errorなし。これは3-cycle単一sessionで、GC timingを含むheap-used値だけから長期漏れは判定しない。
 
+長めのrunner sessionとして、別の4K 3D・120-frame CSV（66,819,130 bytes、seed 257）を同じChrome
+tab / Workerに読み込み、4-cycle runner callを2回連続実行（合計8 cycles、500 ms scrub、遅延注入なし）。
+各回31 input、input phase 506.2–517.6 ms。patternはreverse/forward/pingpong/reverseを2周し、
+各scrubは期待target 0/119/0/0へ到達。pending peakは全8回1、queue peakは各batchの最初だけ1、
+それ以外0。drainは各batch最初のcycleで16.1 / 17.3 ms、残り6回は0 ms。
+再生は全てframe 119まで到達し4,965.9–4,983.5 ms、playback pending peakは全回1、
+最大rAF gap 32.8 ms。heap-used samplesは1,776,001–37,043,991 bytesとGCを含めて変動し、
+単調増加はなし。session末尾はpending/request map 0、queue null、draining false、Worker alive、
+used heap 5,045,796 bytes。ArrayBuffer backing storeは592,704 bytesで、console errorなし。
+8-cycle sessionは1つのtabで同じWorkerを維持した反復であり、別ブラウザー起動をまたぐ耐久試験ではない。
+CSVは試験後に削除した。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
