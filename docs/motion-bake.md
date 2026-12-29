@@ -128,6 +128,16 @@ index 2,880 bytes（120×3×8）と3 frame cache 589,824 bytes
 この検証では長尺4Kでもframe sliceは軽く、scan時間とworkspaceから大容量ファイルを渡す経路が
 先に制約となった。ベンチCSVは削除しcommitに含めない。
 
+後続確認として、3Dの1,200-frame CSVをframe 600の行境界でraw binary 2分割
+（335,948,045 / 338,739,107 bytes）し、ブラウザで各partをfetch後にBlob/Fileとして連結した。
+再構成した674,687,152-byte fileは全1,200 framesをscanしframe 1199を表示できた。
+scanは5.42秒、初回frame 12.4 ms、均等20点scrub p95 15.0 ms（最大15.9 ms）。
+その後3秒間、requestAnimationFrameごとにslider inputを送り続けるscrub（180 input、
+prefetch込み360 frame request）の応答p95は6.2 ms、最大6.7 ms。20秒再生はframe 479
+（19.96秒）まで進み、最大rAF間隔16.8 ms。JSArrayBufferDataは618,624 bytesで、
+1,200-frame index 28,800 bytesと3-frame cache 589,824 bytesに一致した。
+console errorなし。分割は受け渡しのためだけで、連結後の本体preview parserに変更は加えていない。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
