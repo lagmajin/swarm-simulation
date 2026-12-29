@@ -92,6 +92,25 @@ cache miss時のscrub待ち（約44 ms）だった。遅延は固定値の合成
 ファイルの帯域・seek競合を再現しない。4K以上のagent数、より多い同時scrub要求、実機低速媒体は
 未検証。ベンチCSVは削除しcommitに含めない。
 
+### 4K agentsのプレビュー測定
+
+`n=4096, frames=120, fps=24, seed=103, noise=0.1`の2D/3DをChromiumで測定。
+CSVは52,229,152 / 66,921,907 bytes。index構築は486/544 ms、初回frame読込は10.4/12.7 ms。
+20点scrubのp95は14.4/16.7 ms（最大15.5/17.5 ms）。frame 24までの再生は1.00/1.01秒、
+最大requestAnimationFrame間隔は16.8 ms。どちらも4,096 pointsでframe 119まで表示、
+コンソールエラーなし。
+
+`performance.memory`のheap増加は2D約2.3 MB、3D約7.1 MBだったが、GC等の影響があるため
+heap snapshotのbacking storeを別に確認。両方ともJSArrayBufferDataは592,704 bytesで、
+index 2,880 bytes（120×3×8）と3 frame cache 589,824 bytes
+（3×4096×6×8）の合計に一致した。
+未cacheの18 frameを`Promise.all`で同時要求したところ、全frameで粒子数は正しく、
+完了は2D 59.6 ms / 3D 89.5 ms。cache上限は3 frame（589,824 bytes）のまま。
+
+120 frameは5秒分の短い測定であり、長尺4K bakeの総CSVサイズ・scan時間・継続scrub負荷は
+未検証。今回の同時要求はframe読込の並列呼出し試験で、実際のポインタ入力イベントや
+低速媒体との組合せではない。ベンチCSVは削除しcommitに含めない。
+
 別Juliaプロセスでの再起動を2D/3Dとも検証した。通常中断に加え、子プロセスをchunkの
 partial書き込み・flush直後、checkpoint更新前に親から強制終了するケースを追加。
 その時点でcheckpointはframe 0/byte offset 0、partialには未確定chunkが残ることを確認し、
