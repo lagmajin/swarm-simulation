@@ -22,6 +22,16 @@ frameは0始まり、idは1始まり。方向ベクトルは単位長。
 初期状態も1フレームとして含み、120 frames/24 FPSなら最終時刻は119/24秒。
 方向をインスタンスの向きに使う際は、取り込み先の前方軸に合わせる。
 
+Julia APIでは `state`, `frame_start`, `include_header`, `advance_after_last`,
+`return_state` を使って同一プロセス内の分割ベイクを連結できる。先行chunkは
+`advance_after_last=true, return_state=true` とし、返ったsimを次chunkの `state` に渡す。
+後続chunkは `frame_start` を出力開始frameに合わせ、`include_header=false` にする。
+最終chunkでは `advance_after_last` を省略する。一括出力との一致には、全chunkで
+シミュレーション制御オプションも同一に保つ。物理パラメータとstep/frame境界は検査するが、
+制御オプションのfingerprintやディスクcheckpoint、CLI再開はまだ提供しない。
+例: `bake(io; frames=10, return_state=true, advance_after_last=true)` の返り値を、
+次の `bake(io2; frames=10, frame_start=10, state=sim, include_header=false)` に渡す。
+
 指定可能: `n,frames,fps,substeps,seed,width,height,speed,radius,noise,plane,scale,offset`。
 ターゲット追従: `target_x=50 target_y=50 turn_rate=1.5` を追加する。
 ターゲットは投影前のsimulation平面座標。周期境界の最短方向を向く。

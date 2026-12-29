@@ -100,6 +100,51 @@ end
     @test_throws ArgumentError render(waypoint_transition_distance=1.0)
 end
 
+@testset "Resumable 2D/3D bake chunks" begin
+    options=(n=4,fps=24.0,substeps=2,seed=731,noise=0.35,
+             waypoints=[(25.0,25.0),(70.0,70.0)],
+             waypoint_turn_rate=1.7,waypoint_radius=90.0,
+             waypoint_dwells=[0.12,0.08],waypoint_loop=true)
+
+    full_io=IOBuffer()
+    bake(full_io;options...,frames=7)
+    full=String(take!(full_io))
+
+    first_io=IOBuffer()
+    state=bake(first_io;options...,frames=2,advance_after_last=true,return_state=true)
+    second_io=IOBuffer()
+    state=bake(second_io;options...,frames=3,frame_start=2,state,
+               include_header=false,advance_after_last=true,return_state=true)
+    third_io=IOBuffer()
+    bake(third_io;options...,frames=2,frame_start=5,state,
+         include_header=false,return_state=true)
+    @test String(take!(first_io))*String(take!(second_io))*String(take!(third_io))==full
+    @test state.steps==options.substeps*(7-1)
+    @test_throws ArgumentError bake(IOBuffer();options...,frames=1,frame_start=1)
+    @test_throws ArgumentError bake(IOBuffer();options...,frames=1,frame_start=5,state)
+
+    full3_io=IOBuffer()
+    bake3d(full3_io;n=4,frames=7,fps=24.0,substeps=2,seed=731,noise=0.35,
+           waypoints=[(25.0,25.0,25.0),(70.0,70.0,70.0)],
+           waypoint_turn_rate=1.7,waypoint_radius=90.0,
+           waypoint_dwells=[0.12,0.08],waypoint_loop=true)
+    full3=String(take!(full3_io))
+    options3=(n=4,fps=24.0,substeps=2,seed=731,noise=0.35,
+              waypoints=[(25.0,25.0,25.0),(70.0,70.0,70.0)],
+              waypoint_turn_rate=1.7,waypoint_radius=90.0,
+              waypoint_dwells=[0.12,0.08],waypoint_loop=true)
+    first3_io=IOBuffer()
+    state3=bake3d(first3_io;options3...,frames=2,advance_after_last=true,
+                  return_state=true)
+    second3_io=IOBuffer()
+    state3=bake3d(second3_io;options3...,frames=3,frame_start=2,state=state3,
+                  include_header=false,advance_after_last=true,return_state=true)
+    third3_io=IOBuffer()
+    bake3d(third3_io;options3...,frames=2,frame_start=5,state=state3,
+           include_header=false)
+    @test String(take!(first3_io))*String(take!(second3_io))*String(take!(third3_io))==full3
+end
+
 @testset "True 3D point bake" begin
     render3d(;kw...)=begin
         io=IOBuffer()

@@ -24,13 +24,20 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
               waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
               waypoint_loop=false, waypoint_radii=nothing, waypoint_speeds=nothing,
               waypoint_dwells=nothing, waypoint_transition_distance=0.0,
-              waypoint_easing=:smoothstep)
+              waypoint_easing=:smoothstep, state=nothing, frame_start=0,
+              include_header=(frame_start==0), advance_after_last=false,
+              return_state=false)
     for (name,value) in (("frames",frames),("substeps",substeps))
         value isa Integer && !(value isa Bool) && value>0 ||
             throw(ArgumentError("$name must be a positive integer"))
     end
     seed isa Integer && !(seed isa Bool) && seed>=0 ||
         throw(ArgumentError("seed must be a non-negative integer"))
+    frame_start isa Integer && !(frame_start isa Bool) && frame_start>=0 ||
+        throw(ArgumentError("frame_start must be a non-negative integer"))
+    include_header isa Bool || throw(ArgumentError("include_header must be boolean"))
+    advance_after_last isa Bool || throw(ArgumentError("advance_after_last must be boolean"))
+    return_state isa Bool || throw(ArgumentError("return_state must be boolean"))
     all(v->v isa Real && !(v isa Bool) && isfinite(v) && v>0,(fps,scale)) ||
         throw(ArgumentError("fps and scale must be finite and positive"))
     offset isa Real && isfinite(offset) || throw(ArgumentError("offset must be finite"))
@@ -76,20 +83,37 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
         (obstacle_x,obstacle_y)
     end
     dt=1.0/fps/substeps
-    sim=VicsekSim(VicsekParams(;n,width,height,speed,radius,noise,dt);seed)
-    # Normalize the existing model's initial coordinates into its periodic domain.
-    sim.positions[:,1].=mod.(sim.positions[:,1],width)
-    sim.positions[:,2].=mod.(sim.positions[:,2],height)
+    expected=VicsekParams(;n,width,height,speed,radius,noise,dt)
+    sim=if state===nothing
+        frame_start==0 || throw(ArgumentError("frame_start > 0 requires state"))
+        initialized=VicsekSim(expected;seed)
+        # Normalize the existing model's initial coordinates into its periodic domain.
+        initialized.positions[:,1].=mod.(initialized.positions[:,1],width)
+        initialized.positions[:,2].=mod.(initialized.positions[:,2],height)
+        initialized
+    else
+        state isa VicsekSim || throw(ArgumentError("state must be a 2D VicsekSim"))
+        actual=state.params
+        (actual.n==expected.n && actual.width==expected.width &&
+         actual.height==expected.height && actual.speed==expected.speed &&
+         actual.radius==expected.radius && actual.noise==expected.noise &&
+         actual.dt==expected.dt) ||
+            throw(ArgumentError("state parameters must match bake parameters"))
+        state.steps==frame_start*substeps ||
+            throw(ArgumentError("state.steps must equal frame_start*substeps"))
+        state
+    end
     embed(a,b,c)=plane==:xy ? (a,b,c) : plane==:xz ? (a,c,b) : (c,a,b)
-    println(io,"frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z")
-    for frame in 0:frames-1
+    include_header && println(io,"frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z")
+    last_frame=frame_start+frames-1
+    for frame in frame_start:last_frame
         for id in 1:n
             a,b=sim.positions[id,:].*scale
             xyz=embed(a,b,offset)
             direction=embed(cos(sim.angles[id]),sin(sim.angles[id]),0.0)
             println(io,join((frame,frame/fps,id,xyz...,direction...),','))
         end
-        if frame<frames-1
+        if frame<last_frame || advance_after_last
             for _ in 1:substeps
                 step!(sim;target,turn_rate,region,region_turn_rate,
                       flow_center,flow_turn_rate,flow_radius,
@@ -101,7 +125,7 @@ function bake(io::IO; n=300, frames=120, fps=24.0, substeps=2,
             end
         end
     end
-    return nothing
+    return return_state ? sim : nothing
 end
 
 """Bake a periodic 3D flock to frame-indexed XYZ points with 3D unit directions."""
@@ -121,11 +145,20 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
                 waypoints=nothing, waypoint_turn_rate=0.0, waypoint_radius=5.0,
                 waypoint_loop=false, waypoint_radii=nothing, waypoint_speeds=nothing,
                 waypoint_dwells=nothing, waypoint_transition_distance=0.0,
-                waypoint_easing=:smoothstep)
+                waypoint_easing=:smoothstep, state=nothing, frame_start=0,
+                include_header=(frame_start==0), advance_after_last=false,
+                return_state=false)
     for (name,value) in (("frames",frames),("substeps",substeps))
         value isa Integer && !(value isa Bool) && value>0 ||
             throw(ArgumentError("$name must be a positive integer"))
     end
+    seed isa Integer && !(seed isa Bool) && seed>=0 ||
+        throw(ArgumentError("seed must be a non-negative integer"))
+    frame_start isa Integer && !(frame_start isa Bool) && frame_start>=0 ||
+        throw(ArgumentError("frame_start must be a non-negative integer"))
+    include_header isa Bool || throw(ArgumentError("include_header must be boolean"))
+    advance_after_last isa Bool || throw(ArgumentError("advance_after_last must be boolean"))
+    return_state isa Bool || throw(ArgumentError("return_state must be boolean"))
     all(v->v isa Real && !(v isa Bool) && isfinite(v) && v>0,(fps,scale)) ||
         throw(ArgumentError("fps and scale must be finite and positive"))
     offset isa Real && isfinite(offset) || throw(ArgumentError("offset must be finite"))
@@ -173,15 +206,32 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
         (obstacle_x,obstacle_y,obstacle_z)
     end
     dt=1.0/fps/substeps
-    sim=Model3D.Vicsek3DSim(Vicsek3DParams(;n,width,height,depth,speed,radius,noise,dt);seed)
-    println(io,"frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z")
-    for frame in 0:frames-1
+    expected=Vicsek3DParams(;n,width,height,depth,speed,radius,noise,dt)
+    sim=if state===nothing
+        frame_start==0 || throw(ArgumentError("frame_start > 0 requires state"))
+        Model3D.Vicsek3DSim(expected;seed)
+    else
+        state isa Model3D.Vicsek3DSim ||
+            throw(ArgumentError("state must be a 3D Vicsek3DSim"))
+        actual=state.params
+        (actual.n==expected.n && actual.width==expected.width &&
+         actual.height==expected.height && actual.depth==expected.depth &&
+         actual.speed==expected.speed && actual.radius==expected.radius &&
+         actual.noise==expected.noise && actual.dt==expected.dt) ||
+            throw(ArgumentError("state parameters must match bake parameters"))
+        state.steps==frame_start*substeps ||
+            throw(ArgumentError("state.steps must equal frame_start*substeps"))
+        state
+    end
+    include_header && println(io,"frame,time_seconds,id,x,y,z,dir_x,dir_y,dir_z")
+    last_frame=frame_start+frames-1
+    for frame in frame_start:last_frame
         for id in 1:n
             xyz=sim.positions[id,:].*scale
             xyz[3]+=offset
             println(io,join((frame,frame/fps,id,xyz...,sim.directions[id,:]...),','))
         end
-        if frame<frames-1
+        if frame<last_frame || advance_after_last
             for _ in 1:substeps
                 Model3D.step!(sim;target,turn_rate,region,region_turn_rate,
                               flow_center,flow_turn_rate,flow_radius,
@@ -193,7 +243,7 @@ function bake3d(io::IO; n=300, frames=120, fps=24.0, substeps=2,
             end
         end
     end
-    return nothing
+    return return_state ? sim : nothing
 end
 
 end
