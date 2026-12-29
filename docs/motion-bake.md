@@ -10,6 +10,7 @@ julia scripts/bake_motion_swarm.jl results/motion/long.csv frames=24000 chunk_fr
 # 処理が中断した場合は同じコマンドを再実行し、最後のcheckpointから続行する
 julia tests/test_motion_bake.jl
 julia tests/test_bake_motion_cli.jl
+julia tests/test_checkpoint_process_restart.jl
 ```
 
 `dimension=3` では周期的な3D箱（width×height×depth）で方向ベクトルを整列させる。
@@ -33,6 +34,11 @@ partialとcheckpointを一緒に退避し、片方だけを残さないこと。
 checkpointはJulia `Serialization`形式で、信頼できるローカルファイルだけを読み込むこと。
 Julia/コード版をまたぐ互換性は保証しない。OSクラッシュや電源断に対するfsync保証もなく、
 同じ出力先への並行実行もサポートしない。CLI以外のAPIはインメモリ状態の分割のみをサポートする。
+
+別Juliaプロセスでの再起動を2D/3Dとも検証した。子プロセス1で1 chunkを書いて終了し、
+partial末尾に未確定データを追加。別の子プロセス2で`resume=true`を実行して末尾を切り捨て、
+ノイズとwaypoint滞留を含む11-frame CSVが一括生成とbyte-for-byte一致することを確認した。
+`julia tests/test_checkpoint_process_restart.jl`: 10件成功（約39秒）。
 
 Julia APIでは `state`, `frame_start`, `include_header`, `advance_after_last`,
 `return_state` を使って同一プロセス内の分割ベイクを連結できる。先行chunkは
