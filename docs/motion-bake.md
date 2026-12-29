@@ -319,6 +319,21 @@ delayなしreverse 1-cycleでもframe 0→全長再生frame 11、pending peak 1�
 heap snapshotのArrayBuffer backing storeは592,704 bytes（index 2,880 + 3-frame cache 589,824）で、
 console errorなし。これは3-cycle単一sessionで、GC timingを含むheap-used値だけから長期漏れは判定しない。
 
+### 4K runner中のreload / 再開
+
+4K 3D・120-frame CSV（66,776,490 bytes、seed 269）でrunner実行中に同じpreview URLへ再ナビゲート。
+8秒の合成frame-read delayを使ったscrub中はpending 1、queued target 113、draining trueを確認してから
+reload。新documentではrunner未ロード、frame indexなし、Workerなし、pending/request map 0、queue null、
+draining/running false、slider disabledに戻った。次に遅延なしplaybackを開始しrunning=trueを確認して
+reloadした場合も同じfresh stateになった。
+
+両reload後に同じCSVを再ロードし、runnerを再ロードして動作確認。playback中reload後の回復試験は
+2 cycles（reverse/forward、200 ms scrub）で両方frame 119まで再生。scrub中reload後も1 cycle reverseで
+frame 0へscrub後frame 119まで再生した。各回pending peak 1、終了時pending/request map 0、
+queue null、draining false、Worker alive。console errorなし。CSV file selectionはreloadで失われるため、
+再開にはCSVを再選択（この検証では同じCSVを再fetch）する。これは同一Chrome tab内のページ再生成で、
+browser process crash/restart recoveryを検証したものではない。
+
 長めのrunner sessionとして、別の4K 3D・120-frame CSV（66,819,130 bytes、seed 257）を同じChrome
 tab / Workerに読み込み、4-cycle runner callを2回連続実行（合計8 cycles、500 ms scrub、遅延注入なし）。
 各回31 input、input phase 506.2–517.6 ms。patternはreverse/forward/pingpong/reverseを2周し、
