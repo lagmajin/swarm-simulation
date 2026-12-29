@@ -368,6 +368,23 @@ cache 3 frames / 589,824 bytes、CDP/console errorなし。profileを毎回新�
 他ブラウザーや長時間の上限保証ではない。3 sessionとも新profileからload・run・cleanupまで完了し、
 session間の残留pendingやheap増加を観測しなかった。
 
+### 独立profile内でのCSV置換 / playback反復
+
+3つの新規Edge profileそれぞれで4K A（4096 agents / 120 frames / 66,833,734 bytes）をloadし、
+旧Workerのframe postを1.5秒遅らせたscrub中（pending 1、queued 118、draining true）にB
+（1024 agents / 60 frames / 8,301,928 bytes）へCSV inputを交換。各sessionでBのframe 0表示後、
+遅延post timerを発火させても旧Worker identityは置換済み、B Worker alive、pending/request map 0、
+queue null、draining falseでB表示を維持した。Bをreverse scrub / playbackした後、同じinputでAへ戻し、
+forward scrub / 全長再生を実施。Aはframe 0から再indexし、frame 119まで完走した。
+
+全3 sessionでB playbackは2,481.6–2,482.9 msでframe 59、A playbackは4,966.5–4,982.8 msでframe 119。
+A/Bそれぞれのcycleでpending peakは1、終了時map 0。A復帰後cacheは3 frames / 589,824 bytes。
+console error / CDP exceptionなし。`performance.memory`は全て10,000,000 bytes固定だが、
+CDP明示GC後の`usedSize`は754,604–754,632 bytes、`backingStorageSize`は全session 616,932 bytesで一致。
+A playback直後GC前のbacking storageは約30.56 MBからGC後616,932 bytesへ戻ったため、
+このsessionで観測した一時配列が解放されることを確認。これはEdge headlessの短期GC観測で、
+Chrome固有挙動・長期リーク不存在の保証ではない。各profileと両CSVは試験後に削除した。
+
 長めのrunner sessionとして、別の4K 3D・120-frame CSV（66,819,130 bytes、seed 257）を同じChrome
 tab / Workerに読み込み、4-cycle runner callを2回連続実行（合計8 cycles、500 ms scrub、遅延注入なし）。
 各回31 input、input phase 506.2–517.6 ms。patternはreverse/forward/pingpong/reverseを2周し、
